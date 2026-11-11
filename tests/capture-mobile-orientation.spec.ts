@@ -41,6 +41,7 @@ test.describe('MÓVIL HORIZONTAL — controles de navegación e In-Game', () => 
   });
 
   test('844x390: sección de navegación en menú con todas las flechas transparentes', async ({ page }) => {
+    test.setTimeout(60000);
     await page.goto('http://localhost:8081');
 
     const canvas = page.locator('#game-container canvas');

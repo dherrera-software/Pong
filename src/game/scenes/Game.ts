@@ -1,6 +1,8 @@
 import { Math as PhaserMath, Scene } from 'phaser';
 import { PaddleAI } from '../ai/PaddleAI';
 import { TezukaZoneManager } from '../logic/tezuka-zone';
+import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
+import { PaddleKiAura } from '../effects/paddle-aura';
 import { playMusic, playSfx } from '../audio/sound';
 import {
     AI_CONFIG,
@@ -52,7 +54,9 @@ export class Game extends Scene
     private cpuAI?: PaddleAI;
     private keys!: ReturnType<typeof createPlayerControls>;
     private tezukaZone!: TezukaZoneManager;
-        private zoneAura!: Phaser.GameObjects.Arc;
+    private paddleKiAura!: PaddleKiAura;
+    private tezukaCyclone!: TezukaCycloneEffect;
+    private suctionInside = false;
 
     private hud!: HudElements;
 
@@ -191,21 +195,9 @@ export class Game extends Scene
         this.rightPaddle = this.court.rightPaddle;
         this.ball = this.court.ball;
 
-        this.zoneAura = this.add.circle(this.leftPaddle.x + 50, this.leftPaddle.y, 120, 0x0000ff, 0.15);
-        this.zoneAura.setStrokeStyle(4, 0x00ffff, 0.8);
-        this.zoneAura.setVisible(false);
-        this.zoneAura.setDepth(-1); // Detrás de la paleta
+        this.paddleKiAura = new PaddleKiAura(this);
 
-        // Animación para que el aura pulse
-        this.tweens.add({
-            targets: this.zoneAura,
-            scaleX: 1.1,
-            scaleY: 1.1,
-            alpha: 0.3,
-            duration: 800,
-            yoyo: true,
-            repeat: -1
-        });
+        this.tezukaCyclone = new TezukaCycloneEffect(this);
 
         this.hud = createHud(this, this.mode, this.difficulty);
         this.keys = createPlayerControls(this);
@@ -341,12 +333,12 @@ export class Game extends Scene
         }
 
         // Update paddle visuals for Tezuka Zone feedback
-        this.updatePaddleVisuals();
+        this.updatePaddleVisuals(delta);
 
         // Apply Tezuka effects if active
         if (!this.isGameOver)
         {
-            this.updateTezukaEffects();
+            this.updateTezukaEffects(delta);
         }
 
         this.updateWalls();
@@ -388,61 +380,69 @@ export class Game extends Scene
 
         // Ahora se llama toggleAbility
         this.tezukaZone.toggleAbility(1);
-        this.updatePaddleVisuals();
+        this.updatePaddleVisuals(0);
     }
 
-            private updatePaddleVisuals (): void
+    private updatePaddleVisuals (delta: number = 16): void
     {
         this.tezukaZone.updatePaddleVisual(this.leftPaddle, 1);
         this.tezukaZone.updatePaddleVisual(this.rightPaddle, 2);
 
         const isZoneActive = this.tezukaZone.isTezukaZoneActive(1);
         const isPhantomActive = this.tezukaZone.isTezukaPhantomActive(1);
-        const isEnabled = this.tezukaZone.isEnabled(1); // Asegúrate de tener esta función
+        const isEnabled = this.tezukaZone.isEnabled(1);
 
-        // Aura Visual
-        if (isZoneActive) {
-            this.zoneAura.setVisible(true);
-            this.zoneAura.y = this.leftPaddle.y;
-            this.zoneAura.setFillStyle(0x0000ff, 0.15);
-            this.zoneAura.setStrokeStyle(4, 0x00ffff, 0.8);
-        } 
-        else if (isPhantomActive) {
-            this.zoneAura.setVisible(true);
-            this.zoneAura.y = this.leftPaddle.y;
-            this.zoneAura.setFillStyle(0xff0000, 0.15);
-            this.zoneAura.setStrokeStyle(4, 0xff0000, 0.8);
-        } 
-        else if (isEnabled) {
-            // Si está encendida pero esperando el golpe, mostramos un aura amarilla sutil
-            this.zoneAura.setVisible(true);
-            this.zoneAura.y = this.leftPaddle.y;
-            this.zoneAura.setFillStyle(0xffff00, 0.05);
-            this.zoneAura.setStrokeStyle(2, 0xffff00, 0.3);
-        } 
-        else {
-            this.zoneAura.setVisible(false);
-        }
+        const isActive = isZoneActive || isPhantomActive || isEnabled;
+        const isHighIntensity = isZoneActive || isPhantomActive;
+
+        // Aura de Ki amarillo anime (llamas ascendentes + chispas doradas)
+        this.paddleKiAura.update(this.leftPaddle, isActive, isHighIntensity, delta);
     }
 
-        private updateTezukaEffects (): void
+    private updateTezukaEffects (delta: number): void
     {
         const body = this.ball.body as Phaser.Physics.Arcade.Body;
+        let proximity = 0;
 
-        // Si la pelota viaja hacia la derecha (hacia la CPU)
-        if (body.velocity.x > 0) {
-            // Si hicimos un golpe con rebote, la Phantom empuja la pelota hacia las esquinas
-            if (this.tezukaZone.isTezukaPhantomActive(1)) {
+        if (body.velocity.x > 0)
+        {
+            if (this.tezukaZone.isTezukaPhantomActive(1))
+            {
                 this.tezukaZone.applyPhantomEffect(this.ball, this.currentBallSpeed);
             }
         }
-        // Si la pelota viaja hacia la izquierda (hacia nosotros)
-        else if (body.velocity.x < 0) {
-            // Si hicimos un golpe limpio, la Zone atrae la pelota hacia el centro
-            if (this.tezukaZone.isTezukaZoneActive(1)) {
-                this.tezukaZone.applyZoneEffect(this.ball, this.currentBallSpeed);
-            }
+        else if (body.velocity.x < 0 && this.tezukaZone.isTezukaZoneActive(1))
+        {
+            proximity = this.tezukaZone.applyZoneEffect(this.ball, this.leftPaddle, delta);
         }
+
+        this.updateSuctionVisual(proximity, delta);
+    }
+
+    private updateSuctionVisual (proximity: number, delta: number): void
+    {
+        const entered = proximity > 0 && !this.suctionInside;
+        this.suctionInside = proximity > 0;
+
+        if (proximity <= 0)
+        {
+            this.tezukaCyclone.clear();
+            return;
+        }
+
+        const faceX = this.leftPaddle.x + (PADDLE_WIDTH / 2);
+        if (entered)
+        {
+            this.tezukaCyclone.triggerEntryPulse(faceX, this.leftPaddle.y);
+        }
+
+        this.tezukaCyclone.update(
+            this.leftPaddle,
+            this.ball,
+            proximity,
+            delta,
+            this.tezukaZone.getInfluenceWidth()
+        );
     }
 
     private movePauseSelection (direction: number, event?: KeyboardEvent): void
@@ -476,6 +476,8 @@ export class Game extends Scene
 
     private restartGame (): void
     {
+        this.paddleKiAura?.destroy();
+        this.tezukaCyclone?.destroy();
         this.hidePauseMenu();
         hideTouchControls();
         this.scene.start('Game', this.currentSettings);
@@ -483,6 +485,8 @@ export class Game extends Scene
 
     private goToMenu (): void
     {
+        this.paddleKiAura?.destroy();
+        this.tezukaCyclone?.destroy();
         this.hidePauseMenu();
         hideTouchControls();
         this.scene.start('MainMenu');
@@ -496,7 +500,10 @@ export class Game extends Scene
         this.stopBall();
         this.resetPaddles();
         
-        this.tezukaZone.resetRound(); // <--- CAMBIAR A resetRound
+        this.tezukaZone.resetRound();
+        this.suctionInside = false;
+        this.paddleKiAura?.clear();
+        this.tezukaCyclone?.clear();
         this.updatePaddleVisuals(); 
 
         this.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
@@ -819,6 +826,9 @@ export class Game extends Scene
         hideTouchControls();
         this.isGameOver = true;
         this.isServing = true;
+        this.suctionInside = false;
+        this.paddleKiAura?.clear();
+        this.tezukaCyclone?.clear();
         this.stopBall();
         this.trailEmitter?.stop();
         this.cpuAI?.stop();

@@ -172,3 +172,46 @@ Lógica completa de UX móvil:
 - TypeScript: ✅ `npx tsc --noEmit` compilación limpia sin errores.
 - Build de producción: ✅ `pnpm build-nolog` exitoso.
 - Playwright tests: ✅ 3/3 pasados en móvil portrait, móvil landscape y tablet landscape.
+
+## Tezuka Zone: Ciclón Anime (Prince of Tennis) y Succión Curva al Centro (2026-11-11)
+
+### 1. Animación Visual del Ciclón (Tezuka Cyclone Vortex)
+- **Inspiración:** Referencia oficial de *The Prince of Tennis* (Kunimitsu Tezuka ejecutando la Tezuka Zone rodeado de un tifón/ciclón arremolinado en perspectiva).
+- **Módulo:** `src/game/effects/tezuka-cyclone.ts` (`TezukaCycloneEffect`).
+- **Detalles visuales:**
+  - **Brazos espirales de viento:** 3 brazos de ciclón curvados que rotan alrededor del centro de la paleta. Tienen una cresta blanca pura concentrada y un halo difuso en cian neón con grosor decreciente en las puntas (ribbon taper).
+  - **Anillos orbitales elípticos:** 4 anillos concéntricos con ráfagas de aire segmentadas en perspectiva (ratio de aspecto 0.68) que orbitan el centro.
+  - **Aceleración dinámica del giro:** La velocidad angular del ciclón se incrementa de forma continua conforme la pelota se acerca a la paleta (de ~3.5 rad/s en el borde exterior hasta ~18.5 rad/s en el centro), generando un clímax cinético dramático.
+  - **Ojo de la tormenta:** Núcleo pulsante elíptico de energía blanca y cian centrado en la cara de la paleta, con halo neón delimitador.
+  - **Corrientes de succión hacia la pelota:** Líneas de viento curvadas (curva cuadrática) que conectan la pelota con el ojo de la paleta.
+  - **Mini-vórtice en la pelota:** Doble remolino de espirales de aire rotando alrededor de la pelota mientras está atrapada en el radio.
+  - **Onda expansiva de entrada:** Pulso elíptico inicial al entrar la pelota al radio de influencia.
+
+### 2. Física y Trayectoria: Viraje Inmediato y Aumento de Efecto al Centro
+- **Archivo:** `src/game/logic/tezuka-zone.ts` (`applyZoneEffect`).
+- **Comportamiento físico:**
+  - **Viraje inmediato al entrar:** En lugar de una fórmula cuadrática que anulaba el giro al borde (`proximity² ≈ 0`), ahora se aplica una tasa base de giro (`5.0 rad/s`) desde el momento exacto en que la pelota cruza el radio de influencia (`influenceWidth = 280px`). La pelota comienza a corregir su dirección hacia el centro de la paleta (`paddle.y`) sin demora.
+  - **Incremento no lineal del efecto:** La fuerza de succión y curvatura escala progresivamente conforme se acerca a la paleta (`steerRate = 5.0 + 24.0 * proximity^1.3`), provocando que la curvatura y el efecto ("spin/succión") sean más pronunciados y violentos a medida que la pelota se aproxima al centro de la paleta.
+  - **Conservación estricta de energía escalar:** La rapidez total de la pelota (`hypot(vx, vy)`) se mantiene intacta en cada frame, evitando aceleraciones o frenadas artificiales.
+  - **Seguimiento dinámico:** Al calcular la velocidad vertical ideal hacia `paddle.y` en tiempo real, si el jugador mueve la paleta arriba o abajo, la trayectoria de la pelota se ajusta dinámicamente curvándose hacia la nueva posición del centro de la paleta.
+
+### 3. Verificación y Calidad
+- **TypeScript:** ✅ `npx tsc --noEmit` compilación 100% limpia.
+- **Build de producción:** ✅ `pnpm build-nolog` exitoso (código 0).
+- **Playwright Test Suite:** ✅ Todas las suites pasando (PC, Móvil vertical/horizontal, Tablet, y suite dedicada `tests/tezuka-zone.spec.ts`).
+
+## Ajuste: No cancelación de Tezuka Zone al activar Phantom y Aura Amarilla en la Paleta (2026-11-11)
+
+### 1. No cancelación de Tezuka Zone por activación de Phantom
+- **Problema corregido:** En `registerWallHit()`, al tocar la pared y activar la Tezuka Phantom, se ponía `zoneActive = false`, cancelando abruptamente el ciclón y la succión de la Tezuka Zone en pleno juego.
+- **Solución:** En `src/game/logic/tezuka-zone.ts`, `registerWallHit()` ahora activa `phantomActive = true` sin cancelar `zoneActive = false`. Ambas habilidades conviven y la Tezuka Zone continúa atrayendo la pelota cuando viaja hacia la paleta.
+
+### 2. Cero cambios de color en la paleta y Aura de Ki Amarilla Anime (Super Saiyan Flame)
+- **Problema corregido:** La paleta se teñía de colores y el aura anterior era un óvalo simple que además quedaba en capa incorrecta.
+- **Solución implementada:**
+  - Se creó el módulo `src/game/effects/paddle-aura.ts` (`PaddleKiAura`) inspirado en la referencia oficial subida por el usuario:
+    - **Llamas de Ki ascendentes:** Múltiples lengüetas de fuego animadas mediante ondas senoidales que ascienden por ambos lados y extremos de la paleta blanca.
+    - **Blend mode ADD incandescente:** Superposición aditiva de gradientes dorados, amarillos y núcleo blanco en la base de la llama.
+    - **Resplandor / Bloom dorado envolvente:** 3 capas de resplandor suave que bañan el contorno de la paleta sin alterar su color blanco puro.
+    - **Chispas y embers ascendentes:** Partículas doradas que brotan y suben flotando alrededor de la paleta.
+    - **Capa y profundidad corregida (Depth 3):** Se posiciona por encima del fondo negro de la cancha (Depth 0) y directamente detrás de la paleta blanca (Depth 4), garantizando visibilidad total y un contraste espectacular.

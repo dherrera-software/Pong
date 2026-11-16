@@ -88,21 +88,86 @@ function createPaddleTexture (scene: Phaser.Scene, key: string, color: number): 
 
 export function bindFullscreenKey (scene: Phaser.Scene): void
 {
+    // Eliminar listeners previos para evitar ejecuciones duplicadas si la escena se reinicia
+    scene.input.keyboard?.off('keydown-F');
+
     scene.input.keyboard?.on('keydown-F', (event: KeyboardEvent) => {
         if (event.repeat)
         {
             return;
         }
 
-        if (scene.scale.isFullscreen)
-        {
-            scene.scale.stopFullscreen();
-        }
-        else
-        {
-            scene.scale.startFullscreen();
-        }
+        toggleGameFullscreen(scene);
     });
+}
+
+/**
+ * Alterna de forma universal y robusta la pantalla completa tanto en PC (tecla F)
+ * como en navegadores web modernos, interactuando con document.fullscreenElement
+ * y con scene.scale de Phaser.
+ */
+export function toggleGameFullscreen (scene?: Phaser.Scene): void
+{
+    if (typeof document === 'undefined') return;
+
+    const doc = document as any;
+    const isDocFs = !!(
+        doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        doc.mozFullScreenElement ||
+        doc.msFullscreenElement
+    );
+    const isPhaserFs = scene ? scene.scale.isFullscreen : false;
+
+    if (isDocFs || isPhaserFs)
+    {
+        if (scene && scene.scale.isFullscreen)
+        {
+            try {
+                scene.scale.stopFullscreen();
+            } catch (e) {
+                console.warn('[Fullscreen] error stopFullscreen:', e);
+            }
+        }
+
+        const exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.mozCancelFullScreen || doc.msExitFullscreen;
+        if (exit && (doc.fullscreenElement || doc.webkitFullscreenElement))
+        {
+            try {
+                exit.call(doc).catch(() => {});
+            } catch (e) {
+                console.warn('[Fullscreen] error exit document:', e);
+            }
+        }
+    }
+    else
+    {
+        // Si tenemos la escena de Phaser y soporta fullscreen, usamos startFullscreen
+        if (scene && scene.scale)
+        {
+            try {
+                scene.scale.startFullscreen();
+                return;
+            } catch (e) {
+                console.warn('[Fullscreen] fallback a DOM documentElement:', e);
+            }
+        }
+
+        // Fallback DOM si Phaser fallara
+        const target = document.getElementById('app') || document.documentElement;
+        const req = (target as any).requestFullscreen ||
+                    (target as any).webkitRequestFullscreen ||
+                    (target as any).mozRequestFullScreen ||
+                    (target as any).msRequestFullscreen;
+        if (req)
+        {
+            try {
+                req.call(target).catch(() => {});
+            } catch (e) {
+                console.warn('[Fullscreen] error requestFullscreen:', e);
+            }
+        }
+    }
 }
 
 export function createNeonButton (scene: Phaser.Scene, options: NeonButtonOptions): Phaser.GameObjects.Container

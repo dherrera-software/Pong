@@ -12,6 +12,16 @@ dist
 dist-ssr
 *.local
 
+# Test artifacts (auto-generated)
+test-results/
+tests/_demo-*.js
+.last-run.json
+
+# Raw audio source files at root (assets go in public/assets/)
+*.wav
+*.WAV
+!public/assets/**/*.wav
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

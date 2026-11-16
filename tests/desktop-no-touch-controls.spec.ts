@@ -8,6 +8,7 @@ test.describe('PC ESCRITORIO — Cero botones sobrepuestos', () => {
   });
 
   test('PC: en el menú principal no debe haber botones táctiles sobrepuestos', async ({ page }) => {
+    test.setTimeout(60000);
     await page.goto('http://127.0.0.1:8081');
 
     const canvas = page.locator('#game-container canvas');

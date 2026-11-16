@@ -1,5 +1,6 @@
 import { BlendModes } from 'phaser';
 import { PADDLE_HEIGHT, PADDLE_WIDTH } from '../config/gameplay';
+import type { PaddleSkin } from '../types';
 
 interface Spark
 {
@@ -13,35 +14,69 @@ interface Spark
     size: number;
 }
 
+interface AuraColors
+{
+    layers: Array<{ padX: number; padY: number; color: number; alphaFactor: number }>;
+    sparkOuter: number;
+    sparkInner: number;
+}
+
+export const SKIN_AURA_COLORS: Record<PaddleSkin, AuraColors> = {
+    white: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x99bbff, alphaFactor: 0.16 },
+            { padX: 12, padY: 15, color: 0xddeeff, alphaFactor: 0.28 },
+            { padX: 6, padY: 8, color: 0xffffff, alphaFactor: 0.48 }
+        ],
+        sparkOuter: 0xddeeff,
+        sparkInner: 0xffffff
+    },
+    green: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x008833, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x00e055, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0x55ff88, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0x66ff99,
+        sparkInner: 0xeeffea
+    },
+    cyan: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x0066cc, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x00bfff, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0x66e5ff, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0x33e8ff,
+        sparkInner: 0xe6ffff
+    }
+};
+
 /**
- * Aura de Ki / Llamas amarillas anime estilo "Super Saiyan", idéntica a la referencia.
- * Envuelve la paleta blanca con llamas de energía ascendentes, resplandor dorado
- * y chispas de energía que suben continuamente.
+ * Aura de Ki / resplandor anime estilo Tezuka Zone.
+ * Envuelve la paleta con un resplandor neón difuso y chispas de energía
+ * que suben continuamente en uno de los 3 estilos: blanca, verde o celeste.
  */
 export class PaddleKiAura
 {
     private container: Phaser.GameObjects.Container;
     private glowGraphics: Phaser.GameObjects.Graphics;
-    private flameGraphics: Phaser.GameObjects.Graphics;
     private sparksGraphics: Phaser.GameObjects.Graphics;
     private sparks: Spark[] = [];
-    private flameTime: number = 0;
     private visible: boolean = false;
+    private skin: PaddleSkin = 'white';
 
-    constructor (scene: Phaser.Scene)
+    constructor (scene: Phaser.Scene, skin: PaddleSkin = 'white')
     {
+        this.skin = skin;
         this.glowGraphics = scene.add.graphics();
-        this.flameGraphics = scene.add.graphics();
         this.sparksGraphics = scene.add.graphics();
 
         // Usar ADD blend mode para lograr ese brillo incandescente ardiente de anime
         this.glowGraphics.setBlendMode(BlendModes.ADD);
-        this.flameGraphics.setBlendMode(BlendModes.ADD);
         this.sparksGraphics.setBlendMode(BlendModes.ADD);
 
         this.container = scene.add.container(0, 0, [
             this.glowGraphics,
-            this.flameGraphics,
             this.sparksGraphics
         ]);
 
@@ -54,6 +89,16 @@ export class PaddleKiAura
         {
             this.sparks.push(this.createSpark(0, 0, true));
         }
+    }
+
+    public setSkin (skin: PaddleSkin): void
+    {
+        this.skin = skin;
+    }
+
+    public getSkin (): PaddleSkin
+    {
+        return this.skin;
     }
 
     private createSpark (cx: number, cy: number, randomizeY = false): Spark
@@ -78,7 +123,7 @@ export class PaddleKiAura
     }
 
     public update (
-        paddle: Phaser.Physics.Arcade.Image,
+        paddle: { x: number; y: number },
         active: boolean,
         highIntensity: boolean,
         delta: number
@@ -91,7 +136,6 @@ export class PaddleKiAura
                 this.visible = false;
                 this.container.setVisible(false);
                 this.glowGraphics.clear();
-                this.flameGraphics.clear();
                 this.sparksGraphics.clear();
             }
             return;
@@ -101,22 +145,18 @@ export class PaddleKiAura
         this.container.setVisible(true);
 
         const dt = Math.min(Math.max(delta, 0), 50) / 1000;
-        this.flameTime += dt * (highIntensity ? 8.5 : 5.0);
 
         const cx = paddle.x;
         const cy = paddle.y;
         const halfW = PADDLE_WIDTH / 2;
         const halfH = PADDLE_HEIGHT / 2;
 
-        const intensity = highIntensity ? 1.0 : 0.65;
+        const intensity = highIntensity ? 1.0 : 0.70;
 
-        // 1. DIBUJAR RESPLANDOR DORADO PROFUNDO (Bloom alrededor de toda la paleta)
+        // 1. DIBUJAR RESPLANDOR CONCÉNTRICO ALREDEDOR DE LA PALETA
         this.drawBloom(cx, cy, halfW, halfH, intensity);
 
-        // 2. DIBUJAR LLAMAS DE KI ONDEANTES Y ASCENDENTES
-        this.drawFlames(cx, cy, halfW, halfH, intensity);
-
-        // 3. ACTUALIZAR Y DIBUJAR CHISPAS / EMBERS DORADOS QUE SUBEN
+        // 2. ACTUALIZAR Y DIBUJAR CHISPAS / EMBERS QUE SUBEN
         this.drawSparks(cx, cy, dt, intensity);
     }
 
@@ -125,16 +165,11 @@ export class PaddleKiAura
         const g = this.glowGraphics;
         g.clear();
 
-        // 3 capas de resplandor suave concéntrico alrededor de la silueta rectangular
-        const layers = [
-            { padX: 18, padY: 22, color: 0xffaa00, alpha: 0.18 * intensity },
-            { padX: 12, padY: 15, color: 0xffcc00, alpha: 0.28 * intensity },
-            { padX: 6, padY: 8, color: 0xffff33, alpha: 0.45 * intensity }
-        ];
+        const config = SKIN_AURA_COLORS[this.skin] ?? SKIN_AURA_COLORS.white;
 
-        for (const layer of layers)
+        for (const layer of config.layers)
         {
-            g.fillStyle(layer.color, layer.alpha);
+            g.fillStyle(layer.color, layer.alphaFactor * intensity);
             g.fillRoundedRect(
                 cx - halfW - layer.padX,
                 cy - halfH - layer.padY,
@@ -145,124 +180,12 @@ export class PaddleKiAura
         }
     }
 
-    private drawFlames (cx: number, cy: number, halfW: number, halfH: number, intensity: number): void
-    {
-        const g = this.flameGraphics;
-        g.clear();
-
-        const time = this.flameTime;
-
-        // Dibuja lengüetas de fuego laterales (izq y der) y superior/inferior
-        this.drawEdgeFlames(g, cx - halfW, cy - halfH, cy + halfH, -1, time, intensity);
-        this.drawEdgeFlames(g, cx + halfW, cy - halfH, cy + halfH, 1, time + 2.1, intensity);
-
-        // Llamas superiores que brotan hacia arriba (cresta de fuego)
-        this.drawTopFlames(g, cx, cy - halfH, halfW, time, intensity);
-
-        // Llamas inferiores envolventes
-        this.drawBottomFlames(g, cx, cy + halfH, halfW, time, intensity);
-    }
-
-    private drawEdgeFlames (
-        g: Phaser.GameObjects.Graphics,
-        edgeX: number,
-        topY: number,
-        bottomY: number,
-        dirX: number,
-        time: number,
-        intensity: number
-    ): void
-    {
-        const tongueCount = 14;
-        const stepY = (bottomY - topY) / (tongueCount - 1);
-
-        for (let i = 0; i < tongueCount; i++)
-        {
-            const baseY = topY + (i * stepY);
-            // Ondulación senoidal ascendente estilo anime
-            const wave = Math.sin((time * 2.6) - (i * 0.75));
-            const wave2 = Math.cos((time * 4.1) + (i * 1.1));
-
-            const maxReach = (14 + (wave * 9) + (wave2 * 5)) * intensity;
-            const tipX = edgeX + (dirX * maxReach);
-            const tipY = baseY - (8 + (wave * 7));
-
-            // Fuego dorado exterior
-            g.fillStyle(0xffa800, 0.45 * intensity);
-            g.fillTriangle(
-                edgeX, baseY - 6,
-                edgeX, baseY + 6,
-                tipX, tipY
-            );
-
-            // Fuego amarillo brillante central
-            g.fillStyle(0xffea00, 0.75 * intensity);
-            g.fillTriangle(
-                edgeX, baseY - 3.5,
-                edgeX, baseY + 3.5,
-                edgeX + (dirX * maxReach * 0.72), tipY + 1.5
-            );
-
-            // Núcleo blanco caliente en la raíz de la llama
-            g.fillStyle(0xffffff, 0.85 * intensity);
-            g.fillTriangle(
-                edgeX, baseY - 1.5,
-                edgeX, baseY + 1.5,
-                edgeX + (dirX * maxReach * 0.35), baseY - 2
-            );
-        }
-    }
-
-    private drawTopFlames (
-        g: Phaser.GameObjects.Graphics,
-        cx: number,
-        topY: number,
-        halfW: number,
-        time: number,
-        intensity: number
-    ): void
-    {
-        // En la parte superior las llamas ascienden con más fuerza
-        for (let i = -2; i <= 2; i++)
-        {
-            const bx = cx + (i * (halfW / 2));
-            const wave = Math.sin((time * 3.2) + (i * 1.4));
-            const flameHeight = (18 + (wave * 10)) * intensity;
-
-            g.fillStyle(0xff9900, 0.4 * intensity);
-            g.fillTriangle(bx - 5, topY, bx + 5, topY, bx + (wave * 4), topY - flameHeight);
-
-            g.fillStyle(0xffea00, 0.7 * intensity);
-            g.fillTriangle(bx - 3, topY, bx + 3, topY, bx + (wave * 3), topY - (flameHeight * 0.7));
-
-            g.fillStyle(0xffffff, 0.9 * intensity);
-            g.fillTriangle(bx - 1.5, topY, bx + 1.5, topY, bx, topY - (flameHeight * 0.35));
-        }
-    }
-
-    private drawBottomFlames (
-        g: Phaser.GameObjects.Graphics,
-        cx: number,
-        bottomY: number,
-        halfW: number,
-        time: number,
-        intensity: number
-    ): void
-    {
-        const wave = Math.sin(time * 2.8);
-        const flameHeight = (10 + (wave * 5)) * intensity;
-
-        g.fillStyle(0xffa200, 0.35 * intensity);
-        g.fillTriangle(cx - halfW, bottomY, cx + halfW, bottomY, cx + (wave * 3), bottomY + flameHeight);
-
-        g.fillStyle(0xffea00, 0.65 * intensity);
-        g.fillTriangle(cx - (halfW * 0.7), bottomY, cx + (halfW * 0.7), bottomY, cx, bottomY + (flameHeight * 0.6));
-    }
-
     private drawSparks (cx: number, cy: number, dt: number, intensity: number): void
     {
         const g = this.sparksGraphics;
         g.clear();
+
+        const config = SKIN_AURA_COLORS[this.skin] ?? SKIN_AURA_COLORS.white;
 
         for (let i = 0; i < this.sparks.length; i++)
         {
@@ -281,10 +204,10 @@ export class PaddleKiAura
             const progress = s.life / s.maxLife;
             const currentAlpha = Math.sin(progress * Math.PI) * s.alpha * intensity;
 
-            // Dibujar chispa brillante amarilla/dorada
-            g.fillStyle(0xfff566, currentAlpha);
+            // Dibujar chispa brillante del color del estilo de aura
+            g.fillStyle(config.sparkOuter, currentAlpha);
             g.fillCircle(s.x, s.y, s.size);
-            g.fillStyle(0xffffff, currentAlpha * 0.9);
+            g.fillStyle(config.sparkInner, currentAlpha * 0.95);
             g.fillCircle(s.x, s.y, s.size * 0.5);
         }
     }
@@ -292,7 +215,6 @@ export class PaddleKiAura
     public clear (): void
     {
         this.glowGraphics.clear();
-        this.flameGraphics.clear();
         this.sparksGraphics.clear();
         this.visible = false;
         this.container.setVisible(false);

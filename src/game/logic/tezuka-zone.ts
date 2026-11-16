@@ -22,8 +22,8 @@ export interface TezukaConfig {
     maxAdditionalSteerRate: number;
     /** Límite de curvatura vertical máxima respecto a la velocidad total (0.65 = 65%) */
     maxCurveRatio: number;
-    /** Curvatura vertical del efecto Phantom cuando toca la pared */
-    phantomCurvature: number;
+    /** Escala del rebote Phantom (0.30 = 70% menos de ángulo, trayectoria plana) */
+    phantomReboundScale: number;
 }
 
 export class TezukaZoneManager {
@@ -43,7 +43,7 @@ export class TezukaZoneManager {
             baseSteerRate: 3.0,             // ANTES: 5.0     -> AHORA: 3.0 (viraje de entrada moderado)
             maxAdditionalSteerRate: 15.0,   // ANTES: 24.0    -> AHORA: 15.0 (succión central al 50%)
             maxCurveRatio: 0.70,            // ANTES: 0.85    -> AHORA: 0.70 (tope de ángulo de curvatura)
-            phantomCurvature: 0.5           // Curvatura Phantom normal
+            phantomReboundScale: 0.30       // Rebote Phantom reducido al 70%: trayectoria plana (como la referencia)
         };
         this.resetStates();
     }
@@ -72,18 +72,27 @@ export class TezukaZoneManager {
         }
     }
 
+    public setEnabled(player: 1 | 2, enabled: boolean): void {
+        const state = player === 1 ? this.p1State : this.p2State;
+        state.enabled = enabled;
+
+        if (!enabled) {
+            state.zoneActive = false;
+            state.phantomActive = false;
+        }
+    }
+
     public isEnabled(player: 1 | 2): boolean {
         return player === 1 ? this.p1State.enabled : this.p2State.enabled;
     }
 
-    public registerWallHit(side: 1 | 2): void {
-        // Si el último que golpeó fue el P1, y la bola toca el lado del P1...
-        // La Phantom se activa pero ya NO se cancela la Tezuka Zone
-        if (this.lastHitter === 1 && side === 1 && this.p1State.zoneActive) {
+    public registerWallHit(): void {
+        // La Phantom se activa con cualquier rebote de pared posterior al golpe
+        // del jugador que tiene la Tezuka Zone activa, sin importar el lado.
+        if (this.lastHitter === 1 && this.p1State.zoneActive) {
             this.p1State.phantomActive = true;
         }
-        // Si el último que golpeó fue el P2, y la bola toca el lado del P2...
-        else if (this.lastHitter === 2 && side === 2 && this.p2State.zoneActive) {
+        else if (this.lastHitter === 2 && this.p2State.zoneActive) {
             this.p2State.phantomActive = true;
         }
     }
@@ -96,10 +105,12 @@ export class TezukaZoneManager {
         const state = player === 1 ? this.p1State : this.p2State;
         const oppState = player === 1 ? this.p2State : this.p1State;
 
-        // ¡EL ARREGLO ESTÁ AQUÍ!
-        // Cuando alguien golpea, solo apagamos la Phantom del rival.
-        // NO apagamos la Zone del rival, porque ahora es cuando debe empezar a atraer la pelota.
+        // Al devolver la pelota, la Phantom del rival se desactiva de inmediato.
         oppState.phantomActive = false;
+
+        // El golpe anterior deja de ser válido: ningún rebote posterior puede
+        // reactivar la Phantom del jugador que ya no tiene la pelota.
+        this.lastHitter = null;
 
         // Evaluamos el golpe del jugador actual
         if (state.enabled) {
@@ -112,7 +123,8 @@ export class TezukaZoneManager {
             }
             else {
                 // Por defecto, asumimos que es un golpe limpio (Zone)
-                // Si toca su pared antes de cruzar, registerWallHit lo cambiará a Phantom
+                // Si la pelota toca cualquier pared durante el vuelo,
+                // registerWallHit activará la Phantom de este jugador.
                 state.zoneActive = true;
                 this.lastHitter = player;
             }
@@ -131,6 +143,48 @@ export class TezukaZoneManager {
 
     public isTezukaPhantomActive(player: 1 | 2): boolean {
         return player === 1 ? this.p1State.phantomActive : this.p2State.phantomActive;
+    }
+
+    /**
+     * Indica si un rebote de pared debe aplicar la reducción de la Phantom.
+     * Se aplica si la Phantom ya está activa o si este mismo rebote la va a activar
+     * (último golpeador con la Tezuka Zone activa, sin importar el lado de la pared).
+     */
+    public shouldApplyPhantomBounce(): boolean {
+        if (this.p1State.phantomActive || this.p2State.phantomActive) {
+            return true;
+        }
+
+        if (this.lastHitter === 1) {
+            return this.p1State.zoneActive;
+        }
+
+        if (this.lastHitter === 2) {
+            return this.p2State.zoneActive;
+        }
+
+        return false;
+    }
+
+    /** Escala aplicada al componente vertical del rebote Phantom (0.30 = 70% menos). */
+    public getPhantomReboundScale(): number {
+        return this.config.phantomReboundScale;
+    }
+
+    /**
+     * Cancela las habilidades activas del jugador indicado (Zone, Phantom, enabled).
+     * Se usa al congelar al rival con World of Ice. Si el jugador era el lastHitter,
+     * se invalida para que ningún rebote posterior reactive su Phantom.
+     */
+    public cancelAbilities(player: 1 | 2): void {
+        const state = player === 1 ? this.p1State : this.p2State;
+        state.enabled = false;
+        state.zoneActive = false;
+        state.phantomActive = false;
+
+        if (this.lastHitter === player) {
+            this.lastHitter = null;
+        }
     }
 
     public updatePaddleVisual(
@@ -232,17 +286,5 @@ export class TezukaZoneManager {
         body.setVelocity(newVx, newVy);
 
         return proximity;
-    }
-
-    public applyPhantomEffect(ball: Phaser.Physics.Arcade.Image, currentSpeed: number): void {
-        const body = ball.body as Phaser.Physics.Arcade.Body;
-        const direction = ball.y < 300 ? -1 : 1;
-        body.velocity.y += direction * 15;
-
-        const speed = Math.hypot(body.velocity.x, body.velocity.y);
-        if (speed > currentSpeed) {
-            body.velocity.x *= (currentSpeed / speed);
-            body.velocity.y *= (currentSpeed / speed);
-        }
     }
 }

@@ -82,6 +82,51 @@
             </div>
         </div>
 
+        <!-- ===== CONTROLES TÁCTILES DE ELECCIÓN DE PALETA SIMULTÁNEA (2 jugadores en móvil) ===== -->
+        <div id="touch-paddle-select-overlay" class="touch-paddle-select-overlay" aria-label="Controles táctiles selección de paletas">
+            <!-- P1 (Izquierda): Arriba, Abajo, y botón CONFIRMAR OK -->
+            <div class="touch-paddle-p1-controls" role="group" aria-label="P1 Controles Paleta">
+                <button type="button" id="paddle-btn-p1-up" class="touch-arrow-btn touch-arrow-btn--up" aria-label="Jugador 1 Paleta Anterior">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <polygon points="32,14 54,50 10,50" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                    </svg>
+                </button>
+                <button type="button" id="paddle-btn-p1-confirm" class="touch-paddle-confirm-btn touch-paddle-confirm-btn--p1" aria-label="Jugador 1 Confirmar Paleta">
+                    <span class="touch-paddle-confirm-text">READY</span>
+                </button>
+                <button type="button" id="paddle-btn-p1-down" class="touch-arrow-btn touch-arrow-btn--down" aria-label="Jugador 1 Paleta Siguiente">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <polygon points="32,50 54,14 10,14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- P2 (Derecha): Arriba, Abajo, y botón CONFIRMAR OK -->
+            <div class="touch-paddle-p2-controls" role="group" aria-label="P2 Controles Paleta">
+                <button type="button" id="paddle-btn-p2-up" class="touch-arrow-btn touch-arrow-btn--up" aria-label="Jugador 2 Paleta Anterior">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <polygon points="32,14 54,50 10,50" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                    </svg>
+                </button>
+                <button type="button" id="paddle-btn-p2-confirm" class="touch-paddle-confirm-btn touch-paddle-confirm-btn--p2" aria-label="Jugador 2 Confirmar Paleta">
+                    <span class="touch-paddle-confirm-text">READY</span>
+                </button>
+                <button type="button" id="paddle-btn-p2-down" class="touch-arrow-btn touch-arrow-btn--down" aria-label="Jugador 2 Paleta Siguiente">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <polygon points="32,50 54,14 10,14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Botón flotante para retroceder al modo de juego -->
+            <button type="button" id="paddle-btn-back" class="touch-paddle-back-btn" aria-label="Volver">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                    <line x1="18" y1="18" x2="46" y2="46" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                    <line x1="46" y1="18" x2="18" y2="46" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+            </button>
+        </div>
+
         <!-- ===== CONTROLES TÁCTILES EN-GAME (2 jugadores) ===== -->
         <div id="touch-zone-left" class="touch-zone touch-zone--left" aria-label="Controles jugador 1">
             <button type="button" id="game-btn-p1-up" class="touch-arrow-btn touch-arrow-btn--up" aria-label="Jugador 1 Arriba">

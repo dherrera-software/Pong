@@ -1,7 +1,7 @@
 import { Scene } from 'phaser';
 import { playMusic, playSfx } from '../audio/sound';
 import { AI_CONFIG, COLORS, DIFFICULTIES, RETRO_FONT } from '../config/gameplay';
-import type { Difficulty, GameMode, GameResult, GameSettings } from '../types';
+import type { Difficulty, GameMode, GameResult, GameSettings, MatchType, PaddleSkin } from '../types';
 import { bindFullscreenKey, colorToHex, drawNeonGrid } from '../ui/neon';
 import { hideNavigationControls, showNavigationControls, isTouchDevice } from '../ui/touch-controls';
 
@@ -17,6 +17,9 @@ interface GameOverMenuItem
 export class GameOver extends Scene
 {
     private mode: GameMode = 'local';
+    private matchType: MatchType = 'classic';
+    private paddleSkinP1: PaddleSkin = 'white';
+    private paddleSkinP2: PaddleSkin = 'cyan';
     private difficulty: Difficulty = 'medium';
     private player1Score = 0;
     private player2Score = 0;
@@ -34,6 +37,9 @@ export class GameOver extends Scene
     init (data: Partial<GameResult> = {}): void
     {
         this.mode = data.mode === 'cpu' ? 'cpu' : 'local';
+        this.matchType = data.matchType ?? 'classic';
+        this.paddleSkinP1 = data.paddleSkinP1 ?? data.paddleSkin ?? 'white';
+        this.paddleSkinP2 = data.paddleSkinP2 ?? (this.paddleSkinP1 === 'green' ? 'cyan' : 'green');
         this.difficulty = data.difficulty && DIFFICULTIES.includes(data.difficulty)
             ? data.difficulty
             : 'medium';
@@ -54,7 +60,14 @@ export class GameOver extends Scene
 
         drawNeonGrid(this);
 
-        this.add.text(400, 84, 'MATCH COMPLETE', {
+        let modeLabel = 'MATCH COMPLETE';
+        if (this.matchType === 'best_of_3') {
+            modeLabel = 'BEST OF 3 - COMPLETE';
+        } else if (this.matchType === 'tennis') {
+            modeLabel = 'TENNIS MATCH - COMPLETE';
+        }
+
+        this.add.text(400, 84, modeLabel, {
             fontFamily: RETRO_FONT,
             fontSize: 12,
             color: colorToHex(COLORS.muted)
@@ -258,6 +271,9 @@ export class GameOver extends Scene
 
         const settings: GameSettings = {
             mode: this.mode,
+            matchType: this.matchType,
+            paddleSkinP1: this.paddleSkinP1,
+            paddleSkinP2: this.paddleSkinP2,
             difficulty: this.mode === 'cpu' ? this.difficulty : undefined
         };
 

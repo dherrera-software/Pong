@@ -2,11 +2,19 @@ import { Scene } from 'phaser';
 import { VOLUME_STEP } from '../audio/settings';
 import { getAudioSettings, playMusic, playSfx, setMusicVolume, setSfxVolume } from '../audio/sound';
 import { AI_CONFIG, DIFFICULTIES, GAME_HEIGHT, GAME_VERSION, GAME_WIDTH, RETRO_FONT } from '../config/gameplay';
-import type { Difficulty, GameSettings } from '../types';
+import type { Difficulty, GameSettings, MatchType, PaddleSkin } from '../types';
 import { bindFullscreenKey } from '../ui/neon';
-import { hideNavigationControls, showNavigationControls, isTouchDevice } from '../ui/touch-controls';
+import {
+    hideNavigationControls,
+    showNavigationControls,
+    hidePaddleSelectTouchControls,
+    showPaddleSelectTouchControls,
+    updatePaddleSelectTouchStatus,
+    isTouchDevice
+} from '../ui/touch-controls';
+import { PaddleKiAura } from '../effects/paddle-aura';
 
-type MenuState = 'main' | 'difficulty' | 'settings' | 'credits';
+type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | 'settings' | 'credits';
 
 const SETTINGS_MUSIC = 0;
 const SETTINGS_SFX = 1;
@@ -24,11 +32,35 @@ export class MainMenu extends Scene {
     // Submenús y contenedores
     private mainContainer!: Phaser.GameObjects.Container;
     private difficultyContainer!: Phaser.GameObjects.Container;
+    private matchTypeContainer!: Phaser.GameObjects.Container;
+    private paddleSelectContainer!: Phaser.GameObjects.Container;
     private settingsContainer!: Phaser.GameObjects.Container;
     private creditsContainer!: Phaser.GameObjects.Container;
 
     private difficultyItems: Phaser.GameObjects.Text[] = [];
+    private matchTypeItems: Phaser.GameObjects.Text[] = [];
+    private matchTypeHintText!: Phaser.GameObjects.Text;
+    private selectedMatchType: MatchType = 'classic';
     private settingsItems: Phaser.GameObjects.Text[] = [];
+
+    // Selección simultánea de paletas (P1 y P2)
+    private p1SkinIndex = 1; // Default: VERDE
+    private p2SkinIndex = 2; // Default: CELESTE
+    private p1Confirmed = false;
+    private p2Confirmed = false;
+    private p1ReadyText!: Phaser.GameObjects.Text;
+    private p2ReadyText!: Phaser.GameObjects.Text;
+    private p1OptionTexts: Phaser.GameObjects.Text[] = [];
+    private p2OptionTexts: Phaser.GameObjects.Text[] = [];
+    private p1PreviewPaddle!: Phaser.GameObjects.Rectangle;
+    private p2PreviewPaddle!: Phaser.GameObjects.Rectangle;
+    private p1PreviewAura!: PaddleKiAura;
+    private p2PreviewAura!: PaddleKiAura;
+    private p1CursorArrow!: Phaser.GameObjects.Text;
+    private p2CursorArrow!: Phaser.GameObjects.Text;
+    private p1AbilityHintText!: Phaser.GameObjects.Text;
+    private p2AbilityHintText!: Phaser.GameObjects.Text;
+    private simultaneousBottomPrompt!: Phaser.GameObjects.Text;
 
     // Decorative ball animation
     private decoBall!: Phaser.GameObjects.Arc;
@@ -73,6 +105,8 @@ export class MainMenu extends Scene {
         // --- Contenedores de menú ---
         this.mainContainer = this.add.container(0, 0).setDepth(10);
         this.difficultyContainer = this.add.container(0, 0).setVisible(false).setDepth(10);
+        this.matchTypeContainer = this.add.container(0, 0).setVisible(false).setDepth(10);
+        this.paddleSelectContainer = this.add.container(0, 0).setVisible(false).setDepth(10);
         this.settingsContainer = this.add.container(0, 0).setVisible(false).setDepth(10);
         this.creditsContainer = this.add.container(0, 0).setVisible(false).setDepth(10);
 
@@ -85,6 +119,8 @@ export class MainMenu extends Scene {
 
         this.buildMainMenu();
         this.buildDifficultyMenu();
+        this.buildMatchTypeMenu();
+        this.buildPaddleSelectMenu();
         this.buildSettingsMenu();
         this.buildCreditsMenu();
 
@@ -132,6 +168,9 @@ export class MainMenu extends Scene {
         this.setupTouchNavigation();
         this.events.once('shutdown', () => {
             hideNavigationControls();
+            hidePaddleSelectTouchControls();
+            this.p1PreviewAura?.destroy();
+            this.p2PreviewAura?.destroy();
         });
     }
 
@@ -145,7 +184,16 @@ export class MainMenu extends Scene {
             },
             onSelect: () => this.handleSelect(),
             onBack: () => {
-                if (this.menuState !== 'main') {
+                if (this.menuState === 'paddleSelect') {
+                    playSfx(this, 'button_click');
+                    if (this.p1Confirmed || this.p2Confirmed) {
+                        this.p1Confirmed = false;
+                        this.p2Confirmed = false;
+                        this.updateSimultaneousSelectUI();
+                    } else {
+                        this.switchToMatchTypeMenu();
+                    }
+                } else if (this.menuState !== 'main') {
                     playSfx(this, 'button_click');
                     this.switchToMainMenu();
                 }
@@ -154,21 +202,92 @@ export class MainMenu extends Scene {
     }
 
     private bindKeyboard(): void {
-        this.input.keyboard?.on('keydown-UP', () => this.navigateMenu(-1));
-        this.input.keyboard?.on('keydown-W', () => this.navigateMenu(-1));
-        this.input.keyboard?.on('keydown-DOWN', () => this.navigateMenu(1));
-        this.input.keyboard?.on('keydown-S', () => this.navigateMenu(1));
+        // Controles de P1 (W/S para mover, D o ESPACIO para confirmar/cancelar)
+        this.input.keyboard?.on('keydown-W', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.navigateP1Select(-1);
+            } else {
+                this.navigateMenu(-1);
+            }
+        });
+        this.input.keyboard?.on('keydown-S', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.navigateP1Select(1);
+            } else {
+                this.navigateMenu(1);
+            }
+        });
+        this.input.keyboard?.on('keydown-D', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.confirmP1Select();
+            } else {
+                this.adjustSetting(1);
+            }
+        });
+        this.input.keyboard?.on('keydown-A', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.unconfirmP1Select();
+            } else {
+                this.adjustSetting(-1);
+            }
+        });
 
-        this.input.keyboard?.on('keydown-LEFT', () => this.adjustSetting(-1));
-        this.input.keyboard?.on('keydown-A', () => this.adjustSetting(-1));
-        this.input.keyboard?.on('keydown-RIGHT', () => this.adjustSetting(1));
-        this.input.keyboard?.on('keydown-D', () => this.adjustSetting(1));
+        // Controles de P2 (UP/DOWN para mover, ENTER para confirmar, LEFT para desconfirmar)
+        this.input.keyboard?.on('keydown-UP', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.navigateP2Select(-1);
+            } else {
+                this.navigateMenu(-1);
+            }
+        });
+        this.input.keyboard?.on('keydown-DOWN', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.navigateP2Select(1);
+            } else {
+                this.navigateMenu(1);
+            }
+        });
+        this.input.keyboard?.on('keydown-LEFT', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.unconfirmP2Select();
+            } else {
+                this.adjustSetting(-1);
+            }
+        });
+        this.input.keyboard?.on('keydown-RIGHT', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.confirmP2Select();
+            } else {
+                this.adjustSetting(1);
+            }
+        });
 
-        this.input.keyboard?.on('keydown-ENTER', () => this.handleSelect());
-        this.input.keyboard?.on('keydown-SPACE', () => this.handleSelect());
+        this.input.keyboard?.on('keydown-ENTER', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.confirmP2Select();
+            } else {
+                this.handleSelect();
+            }
+        });
+
+        this.input.keyboard?.on('keydown-SPACE', () => {
+            if (this.menuState === 'paddleSelect') {
+                this.confirmP1Select();
+            } else {
+                this.handleSelect();
+            }
+        });
 
         this.input.keyboard?.on('keydown-ESC', () => {
-            if (this.menuState !== 'main') {
+            if (this.menuState === 'paddleSelect') {
+                if (this.p1Confirmed || this.p2Confirmed) {
+                    this.p1Confirmed = false;
+                    this.p2Confirmed = false;
+                    this.updateSimultaneousSelectUI();
+                } else {
+                    this.switchToMatchTypeMenu();
+                }
+            } else if (this.menuState !== 'main') {
                 this.switchToMainMenu();
             }
         });
@@ -255,6 +374,382 @@ export class MainMenu extends Scene {
         });
     }
 
+    private buildMatchTypeMenu(): void {
+        const title = this.add.text(GAME_WIDTH / 2, 220, 'SELECT GAME MODE', {
+            fontFamily: RETRO_FONT,
+            fontSize: 13,
+            color: '#c8ff00',
+            letterSpacing: 3
+        }).setOrigin(0.5);
+
+        this.matchTypeContainer.add(title);
+
+        const options = [
+            'CLASSIC (1 MIN)',
+            'BEST OF 3',
+            'TENNIS (FIRST TO 6)',
+            'BACK'
+        ];
+        const startY = 265;
+        const spacingY = 44;
+
+        this.matchTypeItems = [];
+
+        options.forEach((label, index) => {
+            const isBack = label === 'BACK';
+            const text = this.add.text(GAME_WIDTH / 2, startY + index * spacingY, label, {
+                fontFamily: RETRO_FONT,
+                fontSize: 16,
+                color: isBack ? '#888888' : '#ffffff'
+            }).setOrigin(0.5);
+
+            if (!isTouchDevice()) {
+                text.setInteractive({ useHandCursor: true });
+                text.on('pointerover', () => {
+                    if (this.selectedIndex !== index) {
+                        playSfx(this, 'button_hover');
+                        this.selectedIndex = index;
+                        this.updateCursor();
+                    }
+                });
+                text.on('pointerdown', () => {
+                    this.selectedIndex = index;
+                    this.updateCursor();
+                    this.handleSelect();
+                });
+            }
+
+            this.matchTypeItems.push(text);
+            this.matchTypeContainer.add(text);
+        });
+
+        this.matchTypeHintText = this.add.text(GAME_WIDTH / 2, 455, '', {
+            fontFamily: RETRO_FONT,
+            fontSize: 9,
+            color: '#888888',
+            letterSpacing: 1
+        }).setOrigin(0.5);
+
+        this.matchTypeContainer.add(this.matchTypeHintText);
+    }
+
+    private buildPaddleSelectMenu(): void {
+        const title = this.add.text(GAME_WIDTH / 2, 205, 'CHOOSE YOUR PADDLES', {
+            fontFamily: RETRO_FONT,
+            fontSize: 14,
+            color: '#c8ff00',
+            letterSpacing: 3
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(title);
+
+        const subtitle = this.add.text(GAME_WIDTH / 2, 226, 'BOTH PLAYERS MUST CHOOSE DIFFERENT STYLES', {
+            fontFamily: RETRO_FONT,
+            fontSize: 8,
+            color: '#888888',
+            letterSpacing: 1
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(subtitle);
+
+        // --- COLUMNA JUGADOR 1 (Izquierda) ---
+        const p1Title = this.add.text(230, 252, 'PLAYER 1 (W/S)', {
+            fontFamily: RETRO_FONT,
+            fontSize: 11,
+            color: '#00ffff',
+            letterSpacing: 2
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(p1Title);
+
+        this.p1ReadyText = this.add.text(230, 272, 'READY: D / SPACE', {
+            fontFamily: RETRO_FONT,
+            fontSize: 8,
+            color: '#888888',
+            letterSpacing: 1
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(this.p1ReadyText);
+
+        // Paleta preview P1
+        this.p1PreviewPaddle = this.add.rectangle(110, 350, 14, 100, 0xffffff);
+        this.p1PreviewPaddle.setDepth(12);
+        this.paddleSelectContainer.add(this.p1PreviewPaddle);
+        this.p1PreviewAura = new PaddleKiAura(this, 'green');
+
+        // Cursor P1
+        this.p1CursorArrow = this.add.text(145, 305, '\u25B6', {
+            fontFamily: RETRO_FONT,
+            fontSize: 14,
+            color: '#00ffff'
+        }).setOrigin(0.5).setDepth(11);
+        this.paddleSelectContainer.add(this.p1CursorArrow);
+
+        // Opciones P1
+        const skinNames = ['BLANCA', 'VERDE', 'CELESTE'];
+        const startY = 305;
+        const spacingY = 36;
+        this.p1OptionTexts = [];
+
+        skinNames.forEach((name, i) => {
+            const opt = this.add.text(230, startY + i * spacingY, name, {
+                fontFamily: RETRO_FONT,
+                fontSize: 14,
+                color: '#ffffff'
+            }).setOrigin(0.5);
+
+            if (!isTouchDevice()) {
+                opt.setInteractive({ useHandCursor: true });
+                opt.on('pointerdown', () => {
+                    if (this.p1Confirmed) return;
+                    this.p1SkinIndex = i;
+                    playSfx(this, 'button_hover');
+                    this.updateSimultaneousSelectUI();
+                });
+            }
+
+            this.p1OptionTexts.push(opt);
+            this.paddleSelectContainer.add(opt);
+        });
+
+        this.p1AbilityHintText = this.add.text(230, 420, '', {
+            fontFamily: RETRO_FONT,
+            fontSize: 8,
+            color: '#888888',
+            letterSpacing: 1
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(this.p1AbilityHintText);
+
+        // --- COLUMNA JUGADOR 2 (Derecha) ---
+        const p2Title = this.add.text(570, 252, 'PLAYER 2 (\u2191/\u2193)', {
+            fontFamily: RETRO_FONT,
+            fontSize: 11,
+            color: '#ff0055',
+            letterSpacing: 2
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(p2Title);
+
+        this.p2ReadyText = this.add.text(570, 272, 'READY: ENTER', {
+            fontFamily: RETRO_FONT,
+            fontSize: 8,
+            color: '#888888',
+            letterSpacing: 1
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(this.p2ReadyText);
+
+        // Cursor P2
+        this.p2CursorArrow = this.add.text(485, 305, '\u25B6', {
+            fontFamily: RETRO_FONT,
+            fontSize: 14,
+            color: '#ff0055'
+        }).setOrigin(0.5).setDepth(11);
+        this.paddleSelectContainer.add(this.p2CursorArrow);
+
+        this.p2OptionTexts = [];
+        skinNames.forEach((name, i) => {
+            const opt = this.add.text(570, startY + i * spacingY, name, {
+                fontFamily: RETRO_FONT,
+                fontSize: 14,
+                color: '#ffffff'
+            }).setOrigin(0.5);
+
+            if (!isTouchDevice()) {
+                opt.setInteractive({ useHandCursor: true });
+                opt.on('pointerdown', () => {
+                    if (this.p2Confirmed) return;
+                    this.p2SkinIndex = i;
+                    playSfx(this, 'button_hover');
+                    this.updateSimultaneousSelectUI();
+                });
+            }
+
+            this.p2OptionTexts.push(opt);
+            this.paddleSelectContainer.add(opt);
+        });
+
+        // Paleta preview P2
+        this.p2PreviewPaddle = this.add.rectangle(690, 350, 14, 100, 0xffffff);
+        this.p2PreviewPaddle.setDepth(12);
+        this.paddleSelectContainer.add(this.p2PreviewPaddle);
+        this.p2PreviewAura = new PaddleKiAura(this, 'cyan');
+
+        this.p2AbilityHintText = this.add.text(570, 420, '', {
+            fontFamily: RETRO_FONT,
+            fontSize: 8,
+            color: '#888888',
+            letterSpacing: 1
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(this.p2AbilityHintText);
+
+        // Prompt inferior
+        this.simultaneousBottomPrompt = this.add.text(GAME_WIDTH / 2, 460, 'PRESS ESC TO GO BACK', {
+            fontFamily: RETRO_FONT,
+            fontSize: 9,
+            color: '#666666',
+            letterSpacing: 2
+        }).setOrigin(0.5);
+        this.paddleSelectContainer.add(this.simultaneousBottomPrompt);
+    }
+
+    private updateSimultaneousSelectUI(): void {
+        const skins: PaddleSkin[] = ['white', 'green', 'cyan'];
+        const hints: Record<PaddleSkin, string> = {
+            white: 'PURE RETRO (NO ABILITIES)',
+            green: 'TEZUKA ZONE & PHANTOM',
+            cyan: 'TANNHAUSER & ICE WORLD'
+        };
+
+        const p1Skin = skins[this.p1SkinIndex];
+        const p2Skin = skins[this.p2SkinIndex];
+
+        this.p1PreviewAura?.setSkin(p1Skin);
+        this.p2PreviewAura?.setSkin(p2Skin);
+
+        this.p1AbilityHintText?.setText(hints[p1Skin]);
+        this.p2AbilityHintText?.setText(hints[p2Skin]);
+
+        // Actualizar textos y cursor P1
+        this.p1OptionTexts.forEach((text, i) => {
+            const isSelected = this.p1SkinIndex === i;
+            if (this.p1Confirmed && isSelected) {
+                text.setColor('#00ff88');
+            } else if (isSelected) {
+                text.setColor('#00ffff');
+            } else {
+                text.setColor('#888888');
+            }
+        });
+        const p1SelectedText = this.p1OptionTexts[this.p1SkinIndex];
+        if (p1SelectedText && this.p1CursorArrow) {
+            this.p1CursorArrow.setPosition(p1SelectedText.x - (p1SelectedText.width / 2) - 18, p1SelectedText.y);
+            this.p1CursorArrow.setColor(this.p1Confirmed ? '#00ff88' : '#00ffff');
+        }
+        if (this.p1ReadyText) {
+            this.p1ReadyText.setText(this.p1Confirmed ? 'CONFIRMED!' : 'READY: D / SPACE');
+            this.p1ReadyText.setColor(this.p1Confirmed ? '#00ff88' : '#888888');
+        }
+
+        // Actualizar textos y cursor P2
+        this.p2OptionTexts.forEach((text, i) => {
+            const isSelected = this.p2SkinIndex === i;
+            if (this.p2Confirmed && isSelected) {
+                text.setColor('#00ff88');
+            } else if (isSelected) {
+                text.setColor('#ff0055');
+            } else {
+                text.setColor('#888888');
+            }
+        });
+        const p2SelectedText = this.p2OptionTexts[this.p2SkinIndex];
+        if (p2SelectedText && this.p2CursorArrow) {
+            this.p2CursorArrow.setPosition(p2SelectedText.x - (p2SelectedText.width / 2) - 18, p2SelectedText.y);
+            this.p2CursorArrow.setColor(this.p2Confirmed ? '#00ff88' : '#ff0055');
+        }
+        if (this.p2ReadyText) {
+            this.p2ReadyText.setText(this.p2Confirmed ? 'CONFIRMED!' : 'READY: ENTER');
+            this.p2ReadyText.setColor(this.p2Confirmed ? '#00ff88' : '#888888');
+        }
+
+        // Mensaje inferior o alerta de conflicto
+        if (this.p1SkinIndex === this.p2SkinIndex) {
+            this.simultaneousBottomPrompt?.setText('CANNOT CHOOSE THE SAME PADDLE STYLE!');
+            this.simultaneousBottomPrompt?.setColor('#ff4d00');
+        } else if (this.p1Confirmed && !this.p2Confirmed) {
+            this.simultaneousBottomPrompt?.setText('WAITING FOR PLAYER 2...');
+            this.simultaneousBottomPrompt?.setColor('#c8ff00');
+        } else if (!this.p1Confirmed && this.p2Confirmed) {
+            this.simultaneousBottomPrompt?.setText('WAITING FOR PLAYER 1...');
+            this.simultaneousBottomPrompt?.setColor('#c8ff00');
+        } else if (this.p1Confirmed && this.p2Confirmed) {
+            this.simultaneousBottomPrompt?.setText('BOTH READY! STARTING MATCH...');
+            this.simultaneousBottomPrompt?.setColor('#00ff88');
+        } else {
+            this.simultaneousBottomPrompt?.setText('PRESS ESC TO GO BACK');
+            this.simultaneousBottomPrompt?.setColor('#666666');
+        }
+
+        // Sincronizar estado en los botones táctiles de móvil
+        updatePaddleSelectTouchStatus(this.p1Confirmed, this.p2Confirmed);
+    }
+
+    private navigateP1Select(dir: number): void {
+        if (this.p1Confirmed) return;
+        playSfx(this, 'button_hover');
+        this.p1SkinIndex = (this.p1SkinIndex + dir + 3) % 3;
+        this.updateSimultaneousSelectUI();
+    }
+
+    private navigateP2Select(dir: number): void {
+        if (this.p2Confirmed) return;
+        playSfx(this, 'button_hover');
+        this.p2SkinIndex = (this.p2SkinIndex + dir + 3) % 3;
+        this.updateSimultaneousSelectUI();
+    }
+
+    private confirmP1Select(): void {
+        if (this.p1Confirmed) return;
+        if (this.p1SkinIndex === this.p2SkinIndex && this.p2Confirmed) {
+            playSfx(this, 'wall_bounce');
+            this.cameras.main.shake(120, 0.005);
+            return;
+        }
+        playSfx(this, 'button_click');
+        this.p1Confirmed = true;
+        this.updateSimultaneousSelectUI();
+        this.checkBothPlayersReady();
+    }
+
+    private unconfirmP1Select(): void {
+        if (!this.p1Confirmed) return;
+        playSfx(this, 'button_hover');
+        this.p1Confirmed = false;
+        this.updateSimultaneousSelectUI();
+    }
+
+    private confirmP2Select(): void {
+        if (this.p2Confirmed) return;
+        if (this.p1SkinIndex === this.p2SkinIndex && this.p1Confirmed) {
+            playSfx(this, 'wall_bounce');
+            this.cameras.main.shake(120, 0.005);
+            return;
+        }
+        playSfx(this, 'button_click');
+        this.p2Confirmed = true;
+        this.updateSimultaneousSelectUI();
+        this.checkBothPlayersReady();
+    }
+
+    private unconfirmP2Select(): void {
+        if (!this.p2Confirmed) return;
+        playSfx(this, 'button_hover');
+        this.p2Confirmed = false;
+        this.updateSimultaneousSelectUI();
+    }
+
+    private checkBothPlayersReady(): void {
+        if (this.p1Confirmed && this.p2Confirmed) {
+            if (this.p1SkinIndex === this.p2SkinIndex) {
+                // Conflicto de elección idéntica
+                playSfx(this, 'wall_bounce');
+                this.cameras.main.shake(150, 0.008);
+                this.p2Confirmed = false;
+                this.updateSimultaneousSelectUI();
+                return;
+            }
+
+            const skins: PaddleSkin[] = ['white', 'green', 'cyan'];
+            const paddleSkinP1 = skins[this.p1SkinIndex];
+            const paddleSkinP2 = skins[this.p2SkinIndex];
+
+            this.time.delayedCall(300, () => {
+                this.p1PreviewAura?.destroy();
+                this.p2PreviewAura?.destroy();
+                this.startGame({
+                    mode: 'local',
+                    matchType: this.selectedMatchType,
+                    paddleSkinP1,
+                    paddleSkinP2
+                });
+            });
+        }
+    }
+
     private buildSettingsMenu(): void {
         const title = this.add.text(GAME_WIDTH / 2, 230, 'SETTINGS', {
             fontFamily: RETRO_FONT,
@@ -336,6 +831,10 @@ export class MainMenu extends Scene {
         switch (this.menuState) {
             case 'difficulty':
                 return this.difficultyItems;
+            case 'matchType':
+                return this.matchTypeItems;
+            case 'paddleSelect':
+                return [];
             case 'settings':
                 return this.settingsItems;
             case 'credits':
@@ -387,6 +886,15 @@ export class MainMenu extends Scene {
             case 'difficulty':
                 this.selectDifficultyItem(this.selectedIndex);
                 break;
+            case 'matchType':
+                this.selectMatchTypeItem(this.selectedIndex);
+                break;
+            case 'paddleSelect':
+                // En modo simultáneo, P1 confirma con D/SPACE y P2 confirma con ENTER/RIGHT
+                // Si se activa click/selección general en paddleSelect, intentamos confirmar el que falte
+                if (!this.p1Confirmed) this.confirmP1Select();
+                else if (!this.p2Confirmed) this.confirmP2Select();
+                break;
             case 'settings':
                 this.selectSettingsItem(this.selectedIndex);
                 break;
@@ -398,7 +906,7 @@ export class MainMenu extends Scene {
     }
 
     private updateCursor(): void {
-        if (this.menuState === 'credits') {
+        if (this.menuState === 'credits' || this.menuState === 'paddleSelect') {
             this.cursorArrow.setVisible(false);
             return;
         }
@@ -414,12 +922,24 @@ export class MainMenu extends Scene {
         else {
             this.cursorArrow.setVisible(false);
         }
+
+        if (this.menuState === 'matchType') {
+            const hints = [
+                '1 MINUTE TIMED MATCH - HIGHEST SCORE WINS',
+                'FIRST PLAYER TO SCORE 3 POINTS WINS',
+                'FIRST TO 6 POINTS (ADVANTAGE: WIN BY 2)',
+                'RETURN TO MAIN MENU'
+            ];
+            this.matchTypeHintText?.setText(hints[this.selectedIndex] ?? '');
+        }
     }
 
     private showMenu(state: MenuState): void {
         this.menuState = state;
         this.mainContainer.setVisible(state === 'main');
         this.difficultyContainer.setVisible(state === 'difficulty');
+        this.matchTypeContainer.setVisible(state === 'matchType');
+        this.paddleSelectContainer.setVisible(state === 'paddleSelect');
         this.settingsContainer.setVisible(state === 'settings');
         this.creditsContainer.setVisible(state === 'credits');
 
@@ -428,12 +948,54 @@ export class MainMenu extends Scene {
         this.subtitleText.setVisible(state !== 'credits');
         this.blinkText.setVisible(state === 'main');
 
+        if (state !== 'paddleSelect') {
+            this.p1PreviewAura?.clear();
+            this.p2PreviewAura?.clear();
+            hidePaddleSelectTouchControls();
+            showNavigationControls();
+        } else {
+            this.updateSimultaneousSelectUI();
+            showPaddleSelectTouchControls({
+                onP1Navigate: (dir) => this.navigateP1Select(dir),
+                onP1Confirm: () => {
+                    if (this.p1Confirmed) this.unconfirmP1Select();
+                    else this.confirmP1Select();
+                },
+                onP2Navigate: (dir) => this.navigateP2Select(dir),
+                onP2Confirm: () => {
+                    if (this.p2Confirmed) this.unconfirmP2Select();
+                    else this.confirmP2Select();
+                },
+                onBack: () => {
+                    playSfx(this, 'button_click');
+                    if (this.p1Confirmed || this.p2Confirmed) {
+                        this.p1Confirmed = false;
+                        this.p2Confirmed = false;
+                        this.updateSimultaneousSelectUI();
+                    } else {
+                        this.switchToMatchTypeMenu();
+                    }
+                }
+            });
+        }
+
         this.updateCursor();
     }
 
     private switchToDifficultyMenu(): void {
         this.selectedIndex = 1; // Selecciona 'MEDIUM' por defecto
         this.showMenu('difficulty');
+    }
+
+    private switchToMatchTypeMenu(): void {
+        this.selectedIndex = 0;
+        this.showMenu('matchType');
+    }
+
+    private switchToPaddleSelectMenu(): void {
+        this.p1Confirmed = false;
+        this.p2Confirmed = false;
+        this.showMenu('paddleSelect');
     }
 
     private switchToSettingsMenu(): void {
@@ -461,7 +1023,7 @@ export class MainMenu extends Scene {
                 this.switchToDifficultyMenu();
                 break;
             case 1: // 2 PLAYERS
-                this.startGame({ mode: 'local' });
+                this.switchToMatchTypeMenu();
                 break;
             case 2: // SETTINGS
                 this.switchToSettingsMenu();
@@ -470,6 +1032,22 @@ export class MainMenu extends Scene {
                 this.switchToCreditsMenu();
                 break;
         }
+    }
+
+    private selectMatchTypeItem(index: number): void {
+        if (this.starting) return;
+
+        playSfx(this, 'button_click');
+
+        if (index === 3) // 'BACK'
+        {
+            this.switchToMainMenu();
+            return;
+        }
+
+        const matchTypes: MatchType[] = ['classic', 'best_of_3', 'tennis'];
+        this.selectedMatchType = matchTypes[index];
+        this.switchToPaddleSelectMenu();
     }
 
     private selectDifficultyItem(index: number): void {
@@ -498,6 +1076,12 @@ export class MainMenu extends Scene {
 
     update(_time: number, delta: number): void {
         this.animateDecoBall();
+
+        if (this.menuState === 'paddleSelect') {
+            this.p1PreviewAura?.update(this.p1PreviewPaddle, true, false, delta);
+            this.p2PreviewAura?.update(this.p2PreviewPaddle, true, false, delta);
+            return;
+        }
 
         if (this.menuState !== 'main') {
             return;
@@ -565,7 +1149,10 @@ export class MainMenu extends Scene {
         }
 
         this.starting = true;
+        this.p1PreviewAura?.destroy();
+        this.p2PreviewAura?.destroy();
         hideNavigationControls();
+        hidePaddleSelectTouchControls();
         this.cameras.main.fadeOut(180, 0, 0, 0);
 
         this.time.delayedCall(190, () => {

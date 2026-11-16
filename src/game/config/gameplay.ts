@@ -24,10 +24,10 @@ export const PADDLE_MARGIN = 32;
 export const PLAYER_SPEED = 440;
 
 export const BALL_RADIUS = 10;
-export const BALL_BASE_SPEED = 300;
+export const BALL_BASE_SPEED = 500;
 export const BALL_SPEED_STEP = 24;
-export const BALL_MAX_SPEED = 600;
-export const SUDDEN_DEATH_MAX_SPEED = 800;
+export const BALL_MAX_SPEED = 800;
+export const SUDDEN_DEATH_MAX_SPEED = 1000;
 export const BOUNCES_PER_SPEED_LEVEL = 4;
 export const MAX_BOUNCE_ANGLE = Math.PI / 3;
 

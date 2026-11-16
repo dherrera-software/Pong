@@ -1,4 +1,5 @@
 import { RETRO_FONT } from '../config/gameplay';
+import type { MatchType } from '../types';
 
 export interface HudElements
 {
@@ -11,7 +12,8 @@ export interface HudElements
 export function createHud (
     scene: Phaser.Scene,
     mode: 'local' | 'cpu',
-    difficulty: string
+    difficulty: string,
+    matchType: MatchType = 'classic'
 ): HudElements
 {
     const scoreP1Text = scene.add.text(170, 55, '0', {
@@ -38,15 +40,24 @@ export function createHud (
         color: '#888888'
     }).setOrigin(0.5);
 
-    const timerText = scene.add.text(400, 42, '1:00', {
+    const initialTimerLabel = matchType === 'classic' ? '1:00' : '0:00';
+
+    const timerText = scene.add.text(400, 42, initialTimerLabel, {
         fontFamily: RETRO_FONT,
         fontSize: 20,
         color: '#ffffff'
     }).setOrigin(0.5);
 
-    const statusText = scene.add.text(400, 122, mode === 'cpu'
-        ? `VS CPU  ${difficulty.toUpperCase()}`
-        : 'VS LOCAL', {
+    let initialStatus = 'VS LOCAL';
+    if (mode === 'cpu') {
+        initialStatus = `VS CPU  ${difficulty.toUpperCase()}`;
+    } else if (matchType === 'best_of_3') {
+        initialStatus = 'VS LOCAL  FIRST TO 3';
+    } else if (matchType === 'tennis') {
+        initialStatus = 'VS LOCAL  TENNIS';
+    }
+
+    const statusText = scene.add.text(400, 122, initialStatus, {
         fontFamily: RETRO_FONT,
         fontSize: 10,
         color: '#888888'

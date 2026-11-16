@@ -64,8 +64,8 @@ export class Preloader extends Scene
             this.load.image('logo', 'logo.png');
 
             // --- Música de fondo ---
-            this.load.audio('menu_theme', 'audio/music/menu_theme.wav');
-            this.load.audio('gameplay_theme', 'audio/music/Neon Block Rush.mp3');
+            this.load.audio('menu_theme', 'audio/music/menu_theme.mp3');
+            this.load.audio('gameplay_theme', 'audio/music/gameplay_theme.mp3');
 
             // --- Efectos de sonido ---
             this.load.audio('button_click', 'audio/sfx/button_click.wav');
@@ -73,6 +73,7 @@ export class Preloader extends Scene
             this.load.audio('paddle_hit', 'audio/sfx/paddle_hit.wav');
             this.load.audio('score', 'audio/sfx/score.wav');
             this.load.audio('wall_bounce', 'audio/sfx/wall_bounce.wav');
+            this.load.audio('ice_crush', 'audio/sfx/ice_crush.wav');
 
             console.log('[Preloader] assets y audio cargados');
         }

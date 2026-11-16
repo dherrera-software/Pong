@@ -32,6 +32,14 @@ export interface NavigationCallbacks {
     onBack: () => void;
 }
 
+export interface PaddleSelectCallbacks {
+    onP1Navigate: (direction: 1 | -1) => void;
+    onP1Confirm: () => void;
+    onP2Navigate: (direction: 1 | -1) => void;
+    onP2Confirm: () => void;
+    onBack: () => void;
+}
+
 // ─── Detección de dispositivo táctil (móvil / tablet) ───
 
 /**
@@ -556,6 +564,79 @@ export function hideNavigationControls(): void {
     const navOverlay = el('touch-nav-overlay');
     if (navOverlay) {
         navOverlay.classList.remove('is-visible');
+    }
+}
+
+// ─── 4b. Controles táctiles de selección simultánea de paletas (Móvil) ───
+
+let paddleSelectCallbacks: PaddleSelectCallbacks | null = null;
+let paddleSelectInitialized = false;
+
+export function initPaddleSelectControls(): void {
+    if (paddleSelectInitialized) return;
+    paddleSelectInitialized = true;
+
+    bindNavButton('paddle-btn-p1-up', () => paddleSelectCallbacks?.onP1Navigate(-1));
+    bindNavButton('paddle-btn-p1-down', () => paddleSelectCallbacks?.onP1Navigate(1));
+    bindNavButton('paddle-btn-p1-confirm', () => paddleSelectCallbacks?.onP1Confirm());
+
+    bindNavButton('paddle-btn-p2-up', () => paddleSelectCallbacks?.onP2Navigate(-1));
+    bindNavButton('paddle-btn-p2-down', () => paddleSelectCallbacks?.onP2Navigate(1));
+    bindNavButton('paddle-btn-p2-confirm', () => paddleSelectCallbacks?.onP2Confirm());
+
+    bindNavButton('paddle-btn-back', () => paddleSelectCallbacks?.onBack());
+}
+
+export function showPaddleSelectTouchControls(cb: PaddleSelectCallbacks): void {
+    syncDeviceBodyClass();
+    paddleSelectCallbacks = cb;
+
+    if (!isTouchDevice()) {
+        hidePaddleSelectTouchControls();
+        return;
+    }
+
+    hideNavigationControls();
+    hideTouchControls();
+    initPaddleSelectControls();
+    initFullscreenButton();
+
+    const overlay = el('touch-paddle-select-overlay');
+    if (overlay) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('is-visible');
+    }
+    el('fullscreen-btn-mobile')?.classList.add('is-visible');
+}
+
+export function updatePaddleSelectTouchStatus(p1Confirmed: boolean, p2Confirmed: boolean): void {
+    const p1Btn = el('paddle-btn-p1-confirm');
+    if (p1Btn) {
+        if (p1Confirmed) {
+            p1Btn.classList.add('is-confirmed');
+            p1Btn.textContent = 'READY!';
+        } else {
+            p1Btn.classList.remove('is-confirmed');
+            p1Btn.textContent = 'READY';
+        }
+    }
+
+    const p2Btn = el('paddle-btn-p2-confirm');
+    if (p2Btn) {
+        if (p2Confirmed) {
+            p2Btn.classList.add('is-confirmed');
+            p2Btn.textContent = 'READY!';
+        } else {
+            p2Btn.classList.remove('is-confirmed');
+            p2Btn.textContent = 'READY';
+        }
+    }
+}
+
+export function hidePaddleSelectTouchControls(): void {
+    const overlay = el('touch-paddle-select-overlay');
+    if (overlay) {
+        overlay.classList.remove('is-visible');
     }
 }
 

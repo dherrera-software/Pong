@@ -5,6 +5,9 @@ import { PADDLE_WIDTH } from '../config/gameplay';
  * Representa un ciclón de viento arremolinado en perspectiva con brazos espirales,
  * anillos de presión orbitales y líneas de succión que atraen la pelota hacia el
  * centro de la paleta.
+ *
+ * También incluye la animación inversa de activación de la Tezuka Phantom:
+ * anillos y espirales que se expanden hacia afuera desde la paleta.
  */
 export class TezukaCycloneEffect
 {
@@ -12,27 +15,78 @@ export class TezukaCycloneEffect
     private vortexGraphics: Phaser.GameObjects.Graphics;
     private ballVortexGraphics: Phaser.GameObjects.Graphics;
     private pulseGraphics: Phaser.GameObjects.Graphics;
+    private phantomGraphics: Phaser.GameObjects.Graphics;
     private vortexAngle: number = 0;
     private ballSpinAngle: number = 0;
     private pulseActive: boolean = false;
     private pulseRadius: number = 0;
     private pulseAlpha: number = 0;
+    private zoneVisualActive: boolean = false;
+
+    // Animación de activación de la Tezuka Phantom (flujo hacia afuera)
+    private phantomBurstActive: boolean = false;
+    private phantomBurstTime: number = 0;
+    private phantomBurstDuration: number = 0.9;
+    private phantomBurstX: number = 0;
+    private phantomBurstY: number = 0;
+    private phantomAngle: number = 0;
 
     constructor (scene: Phaser.Scene)
     {
         this.vortexGraphics = scene.add.graphics();
         this.pulseGraphics = scene.add.graphics();
         this.ballVortexGraphics = scene.add.graphics();
+        this.phantomGraphics = scene.add.graphics();
 
         this.container = scene.add.container(0, 0, [
             this.pulseGraphics,
             this.vortexGraphics,
-            this.ballVortexGraphics
+            this.ballVortexGraphics,
+            this.phantomGraphics
         ]);
 
         // Profundidad por encima del fondo y paletas, debajo del HUD
         this.container.setDepth(2);
         this.container.setVisible(false);
+    }
+
+    /**
+     * Dispara la animación de activación de la Phantom: un ciclón que nace en la
+     * paleta y se expande hacia afuera (inverso a la succión de la Tezuka Zone).
+     */
+    public triggerPhantomBurst (startX: number, startY: number): void
+    {
+        this.phantomBurstActive = true;
+        this.phantomBurstTime = 0;
+        this.phantomBurstX = startX;
+        this.phantomBurstY = startY;
+        this.phantomAngle = 0;
+        this.phantomGraphics.clear();
+        this.container.setVisible(true);
+    }
+
+    /**
+     * Actualiza la animación de activación de la Phantom. Debe llamarse cada frame
+     * aunque la Tezuka Zone no esté activa.
+     */
+    public updatePhantomBurst (delta: number): void
+    {
+        if (!this.phantomBurstActive)
+        {
+            return;
+        }
+
+        const dt = Math.min(Math.max(delta, 0), 50) / 1000;
+        this.phantomBurstTime += dt;
+
+        const progress = this.phantomBurstTime / this.phantomBurstDuration;
+        if (progress >= 1)
+        {
+            this.clearPhantomBurst();
+            return;
+        }
+
+        this.drawPhantomBurst(progress, dt);
     }
 
     /**
@@ -64,14 +118,11 @@ export class TezukaCycloneEffect
     {
         if (proximity <= 0)
         {
-            if (this.container.visible)
-            {
-                this.clear();
-                this.container.setVisible(false);
-            }
+            this.clearZone();
             return;
         }
 
+        this.zoneVisualActive = true;
         this.container.setVisible(true);
 
         const dt = Math.min(Math.max(delta, 0), 50) / 1000;
@@ -164,7 +215,8 @@ export class TezukaCycloneEffect
         rMin: number,
         rMax: number,
         aspectY: number,
-        steps: number
+        steps: number,
+        curlDirection: 1 | -1 = 1
     ): void
     {
         g.beginPath();
@@ -172,7 +224,7 @@ export class TezukaCycloneEffect
         {
             const t = s / steps;
             // Curvatura espiral logarítmica/arquimediana hacia afuera
-            const curl = 2.1 * Math.pow(t, 0.9);
+            const curl = curlDirection * 2.1 * Math.pow(t, 0.9);
             const angle = startAngle + curl;
             const r = rMin + ((rMax - rMin) * Math.pow(t, 0.85));
 
@@ -331,13 +383,103 @@ export class TezukaCycloneEffect
         this.pulseGraphics.strokeEllipse(0, 0, this.pulseRadius * 1.8, this.pulseRadius * 1.8 * 0.68);
     }
 
-    public clear (): void
+    private drawPhantomBurst (progress: number, dt: number): void
+    {
+        const g = this.phantomGraphics;
+        g.clear();
+
+        const cx = this.phantomBurstX;
+        const cy = this.phantomBurstY;
+        const aspectY = 0.68;
+        const fade = 1 - progress;
+        const intensity = Math.sin(progress * Math.PI);
+
+        // Giro inverso al de la Tezuka Zone (sentido negativo) y desacelerando
+        this.phantomAngle -= (6 + (14 * fade)) * dt;
+
+        const maxRadius = 260;
+
+        // 1. Anillos de presión que se expanden hacia afuera
+        for (let i = 0; i < 4; i++)
+        {
+            const phase = (progress + (i * 0.22)) % 1;
+            const radius = 24 + (phase * maxRadius);
+            const alpha = (1 - phase) * 0.55 * intensity;
+            if (alpha <= 0.01)
+            {
+                continue;
+            }
+
+            g.lineStyle(1.5 + (2.5 * (1 - phase)), i % 2 === 0 ? 0x00ffff : 0xffffff, alpha);
+            g.strokeEllipse(cx, cy, radius * 2, radius * 2 * aspectY);
+
+            // Arco de viento girando en sentido inverso
+            g.lineStyle(1.5, 0x88ffff, alpha * 0.7);
+            this.strokeEllipticalArc(
+                g,
+                cx,
+                cy,
+                radius,
+                radius * aspectY,
+                this.phantomAngle + (i * 1.3),
+                this.phantomAngle + (i * 1.3) + 1.2
+            );
+        }
+
+        // 2. Brazos espirales que empujan el aire hacia afuera (curl invertido)
+        const armCount = 3;
+        const armReach = 30 + (progress * maxRadius);
+        for (let i = 0; i < armCount; i++)
+        {
+            const startAngle = this.phantomAngle + ((Math.PI * 2 / armCount) * i);
+
+            g.lineStyle((6 * fade) + 1, 0x00ffff, 0.28 * fade);
+            this.strokeSpiralArm(g, cx, cy, startAngle, 18, armReach, aspectY, 24, -1);
+
+            g.lineStyle((2.5 * fade) + 1, 0xffffff, 0.7 * fade);
+            this.strokeSpiralArm(g, cx, cy, startAngle + 0.08, 22, armReach * 0.95, aspectY, 24, -1);
+        }
+
+        // 3. Destello inicial en el ojo de la paleta
+        if (progress < 0.35)
+        {
+            const flash = 1 - (progress / 0.35);
+            g.fillStyle(0x00ffff, 0.28 * flash);
+            g.fillEllipse(cx, cy, (90 * flash) + 20, ((90 * flash) + 20) * aspectY);
+            g.fillStyle(0xffffff, 0.6 * flash);
+            g.fillEllipse(cx, cy, (46 * flash) + 10, ((46 * flash) + 10) * aspectY);
+        }
+    }
+
+    private refreshVisibility (): void
+    {
+        this.container.setVisible(this.zoneVisualActive || this.phantomBurstActive);
+    }
+
+    public clearZone (): void
     {
         this.vortexGraphics.clear();
         this.ballVortexGraphics.clear();
         this.pulseGraphics.clear();
         this.pulseActive = false;
         this.pulseAlpha = 0;
+        this.zoneVisualActive = false;
+        this.refreshVisibility();
+    }
+
+    private clearPhantomBurst (): void
+    {
+        this.phantomBurstActive = false;
+        this.phantomBurstTime = 0;
+        this.phantomGraphics.clear();
+        this.refreshVisibility();
+    }
+
+    public clear (): void
+    {
+        this.clearZone();
+        this.clearPhantomBurst();
+        this.container.setVisible(false);
     }
 
     public destroy (): void

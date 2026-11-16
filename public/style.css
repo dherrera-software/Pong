@@ -189,6 +189,121 @@ body {
     }
 }
 
+/* --- Overlay de Selección Simultánea de Paletas en Móvil (P1 izq, P2 der) --- */
+.touch-paddle-select-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: none;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.touch-paddle-select-overlay.is-visible {
+    display: block;
+}
+
+.touch-paddle-select-overlay.hidden {
+    display: none !important;
+}
+
+.touch-paddle-p1-controls,
+.touch-paddle-p2-controls {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: var(--black-zone-w);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 24px 8px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+
+.touch-paddle-p1-controls {
+    left: 0;
+}
+
+.touch-paddle-p2-controls {
+    right: 0;
+}
+
+.touch-paddle-confirm-btn {
+    width: calc(100% - 16px);
+    max-width: 140px;
+    min-width: 70px;
+    height: 52px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(30, 30, 36, 0.85);
+    border: 3px solid rgba(255, 255, 255, 0.6);
+    border-radius: 8px;
+    color: #ffffff;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    padding: 0;
+    pointer-events: auto;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    letter-spacing: 1px;
+    transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.touch-paddle-confirm-btn--p1 {
+    border-color: #00ffff;
+    color: #00ffff;
+}
+
+.touch-paddle-confirm-btn--p2 {
+    border-color: #ff0055;
+    color: #ff0055;
+}
+
+.touch-paddle-confirm-btn.is-confirmed {
+    background: #00ff88 !important;
+    border-color: #ffffff !important;
+    color: #000000 !important;
+}
+
+.touch-paddle-confirm-btn:active {
+    transform: scale(0.92);
+}
+
+.touch-paddle-back-btn {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 9999;
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(255, 255, 255, 0.55);
+    border-radius: 8px;
+    background: rgba(30, 30, 36, 0.8);
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.touch-paddle-back-btn svg {
+    width: 22px;
+    height: 22px;
+}
+
+.touch-paddle-back-btn:active {
+    transform: scale(0.9);
+    background: rgba(255, 255, 255, 0.25);
+}
+
 /* ==========================================================================
    Controles táctiles – Estilo RETRO ARCADE
    Colores: blanco/gris sobre fondo oscuro semitransparente.

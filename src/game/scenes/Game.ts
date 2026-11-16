@@ -1,8 +1,12 @@
 import { Math as PhaserMath, Scene } from 'phaser';
 import { PaddleAI } from '../ai/PaddleAI';
 import { TezukaZoneManager } from '../logic/tezuka-zone';
+import { IceAbilitiesManager } from '../logic/ice-abilities';
 import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
 import { PaddleKiAura } from '../effects/paddle-aura';
+import { WorldOfIceEffect } from '../effects/world-of-ice';
+import { TannhauserServeEffect } from '../effects/tannhauser-serve';
+import { ABILITIES } from '../config/abilities';
 import { playMusic, playSfx } from '../audio/sound';
 import {
     AI_CONFIG,
@@ -24,7 +28,7 @@ import {
     SERVE_DELAY_MS,
     SUDDEN_DEATH_MAX_SPEED
 } from '../config/gameplay';
-import type { Difficulty, GameMode, GameResult, GameSettings } from '../types';
+import type { Difficulty, GameMode, GameResult, GameSettings, MatchType, PaddleSkin } from '../types';
 import { bindFullscreenKey, createGameTextures, drawNeonGrid } from '../ui/neon';
 import { createHud, type HudElements } from '../ui/hud';
 import { createPauseMenu, type PauseMenu } from '../ui/pause-menu';
@@ -45,6 +49,13 @@ import {
 export class Game extends Scene
 {
     private mode: GameMode = 'local';
+    private matchType: MatchType = 'classic';
+    private paddleSkinP1: PaddleSkin = 'white';
+    private paddleSkinP2: PaddleSkin = 'cyan';
+    private tezukaPlayer: 1 | 2 | null = null;
+    private icePlayer: 1 | 2 | null = null;
+    private paddleHitFlashP1 = 0;
+    private paddleHitFlashP2 = 0;
     private difficulty: Difficulty = 'medium';
 
     private court!: CourtObjects;
@@ -54,9 +65,14 @@ export class Game extends Scene
     private cpuAI?: PaddleAI;
     private keys!: ReturnType<typeof createPlayerControls>;
     private tezukaZone!: TezukaZoneManager;
-    private paddleKiAura!: PaddleKiAura;
+    private paddleKiAuraP1!: PaddleKiAura;
+    private paddleKiAuraP2!: PaddleKiAura;
     private tezukaCyclone!: TezukaCycloneEffect;
     private suctionInside = false;
+
+    private iceAbilities!: IceAbilitiesManager;
+    private worldOfIce!: WorldOfIceEffect;
+    private tannhauserServe!: TannhauserServeEffect;
 
     private hud!: HudElements;
 
@@ -71,10 +87,12 @@ export class Game extends Scene
     private isGameOver = false;
     private isSuddenDeath = false;
     private isServing = false;
+    private serveInFlight = false;
     private isPaused = false;
     private isCountdown = false;
     private countdownStart = 0;
     private nextServeDirection: 1 | -1 = 1;
+    private lastServeDirection: 1 | -1 | null = null; // Quién sirvió el punto anterior
     private currentSettings!: GameSettings;
     private touchInput = {
         p1: { up: false, down: false },
@@ -138,12 +156,32 @@ export class Game extends Scene
     init (data: Partial<GameSettings> = {}): void
     {
         this.mode = data.mode === 'cpu' ? 'cpu' : 'local';
+        this.matchType = data.matchType ?? 'classic';
+
+        if (this.mode === 'cpu')
+        {
+            this.paddleSkinP1 = 'white';
+            this.paddleSkinP2 = 'white';
+            this.tezukaPlayer = null;
+            this.icePlayer = null;
+        }
+        else
+        {
+            this.paddleSkinP1 = data.paddleSkinP1 ?? data.paddleSkin ?? 'white';
+            this.paddleSkinP2 = data.paddleSkinP2 ?? (this.paddleSkinP1 === 'green' ? 'cyan' : 'green');
+            this.tezukaPlayer = this.paddleSkinP1 === 'green' ? 1 : (this.paddleSkinP2 === 'green' ? 2 : null);
+            this.icePlayer = this.paddleSkinP1 === 'cyan' ? 1 : (this.paddleSkinP2 === 'cyan' ? 2 : null);
+        }
+
         this.difficulty = data.difficulty && DIFFICULTIES.includes(data.difficulty)
             ? data.difficulty
             : 'medium';
 
         this.currentSettings = {
             mode: this.mode,
+            matchType: this.matchType,
+            paddleSkinP1: this.paddleSkinP1,
+            paddleSkinP2: this.paddleSkinP2,
             difficulty: this.mode === 'cpu' ? this.difficulty : undefined
         };
 
@@ -157,6 +195,7 @@ export class Game extends Scene
         this.isGameOver = false;
         this.isSuddenDeath = false;
         this.isServing = false;
+        this.serveInFlight = false;
         this.isPaused = false;
         this.isCountdown = false;
         this.cpuAI = undefined;
@@ -195,13 +234,29 @@ export class Game extends Scene
         this.rightPaddle = this.court.rightPaddle;
         this.ball = this.court.ball;
 
-        this.paddleKiAura = new PaddleKiAura(this);
+        this.paddleKiAuraP1 = new PaddleKiAura(this, this.paddleSkinP1);
+        this.paddleKiAuraP2 = new PaddleKiAura(this, this.paddleSkinP2);
 
         this.tezukaCyclone = new TezukaCycloneEffect(this);
 
-        this.hud = createHud(this, this.mode, this.difficulty);
+        this.hud = createHud(this, this.mode, this.difficulty, this.matchType);
         this.keys = createPlayerControls(this);
         this.tezukaZone = new TezukaZoneManager();
+        this.iceAbilities = new IceAbilitiesManager();
+        this.worldOfIce = new WorldOfIceEffect(this);
+        this.tannhauserServe = new TannhauserServeEffect(this);
+
+        // Habilitar según los colores elegidos
+        this.tezukaZone.setEnabled(1, this.tezukaPlayer === 1);
+        this.tezukaZone.setEnabled(2, this.tezukaPlayer === 2);
+        this.iceAbilities.setEnabled(this.icePlayer !== null);
+
+        // Hook de depuración solo en desarrollo
+        if (import.meta.env.DEV)
+        {
+            (window as any).__PONG_DEBUG__ = this;
+        }
+
         playMusic(this, 'gameplay_theme');
 
         this.pauseMenu = createPauseMenu(this, {
@@ -224,14 +279,17 @@ export class Game extends Scene
         if (this.mode === 'cpu')
         {
             this.cpuAI = new PaddleAI(this.rightPaddle, AI_CONFIG[this.difficulty]);
+
+            // Easter egg: En modo 1 Player las teclas T y K permiten activar/alternar
+            // silenciosamente Tezuka Zone o habilidades de Hielo (sin textos visibles en el HUD)
+            this.input.keyboard!.addKey('T').on('down', () => this.toggleEasterEggTezuka());
+            this.input.keyboard!.addKey('K').on('down', () => this.toggleEasterEggIce());
         }
 
         bindFullscreenKey(this);
 
         this.input.keyboard!.addKey('P').on('down', () => this.togglePause());
         this.input.keyboard!.addKey('ESC').on('down', () => this.togglePause());
-
-        this.input.keyboard!.addKey('T').on('down', () => this.toggleTezukaAbility());
 
         // Navegación del menú de pausa (solo teclado)
         this.input.keyboard!.on('keydown-UP', (event: KeyboardEvent) => this.movePauseSelection(-1, event));
@@ -328,8 +386,12 @@ export class Game extends Scene
                 this.keys.DOWN.isDown,
                 this.touchInput.p2
             );
-            updatePlayerPaddle(this.leftPaddle, p1.up, p1.down);
-            updatePlayerPaddle(this.rightPaddle, p2.up, p2.down);
+
+            const p1Frozen = this.icePlayer === 2 && this.iceAbilities.isFrozen();
+            const p2Frozen = this.icePlayer === 1 && this.iceAbilities.isFrozen();
+
+            updatePlayerPaddle(this.leftPaddle, p1Frozen ? false : p1.up, p1Frozen ? false : p1.down);
+            updatePlayerPaddle(this.rightPaddle, p2Frozen ? false : p2.up, p2Frozen ? false : p2.down);
         }
 
         // Update paddle visuals for Tezuka Zone feedback
@@ -339,6 +401,75 @@ export class Game extends Scene
         if (!this.isGameOver)
         {
             this.updateTezukaEffects(delta);
+        }
+
+        // ── World of Ice y Tannhäuser Serve ──
+        if (!this.isCountdown && this.iceAbilities.isEnabled())
+        {
+            this.iceAbilities.tick(
+                delta,
+                this.ball.x,
+                this.ball.y,
+                this.leftPaddle.x,
+                this.leftPaddle.y,
+                this.rightPaddle.x,
+                this.rightPaddle.y
+            );
+            this.worldOfIce.renderCrystals(this.iceAbilities.getCrystals(), delta);
+            this.worldOfIce.updateShatter(delta);
+            this.tannhauserServe.update(delta);
+            this.tannhauserServe.renderRail(this.ball.x, this.ball.y);
+
+            // Congelar paleta del rival según corresponda; si no está congelado, limpiar el gráfico
+            if (this.iceAbilities.isFrozen())
+            {
+                if (this.icePlayer === 1)
+                {
+                    const p2Body = this.rightPaddle.body as Phaser.Physics.Arcade.Body;
+                    p2Body.setVelocityY(0);
+                    this.worldOfIce.renderFreezeBlock(this.rightPaddle.x, this.rightPaddle.y, delta);
+                }
+                else if (this.icePlayer === 2)
+                {
+                    const p1Body = this.leftPaddle.body as Phaser.Physics.Arcade.Body;
+                    p1Body.setVelocityY(0);
+                    this.worldOfIce.renderFreezeBlock(this.leftPaddle.x, this.leftPaddle.y, delta);
+                }
+            }
+            else
+            {
+                // Limpiar inmediatamente el bloque de hielo si ya no está congelado
+                this.worldOfIce.clearFreezeBlock();
+            }
+
+            // Detectar golpe de bola contra cristales de hielo
+            const hitIndex = this.iceAbilities.findCrystalHit(this.ball.x, this.ball.y);
+            if (hitIndex >= 0)
+            {
+                // Al tocar uno, se rompen TODOS los cristales simultáneamente
+                const brokenCrystals = this.iceAbilities.shatterAllAndScheduleRespawn();
+                for (const bc of brokenCrystals)
+                {
+                    this.worldOfIce.playShatter(bc.x, bc.y);
+                }
+
+                // Reproducir el sonido oficial de rotura de hielo Ice crush.wav
+                playSfx(this, 'ice_crush');
+
+                // Si quien golpeó por última vez fue el jugador de la paleta celeste, congela al rival
+                // NOTA: Se congela únicamente el movimiento de la paleta rival, SIN negar ni desactivar
+                // sus habilidades o efectos (como la Tezuka Zone) mientras esté congelado.
+                if (this.icePlayer !== null && this.iceAbilities.getLastBallHitter() === this.icePlayer)
+                {
+                    this.iceAbilities.freezeOpponent(ABILITIES.ICE.FREEZE_DURATION_MS);
+                    this.hud.status.setText(this.icePlayer === 1 ? 'PLAYER 2 FROZEN' : 'PLAYER 1 FROZEN');
+                    this.hud.status.setColor('#00ffff');
+                }
+            }
+        }
+        else
+        {
+            this.worldOfIce.clearFreezeBlock();
         }
 
         this.updateWalls();
@@ -374,29 +505,23 @@ export class Game extends Scene
         }
     }
 
-    private toggleTezukaAbility (): void
-    {
-        if (this.isGameOver || this.isCountdown || this.isPaused) return;
-
-        // Ahora se llama toggleAbility
-        this.tezukaZone.toggleAbility(1);
-        this.updatePaddleVisuals(0);
-    }
-
     private updatePaddleVisuals (delta: number = 16): void
     {
+        if (this.paddleHitFlashP1 > 0)
+        {
+            this.paddleHitFlashP1 -= delta;
+        }
+        if (this.paddleHitFlashP2 > 0)
+        {
+            this.paddleHitFlashP2 -= delta;
+        }
+
         this.tezukaZone.updatePaddleVisual(this.leftPaddle, 1);
         this.tezukaZone.updatePaddleVisual(this.rightPaddle, 2);
 
-        const isZoneActive = this.tezukaZone.isTezukaZoneActive(1);
-        const isPhantomActive = this.tezukaZone.isTezukaPhantomActive(1);
-        const isEnabled = this.tezukaZone.isEnabled(1);
-
-        const isActive = isZoneActive || isPhantomActive || isEnabled;
-        const isHighIntensity = isZoneActive || isPhantomActive;
-
-        // Aura de Ki amarillo anime (llamas ascendentes + chispas doradas)
-        this.paddleKiAura.update(this.leftPaddle, isActive, isHighIntensity, delta);
+        // Ambas paletas tienen su aura correspondiente según su estilo seleccionado (blanca, verde o celeste)
+        this.paddleKiAuraP1.update(this.leftPaddle, true, this.paddleHitFlashP1 > 0, delta);
+        this.paddleKiAuraP2.update(this.rightPaddle, true, this.paddleHitFlashP2 > 0, delta);
     }
 
     private updateTezukaEffects (delta: number): void
@@ -404,40 +529,48 @@ export class Game extends Scene
         const body = this.ball.body as Phaser.Physics.Arcade.Body;
         let proximity = 0;
 
-        if (body.velocity.x > 0)
+        if (this.tezukaPlayer === 1 && body.velocity.x < 0 && this.tezukaZone.isTezukaZoneActive(1))
         {
-            if (this.tezukaZone.isTezukaPhantomActive(1))
-            {
-                this.tezukaZone.applyPhantomEffect(this.ball, this.currentBallSpeed);
-            }
+            proximity = this.tezukaZone.applyZoneEffect(this.ball, this.leftPaddle, delta, 1);
+            this.updateSuctionVisual(this.leftPaddle, proximity, delta);
         }
-        else if (body.velocity.x < 0 && this.tezukaZone.isTezukaZoneActive(1))
+        else if (this.tezukaPlayer === 2 && body.velocity.x > 0 && this.tezukaZone.isTezukaZoneActive(2))
         {
-            proximity = this.tezukaZone.applyZoneEffect(this.ball, this.leftPaddle, delta);
+            proximity = this.tezukaZone.applyZoneEffect(this.ball, this.rightPaddle, delta, 2);
+            this.updateSuctionVisual(this.rightPaddle, proximity, delta);
+        }
+        else
+        {
+            this.tezukaCyclone.clearZone();
         }
 
-        this.updateSuctionVisual(proximity, delta);
+        // La animación de activación de la Phantom se actualiza siempre,
+        // aunque la Tezuka Zone no esté atrayendo la bola.
+        this.tezukaCyclone.updatePhantomBurst(delta);
     }
 
-    private updateSuctionVisual (proximity: number, delta: number): void
+    private updateSuctionVisual (paddle: Phaser.Physics.Arcade.Image, proximity: number, delta: number): void
     {
         const entered = proximity > 0 && !this.suctionInside;
         this.suctionInside = proximity > 0;
 
         if (proximity <= 0)
         {
-            this.tezukaCyclone.clear();
+            this.tezukaCyclone.clearZone();
             return;
         }
 
-        const faceX = this.leftPaddle.x + (PADDLE_WIDTH / 2);
+        const faceX = paddle.x < GAME_WIDTH / 2
+            ? paddle.x + (PADDLE_WIDTH / 2)
+            : paddle.x - (PADDLE_WIDTH / 2);
+
         if (entered)
         {
-            this.tezukaCyclone.triggerEntryPulse(faceX, this.leftPaddle.y);
+            this.tezukaCyclone.triggerEntryPulse(faceX, paddle.y);
         }
 
         this.tezukaCyclone.update(
-            this.leftPaddle,
+            paddle,
             this.ball,
             proximity,
             delta,
@@ -476,8 +609,11 @@ export class Game extends Scene
 
     private restartGame (): void
     {
-        this.paddleKiAura?.destroy();
+        this.paddleKiAuraP1?.destroy();
+        this.paddleKiAuraP2?.destroy();
         this.tezukaCyclone?.destroy();
+        this.worldOfIce.destroy();
+        this.tannhauserServe.destroy();
         this.hidePauseMenu();
         hideTouchControls();
         this.scene.start('Game', this.currentSettings);
@@ -485,8 +621,11 @@ export class Game extends Scene
 
     private goToMenu (): void
     {
-        this.paddleKiAura?.destroy();
+        this.paddleKiAuraP1?.destroy();
+        this.paddleKiAuraP2?.destroy();
         this.tezukaCyclone?.destroy();
+        this.worldOfIce.destroy();
+        this.tannhauserServe.destroy();
         this.hidePauseMenu();
         hideTouchControls();
         this.scene.start('MainMenu');
@@ -497,14 +636,33 @@ export class Game extends Scene
         this.isCountdown = true;
         this.isServing = true;
         this.nextServeDirection = direction;
+        this.lastServeDirection = direction;
         this.stopBall();
         this.resetPaddles();
         
         this.tezukaZone.resetRound();
+        this.iceAbilities.resetRound();
         this.suctionInside = false;
-        this.paddleKiAura?.clear();
+        this.serveInFlight = false;
+        this.paddleKiAuraP1?.clear();
+        this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();
-        this.updatePaddleVisuals(); 
+        this.worldOfIce.clear();
+        this.tannhauserServe.endServe();
+        this.updatePaddleVisuals();
+
+        // Si K estaba activo, regenerar los 3 cristales para la nueva ronda
+        if (this.iceAbilities.isEnabled())
+        {
+            this.iceAbilities.ensureCrystals(
+                this.ball.x,
+                this.ball.y,
+                this.leftPaddle.x,
+                this.leftPaddle.y,
+                this.rightPaddle.x,
+                this.rightPaddle.y
+            );
+        }
 
         this.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
         this.ball.setVisible(true);
@@ -570,6 +728,22 @@ export class Game extends Scene
 
     private updateClock (delta: number): void
     {
+        if (this.matchType !== 'classic')
+        {
+            this.elapsedMs += delta;
+            const totalSeconds = Math.floor(this.elapsedMs / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const label = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+            if (label !== this.lastTimerLabel)
+            {
+                this.lastTimerLabel = label;
+                this.hud.timer.setText(label);
+            }
+            return;
+        }
+
         if (this.isSuddenDeath)
         {
             return;
@@ -608,27 +782,69 @@ export class Game extends Scene
     {
         const body = this.ball.body as Phaser.Physics.Arcade.Body;
         const velocityY = body.velocity.y;
-        
-        // Calculamos el lado basado en la posición X
-        const currentSide: 1 | 2 = this.ball.x < GAME_WIDTH / 2 ? 1 : 2;
+
+        // Tannhäuser elimina el rebote vertical: al tocar una pared, la pelota
+        // queda dentro del campo y continúa horizontalmente hacia la otra paleta.
+        if (this.iceAbilities.isTannhauserServeActive())
+        {
+            if (this.ball.y - BALL_RADIUS <= 0 && velocityY < 0)
+            {
+                this.ball.setY(BALL_RADIUS);
+                body.setVelocityY(0);
+            }
+            else if (this.ball.y + BALL_RADIUS >= GAME_HEIGHT && velocityY > 0)
+            {
+                this.ball.setY(GAME_HEIGHT - BALL_RADIUS);
+                body.setVelocityY(0);
+            }
+            return;
+        }
 
         if (this.ball.y - BALL_RADIUS <= 0 && velocityY < 0)
         {
             this.ball.setY(BALL_RADIUS);
-            body.setVelocityY(Math.abs(velocityY));
+            this.resolveWallBounce(body, 1);
             this.registerBounce();
-            this.tezukaZone.registerWallHit(currentSide); // <-- Enviar lado
+            this.tezukaZone.registerWallHit();
             // ... resto
         }
 
         if (this.ball.y + BALL_RADIUS >= GAME_HEIGHT && velocityY > 0)
         {
             this.ball.setY(GAME_HEIGHT - BALL_RADIUS);
-            body.setVelocityY(-Math.abs(velocityY));
+            this.resolveWallBounce(body, -1);
             this.registerBounce();
-            this.tezukaZone.registerWallHit(currentSide); // <-- Enviar lado
+            this.tezukaZone.registerWallHit();
             // ... resto
         }
+    }
+
+    /**
+     * Refleja la pelota contra una pared.
+     * Si la Tezuka Phantom está activa (o se activa con este mismo rebote),
+     * el componente vertical del rebote se reduce al 30% y el horizontal se
+     * compensa para conservar la velocidad total. Así la pelota no sale
+     * disparada en diagonal, sino que se desliza casi plana junto a la pared.
+     *
+     * @param direction -1 para la pared inferior (sale hacia arriba), 1 para la superior.
+     */
+    private resolveWallBounce (
+        body: Phaser.Physics.Arcade.Body,
+        direction: 1 | -1
+    ): void
+    {
+        if (!this.tezukaZone.shouldApplyPhantomBounce())
+        {
+            body.setVelocityY(direction * Math.abs(body.velocity.y));
+            return;
+        }
+
+        const speed = Math.hypot(body.velocity.x, body.velocity.y);
+        const newVy = Math.abs(body.velocity.y) * this.tezukaZone.getPhantomReboundScale();
+        const newVxMag = Math.sqrt(Math.max(25, (speed * speed) - (newVy * newVy)));
+        const newVx = body.velocity.x < 0 ? -newVxMag : newVxMag;
+
+        body.setVelocity(newVx, direction * newVy);
     }
 
     private checkForGoal (): void
@@ -654,30 +870,60 @@ export class Game extends Scene
 
         const currentTime = this.time.now;
         const player = direction === 1 ? 1 : 2;
+
+        if (player === 1)
+        {
+            this.paddleHitFlashP1 = 180;
+        }
+        else
+        {
+            this.paddleHitFlashP2 = 180;
+        }
         
         const isCornerHit = this.tezukaZone.isCornerHit(paddle, this.ball.x, this.ball.y);
         
         // El manager ahora decide si es Zone o Phantom internamente
-         this.tezukaZone.handlePaddleHit(player, isCornerHit, currentTime); 
+        this.tezukaZone.handlePaddleHit(player, isCornerHit, currentTime);
 
-        // ... (tu código de rebote, ángulos y partículas se mantiene exactamente igual)
+        // Registrar quién golpeó por última vez (para World of Ice)
+        this.iceAbilities.setLastBallHitter(player);
 
-        // 2. Física normal del rebote de Pong
         const body = this.ball.body as Phaser.Physics.Arcade.Body;
-        
+        const isServeHit = this.serveInFlight;
+        const tannhauserWasActive = this.iceAbilities.isTannhauserServeActive();
+        const isTannhauserServe = isServeHit && player === this.icePlayer && this.iceAbilities.isEnabled();
         const relativeImpact = PhaserMath.Clamp(
             (this.ball.y - paddle.y) / (PADDLE_HEIGHT / 2),
             -1,
             1
         );
-        const angle = relativeImpact * MAX_BOUNCE_ANGLE;
-        const speed = this.currentBallSpeed;
 
-        body.setVelocity(Math.cos(angle) * speed * direction, Math.sin(angle) * speed);
+        // El golpe siempre usa la física normal de la paleta. Tannhäuser se
+        // activa después del golpe inicial y altera únicamente el rebote en pared.
+        const angle = relativeImpact * MAX_BOUNCE_ANGLE;
+        body.setVelocity(
+            Math.cos(angle) * this.currentBallSpeed * direction,
+            Math.sin(angle) * this.currentBallSpeed
+        );
+
+        if (tannhauserWasActive)
+        {
+            this.iceAbilities.endServe();
+            this.tannhauserServe.endServe();
+        }
+
+        if (isTannhauserServe)
+        {
+            this.iceAbilities.beginServe();
+            this.tannhauserServe.beginServe(this.ball.x, this.ball.y, angle);
+        }
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
         this.ball.setX(direction === 1 ? paddle.x + edgeOffset : paddle.x - edgeOffset);
 
+        // El primer golpe termina la fase de velocidad reducida; el efecto
+        // Tannhäuser permanece hasta que la pelota vuelve a tocar una paleta.
+        this.serveInFlight = false;
         this.registerBounce();
         playSfx(this, 'paddle_hit');
 
@@ -695,6 +941,13 @@ export class Game extends Scene
 
     private registerBounce (): void
     {
+        // Durante el saque la velocidad se mantiene fija en la mitad del máximo
+        // hasta que se produce el primer golpe de paleta.
+        if (this.serveInFlight)
+        {
+            return;
+        }
+
         this.bounceCount += 1;
 
         const nextLevel = Math.floor(this.bounceCount / BOUNCES_PER_SPEED_LEVEL);
@@ -769,29 +1022,182 @@ export class Game extends Scene
             return;
         }
 
+        if (this.matchType === 'best_of_3')
+        {
+            if (this.player1Score >= 3 || this.player2Score >= 3)
+            {
+                this.finishGame();
+                return;
+            }
+            this.updateMatchHudStatus();
+        }
+        else if (this.matchType === 'tennis')
+        {
+            const maxScore = Math.max(this.player1Score, this.player2Score);
+            const diff = Math.abs(this.player1Score - this.player2Score);
+
+            if (maxScore >= 6 && diff >= 2)
+            {
+                this.finishGame();
+                return;
+            }
+            this.updateMatchHudStatus();
+        }
+
         this.ball.setVisible(false);
+
+        // Alternancia estricta: después de cada punto sirve quien NO sirvió el anterior.
+        // Importa sin importar quién va ganando.
+        const serverDirection: 1 | -1 = this.lastServeDirection === 1 ? -1 : 1;
+        this.lastServeDirection = serverDirection;
 
         this.time.delayedCall(SERVE_DELAY_MS, () => {
             if (!this.isGameOver)
             {
-                this.startCountdown(scorer === 1 ? 1 : -1);
+                this.startCountdown(serverDirection);
             }
         });
+    }
+
+    private toggleEasterEggTezuka (): void
+    {
+        if (this.mode !== 'cpu' || this.isGameOver) return;
+        const current = this.tezukaZone.isEnabled(1);
+        const next = !current;
+        this.tezukaZone.setEnabled(1, next);
+        this.tezukaPlayer = next ? 1 : null;
+        if (next) {
+            this.paddleSkinP1 = 'green';
+            this.paddleKiAuraP1.setSkin('green');
+            // Si Tezuka se activa, desactivamos hielo para evitar conflicto de paleta
+            this.iceAbilities.setEnabled(false);
+            this.icePlayer = null;
+            this.worldOfIce.clear();
+        } else {
+            this.paddleSkinP1 = 'white';
+            this.paddleKiAuraP1.setSkin('white');
+            this.tezukaCyclone.clearZone();
+        }
+    }
+
+    private toggleEasterEggIce (): void
+    {
+        if (this.mode !== 'cpu' || this.isGameOver) return;
+        const current = this.iceAbilities.isEnabled();
+        const next = !current;
+        this.iceAbilities.setEnabled(next);
+        this.icePlayer = next ? 1 : null;
+        if (next) {
+            this.paddleSkinP1 = 'cyan';
+            this.paddleKiAuraP1.setSkin('cyan');
+            this.iceAbilities.ensureCrystals(
+                this.ball.x,
+                this.ball.y,
+                this.leftPaddle.x,
+                this.leftPaddle.y,
+                this.rightPaddle.x,
+                this.rightPaddle.y
+            );
+            // Si Hielo se activa, desactivamos Tezuka para P1
+            this.tezukaZone.setEnabled(1, false);
+            this.tezukaPlayer = null;
+            this.tezukaCyclone.clearZone();
+        } else {
+            this.paddleSkinP1 = 'white';
+            this.paddleKiAuraP1.setSkin('white');
+            this.worldOfIce.clear();
+        }
+    }
+
+    private updateMatchHudStatus (): void
+    {
+        if (this.matchType === 'best_of_3')
+        {
+            if (this.player1Score === 2 && this.player2Score === 2)
+            {
+                this.hud.status.setText('VS LOCAL  DECIDING POINT');
+                this.hud.status.setColor('#ff4d00');
+            }
+            else if (this.player1Score === 2)
+            {
+                this.hud.status.setText('VS LOCAL  MATCH POINT P1');
+                this.hud.status.setColor('#c8ff00');
+            }
+            else if (this.player2Score === 2)
+            {
+                this.hud.status.setText('VS LOCAL  MATCH POINT P2');
+                this.hud.status.setColor('#c8ff00');
+            }
+            else
+            {
+                this.hud.status.setText('VS LOCAL  FIRST TO 3');
+                this.hud.status.setColor('#888888');
+            }
+        }
+        else if (this.matchType === 'tennis')
+        {
+            const p1 = this.player1Score;
+            const p2 = this.player2Score;
+
+            if (p1 >= 5 && p2 >= 5)
+            {
+                if (p1 === p2)
+                {
+                    this.hud.status.setText('VS LOCAL  DEUCE');
+                    this.hud.status.setColor('#ffe600');
+                }
+                else if (p1 === p2 + 1)
+                {
+                    this.hud.status.setText('VS LOCAL  ADVANTAGE P1');
+                    this.hud.status.setColor('#c8ff00');
+                }
+                else if (p2 === p1 + 1)
+                {
+                    this.hud.status.setText('VS LOCAL  ADVANTAGE P2');
+                    this.hud.status.setColor('#c8ff00');
+                }
+            }
+            else if (p1 === 5 && p2 < 5)
+            {
+                this.hud.status.setText('VS LOCAL  SET POINT P1');
+                this.hud.status.setColor('#c8ff00');
+            }
+            else if (p2 === 5 && p1 < 5)
+            {
+                this.hud.status.setText('VS LOCAL  SET POINT P2');
+                this.hud.status.setColor('#c8ff00');
+            }
+            else
+            {
+                this.hud.status.setText('VS LOCAL  TENNIS');
+                this.hud.status.setColor('#888888');
+            }
+        }
     }
 
     private serveBall (direction: 1 | -1): void
     {
         const body = this.ball.body as Phaser.Physics.Arcade.Body;
+
+        // La pelota conserva la salida normal desde el centro a velocidad reducida.
+        // Tannhäuser se activa cuando P1 golpea por primera vez la pelota.
+
         const angle = PhaserMath.FloatBetween(-0.42, 0.42);
+
+        // El saque sale a la mitad de la velocidad máxima activa para dar tiempo
+        // de reacción. Al primer golpe de paleta se recupera la velocidad normal.
+        const maxSpeed = this.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        const serveSpeed = maxSpeed / 2;
 
         this.resetPaddles();
         this.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
         this.ball.setVisible(true);
         body.setVelocity(
-            Math.cos(angle) * this.currentBallSpeed * direction,
-            Math.sin(angle) * this.currentBallSpeed
+            Math.cos(angle) * serveSpeed * direction,
+            Math.sin(angle) * serveSpeed
         );
 
+        this.serveInFlight = true;
         this.isServing = false;
     }
 
@@ -827,7 +1233,11 @@ export class Game extends Scene
         this.isGameOver = true;
         this.isServing = true;
         this.suctionInside = false;
-        this.paddleKiAura?.clear();
+        this.iceAbilities.resetRound();
+        this.worldOfIce.clear();
+        this.tannhauserServe.clear();
+        this.paddleKiAuraP1?.clear();
+        this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();
         this.stopBall();
         this.trailEmitter?.stop();
@@ -838,6 +1248,9 @@ export class Game extends Scene
         const winner: 1 | 2 = this.player1Score >= this.player2Score ? 1 : 2;
         const result: GameResult = {
             mode: this.mode,
+            matchType: this.matchType,
+            paddleSkinP1: this.paddleSkinP1,
+            paddleSkinP2: this.paddleSkinP2,
             difficulty: this.mode === 'cpu' ? this.difficulty : undefined,
             player1Score: this.player1Score,
             player2Score: this.player2Score,

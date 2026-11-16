@@ -1,10 +1,18 @@
 export type GameMode = 'local' | 'cpu';
 
+export type MatchType = 'classic' | 'best_of_3' | 'tennis';
+
+export type PaddleSkin = 'white' | 'green' | 'cyan';
+
 export type Difficulty = 'noob' | 'medium' | 'hard' | 'inferno';
 
 export interface GameSettings
 {
     mode: GameMode;
+    matchType?: MatchType;
+    paddleSkin?: PaddleSkin;
+    paddleSkinP1?: PaddleSkin;
+    paddleSkinP2?: PaddleSkin;
     difficulty?: Difficulty;
 }
 

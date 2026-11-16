@@ -14,7 +14,8 @@ const config: Phaser.Types.Core.GameConfig = {
     backgroundColor: '#05060f',
     scale: {
         mode: Scale.FIT,
-        autoCenter: Scale.CENTER_BOTH
+        autoCenter: Scale.CENTER_BOTH,
+        fullscreenTarget: 'app'
     },
     physics: {
         default: 'arcade',

@@ -55,12 +55,29 @@ export function createGameTextures (scene: Phaser.Scene): void
 {
     if (!scene.textures.exists('neon-ball'))
     {
+        const size = 60; // larger canvas for glow
+        const cx = size / 2;
         const ballGraphics = scene.make.graphics({}, false);
 
-        // Simple white ball (retro style)
+        // outer glow halos
+        ballGraphics.fillStyle(0x99bbff, 0.07);
+        ballGraphics.fillCircle(cx, cx, 24);
+
+        ballGraphics.fillStyle(0xddeeff, 0.15);
+        ballGraphics.fillCircle(cx, cx, 18);
+
+        ballGraphics.fillStyle(0xffffff, 0.32);
+        ballGraphics.fillCircle(cx, cx, 13);
+
+        // solid core
         ballGraphics.fillStyle(0xffffff, 1);
-        ballGraphics.fillCircle(20, 20, BALL_RADIUS);
-        ballGraphics.generateTexture('neon-ball', 40, 40);
+        ballGraphics.fillCircle(cx, cx, BALL_RADIUS);
+
+        // inner shine spot
+        ballGraphics.fillStyle(0xffffff, 0.85);
+        ballGraphics.fillCircle(cx - 3, cx - 3, 4);
+
+        ballGraphics.generateTexture('neon-ball', size, size);
         ballGraphics.destroy();
     }
 
@@ -75,14 +92,34 @@ function createPaddleTexture (scene: Phaser.Scene, key: string, color: number): 
         return;
     }
 
-    const width = PADDLE_WIDTH;
-    const height = PADDLE_HEIGHT;
+    const w = PADDLE_WIDTH;
+    const h = PADDLE_HEIGHT;
+    // Render on a larger canvas to include glow halo
+    const canvasW = w + 48;
+    const canvasH = h + 48;
+    const ox = 24; // offset from glow edge to paddle top-left
+    const oy = 24;
     const graphics = scene.make.graphics({}, false);
 
-    // Simple solid white rectangle (retro style)
+    // --- outer glow layers (ADD blend is not available on RenderTexture, so we approximate with decreasing alpha rects) ---
+    graphics.fillStyle(color, 0.07);
+    graphics.fillRoundedRect(ox - 18, oy - 18, w + 36, h + 36, 18);
+
+    graphics.fillStyle(color, 0.14);
+    graphics.fillRoundedRect(ox - 11, oy - 11, w + 22, h + 22, 12);
+
+    graphics.fillStyle(color, 0.26);
+    graphics.fillRoundedRect(ox - 6, oy - 6, w + 12, h + 12, 8);
+
+    // --- main solid body ---
     graphics.fillStyle(color, 1);
-    graphics.fillRect(0, 0, width, height);
-    graphics.generateTexture(key, width, height);
+    graphics.fillRoundedRect(ox, oy, w, h, 3);
+
+    // --- inner highlight stripe (vertical white band to simulate depth / shine) ---
+    graphics.fillStyle(0xffffff, 0.45);
+    graphics.fillRoundedRect(ox + 3, oy + 8, Math.max(3, w - 6), h - 16, 2);
+
+    graphics.generateTexture(key, canvasW, canvasH);
     graphics.destroy();
 }
 

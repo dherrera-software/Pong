@@ -58,8 +58,8 @@ export class WorldOfIceEffect {
             // Variante 3: Cristal estilizado con aguja acompañante alta a la derecha
             const variant = index % 4;
 
-            // Escala general adecuada (aumentada ~15% respecto a la anterior pero manteniendo balance perfecto)
-            const baseScale = [0.72, 0.65, 0.70, 0.68][variant];
+            // Escala general aumentada un 30% respecto a la anterior
+            const baseScale = [0.936, 0.845, 0.910, 0.884][variant];
             // Inclinación muy sutil para que apunten claramente hacia arriba (entre -6° y +6°)
             const tiltAngles = [0.06, -0.08, 0.02, -0.05];
             const tilt = tiltAngles[variant];

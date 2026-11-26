@@ -146,22 +146,33 @@ export class IceAbilitiesManager {
         const minY = Math.ceil(CRYSTAL_ZONE_Y_MIN + CRYSTAL_RADIUS);
         const maxY = Math.floor(CRYSTAL_ZONE_Y_MAX - CRYSTAL_RADIUS);
 
+        let attempts = 0;
         while (this.crystals.length < CRYSTAL_COUNT) {
+            attempts++;
             const x = PhaserMath.Between(minX, maxX);
             const y = PhaserMath.Between(minY, maxY);
 
+            // Relajar restricciones progresivamente si la zona está saturada para garantizar siempre CRYSTAL_COUNT (5)
+            const distBallReq = attempts <= 900 ? CRYSTAL_MIN_DIST_BALL : 60;
+            const distPaddleReq = attempts <= 900 ? CRYSTAL_MIN_DIST_PADDLES : 60;
+            const distBetweenReq = attempts <= 300
+                ? CRYSTAL_MIN_DIST_BETWEEN
+                : (attempts <= 600 ? 60 : (attempts <= 900 ? 35 : 0));
+
             const distToBall = Math.hypot(x - ballX, y - ballY);
-            if (distToBall < CRYSTAL_MIN_DIST_BALL) continue;
+            if (attempts <= 1100 && distToBall < distBallReq) continue;
 
             const distToP1 = Math.hypot(x - leftPaddleX, y - leftPaddleY);
             const distToP2 = Math.hypot(x - rightPaddleX, y - rightPaddleY);
-            if (distToP1 < CRYSTAL_MIN_DIST_PADDLES || distToP2 < CRYSTAL_MIN_DIST_PADDLES) continue;
+            if (attempts <= 1100 && (distToP1 < distPaddleReq || distToP2 < distPaddleReq)) continue;
 
             let tooClose = false;
-            for (const c of this.crystals) {
-                if (Math.hypot(x - c.x, y - c.y) < CRYSTAL_MIN_DIST_BETWEEN) {
-                    tooClose = true;
-                    break;
+            if (distBetweenReq > 0) {
+                for (const c of this.crystals) {
+                    if (Math.hypot(x - c.x, y - c.y) < distBetweenReq) {
+                        tooClose = true;
+                        break;
+                    }
                 }
             }
             if (tooClose) continue;
@@ -203,6 +214,18 @@ export class IceAbilitiesManager {
         this.crystals = [];
         this.state.respawnTimerMs = ABILITIES.ICE.RESPAWN_DELAY_MS;
         return brokenPositions;
+    }
+
+    /**
+     * Rompe únicamente el cristal en el índice indicado (sin regeneración automática).
+     * Se usa cuando la pelota fue golpeada por el rival.
+     */
+    public shatterSingleWithoutRespawn(index: number): { x: number; y: number } | null {
+        if (index < 0 || index >= this.crystals.length) {
+            return null;
+        }
+        const [removed] = this.crystals.splice(index, 1);
+        return { x: removed.x, y: removed.y };
     }
 
     public shatterAndRespawn(

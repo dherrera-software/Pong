@@ -446,24 +446,34 @@ export class Game extends Scene
             const hitIndex = this.iceAbilities.findCrystalHit(this.ball.x, this.ball.y);
             if (hitIndex >= 0)
             {
-                // Al tocar uno, se rompen TODOS los cristales simultáneamente
-                const brokenCrystals = this.iceAbilities.shatterAllAndScheduleRespawn();
-                for (const bc of brokenCrystals)
-                {
-                    this.worldOfIce.playShatter(bc.x, bc.y);
-                }
+                const isIceOwnerHit = this.icePlayer !== null && this.iceAbilities.getLastBallHitter() === this.icePlayer;
 
-                // Reproducir el sonido oficial de rotura de hielo Ice crush.wav
-                playSfx(this, 'ice_crush');
-
-                // Si quien golpeó por última vez fue el jugador de la paleta celeste, congela al rival
-                // NOTA: Se congela únicamente el movimiento de la paleta rival, SIN negar ni desactivar
-                // sus habilidades o efectos (como la Tezuka Zone) mientras esté congelado.
-                if (this.icePlayer !== null && this.iceAbilities.getLastBallHitter() === this.icePlayer)
+                if (isIceOwnerHit)
                 {
+                    // El usuario de la habilidad golpeó: se rompen TODOS los cristales y se regeneran tras el delay
+                    const brokenCrystals = this.iceAbilities.shatterAllAndScheduleRespawn();
+                    for (const bc of brokenCrystals)
+                    {
+                        this.worldOfIce.playShatter(bc.x, bc.y);
+                    }
+
+                    playSfx(this, 'ice_crush');
+
+                    // Congela al rival (únicamente su movimiento, sin desactivar sus habilidades)
                     this.iceAbilities.freezeOpponent(ABILITIES.ICE.FREEZE_DURATION_MS);
                     this.hud.status.setText(this.icePlayer === 1 ? 'PLAYER 2 FROZEN' : 'PLAYER 1 FROZEN');
                     this.hud.status.setColor('#00ffff');
+                }
+                else
+                {
+                    // La paleta enemiga dio el golpe (o saque inicial): se rompe solo el cristal que toca la trayectoria y NO se regenera
+                    const broken = this.iceAbilities.shatterSingleWithoutRespawn(hitIndex);
+                    if (broken)
+                    {
+                        this.worldOfIce.playShatter(broken.x, broken.y);
+                    }
+
+                    playSfx(this, 'ice_crush');
                 }
             }
         }

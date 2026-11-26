@@ -56,6 +56,8 @@ export class MainMenu extends Scene {
     private p2PreviewPaddle!: Phaser.GameObjects.Rectangle;
     private p1PreviewAura!: PaddleKiAura;
     private p2PreviewAura!: PaddleKiAura;
+    private p1PreviewGraphics!: Phaser.GameObjects.Graphics;
+    private p2PreviewGraphics!: Phaser.GameObjects.Graphics;
     private p1CursorArrow!: Phaser.GameObjects.Text;
     private p2CursorArrow!: Phaser.GameObjects.Text;
     private p1AbilityHintText!: Phaser.GameObjects.Text;
@@ -63,10 +65,18 @@ export class MainMenu extends Scene {
     private simultaneousBottomPrompt!: Phaser.GameObjects.Text;
 
     // Decorative ball animation
-    private decoBall!: Phaser.GameObjects.Arc;
-    private decoBallTrail: Phaser.GameObjects.Arc[] = [];
+    private decoBallGraphics!: Phaser.GameObjects.Graphics;
+    private decoBallTrailGraphics!: Phaser.GameObjects.Graphics;
+    private decoBallX = 650;
+    private decoBallY = 200;
     private decoBallVx = 2.5;
     private decoBallVy = 1.8;
+    private decoBallGlowPhase = 0;
+
+    // Decorative paddles (menu)
+    private decoPaddleLeft!: Phaser.GameObjects.Graphics;
+    private decoPaddleRight!: Phaser.GameObjects.Graphics;
+    private decoPaddleGlowPhase = 0;
 
     // Blinking text
     private blinkText!: Phaser.GameObjects.Text;
@@ -126,20 +136,19 @@ export class MainMenu extends Scene {
 
         this.updateCursor();
 
-        // --- Decorative paddles ---
-        this.add.rectangle(50, GAME_HEIGHT / 2, 14, 110, 0xffffff);
-        this.add.rectangle(GAME_WIDTH - 50, GAME_HEIGHT / 2, 14, 110, 0xffffff);
+        // --- Decorative paddles (neon style matching in-game look) ---
+        this.decoPaddleLeft = this.add.graphics();
+        this.decoPaddleRight = this.add.graphics();
+        this.drawDecoPaddles(0);
 
-        // --- Decorative ball with trail ---
-        this.decoBallTrail = [];
-        for (let i = 0; i < 5; i++) {
-            const trail = this.add.circle(620, 200, 6 - i, 0xffffff, 0.15 + i * 0.05);
-            this.decoBallTrail.push(trail);
-        }
-
-        this.decoBall = this.add.circle(650, 200, 8, 0xffffff);
+        // --- Decorative ball with glow trail ---
+        this.decoBallTrailGraphics = this.add.graphics();
+        this.decoBallGraphics = this.add.graphics();
+        this.decoBallX = 650;
+        this.decoBallY = 200;
         this.decoBallVx = 2.5;
         this.decoBallVy = 1.8;
+        this.decoBallGlowPhase = 0;
 
         // --- Bottom text: "PRESS ENTER TO START" with blink ---
         this.blinkText = this.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 80, 'PRESS ENTER TO START', {
@@ -467,8 +476,11 @@ export class MainMenu extends Scene {
         }).setOrigin(0.5);
         this.paddleSelectContainer.add(this.p1ReadyText);
 
-        // Paleta preview P1
-        this.p1PreviewPaddle = this.add.rectangle(110, 350, 14, 100, 0xffffff);
+        // Paleta preview P1 (sobreescribe la paleta izquierda del menú)
+        this.p1PreviewGraphics = this.add.graphics().setDepth(11);
+        this.paddleSelectContainer.add(this.p1PreviewGraphics);
+        // Dummy rectangle invisible para que el PaddleKiAura tenga una referencia {x,y}
+        this.p1PreviewPaddle = this.add.rectangle(50, GAME_HEIGHT / 2, 14, 110, 0xffffff, 0);
         this.p1PreviewPaddle.setDepth(12);
         this.paddleSelectContainer.add(this.p1PreviewPaddle);
         this.p1PreviewAura = new PaddleKiAura(this, 'green');
@@ -563,8 +575,11 @@ export class MainMenu extends Scene {
             this.paddleSelectContainer.add(opt);
         });
 
-        // Paleta preview P2
-        this.p2PreviewPaddle = this.add.rectangle(690, 350, 14, 100, 0xffffff);
+        // Paleta preview P2 (sobreescribe la paleta derecha del menú)
+        this.p2PreviewGraphics = this.add.graphics().setDepth(11);
+        this.paddleSelectContainer.add(this.p2PreviewGraphics);
+        // Dummy rectangle invisible para que el PaddleKiAura tenga una referencia {x,y}
+        this.p2PreviewPaddle = this.add.rectangle(GAME_WIDTH - 50, GAME_HEIGHT / 2, 14, 110, 0xffffff, 0);
         this.p2PreviewPaddle.setDepth(12);
         this.paddleSelectContainer.add(this.p2PreviewPaddle);
         this.p2PreviewAura = new PaddleKiAura(this, 'cyan');
@@ -600,6 +615,10 @@ export class MainMenu extends Scene {
 
         this.p1PreviewAura?.setSkin(p1Skin);
         this.p2PreviewAura?.setSkin(p2Skin);
+
+        // Redraw paddle body graphics with the skin color
+        this.drawPreviewPaddleBody(this.p1PreviewGraphics, this.p1PreviewPaddle.x, this.p1PreviewPaddle.y, p1Skin);
+        this.drawPreviewPaddleBody(this.p2PreviewGraphics, this.p2PreviewPaddle.x, this.p2PreviewPaddle.y, p2Skin);
 
         this.p1AbilityHintText?.setText(hints[p1Skin]);
         this.p2AbilityHintText?.setText(hints[p2Skin]);
@@ -948,6 +967,11 @@ export class MainMenu extends Scene {
         this.subtitleText.setVisible(state !== 'credits');
         this.blinkText.setVisible(state === 'main');
 
+        // En paddleSelect las paletas de preview reemplazan a las decorativas del menú (solo 2 paletas en pantalla)
+        const showDecoPaddles = state !== 'paddleSelect';
+        this.decoPaddleLeft?.setVisible(showDecoPaddles);
+        this.decoPaddleRight?.setVisible(showDecoPaddles);
+
         if (state !== 'paddleSelect') {
             this.p1PreviewAura?.clear();
             this.p2PreviewAura?.clear();
@@ -1078,10 +1102,18 @@ export class MainMenu extends Scene {
         this.animateDecoBall();
 
         if (this.menuState === 'paddleSelect') {
+            const skins: PaddleSkin[] = ['white', 'green', 'cyan'];
             this.p1PreviewAura?.update(this.p1PreviewPaddle, true, false, delta);
             this.p2PreviewAura?.update(this.p2PreviewPaddle, true, false, delta);
+            // Keep paddle body graphics in sync (redraws each frame)
+            this.drawPreviewPaddleBody(this.p1PreviewGraphics, this.p1PreviewPaddle.x, this.p1PreviewPaddle.y, skins[this.p1SkinIndex]);
+            this.drawPreviewPaddleBody(this.p2PreviewGraphics, this.p2PreviewPaddle.x, this.p2PreviewPaddle.y, skins[this.p2SkinIndex]);
             return;
         }
+
+        // Animate decorative paddles glow (solo fuera de paddleSelect)
+        this.decoPaddleGlowPhase += delta * 0.004;
+        this.drawDecoPaddles(this.decoPaddleGlowPhase);
 
         if (this.menuState !== 'main') {
             return;
@@ -1122,25 +1154,106 @@ export class MainMenu extends Scene {
     }
 
     private animateDecoBall(): void {
-        this.decoBall.x += this.decoBallVx;
-        this.decoBall.y += this.decoBallVy;
+        this.decoBallX += this.decoBallVx;
+        this.decoBallY += this.decoBallVy;
 
         const minX = 560;
         const maxX = GAME_WIDTH - 60;
         const minY = 120;
         const maxY = GAME_HEIGHT - 120;
 
-        if (this.decoBall.x <= minX || this.decoBall.x >= maxX) this.decoBallVx *= -1;
-        if (this.decoBall.y <= minY || this.decoBall.y >= maxY) this.decoBallVy *= -1;
+        if (this.decoBallX <= minX || this.decoBallX >= maxX) this.decoBallVx *= -1;
+        if (this.decoBallY <= minY || this.decoBallY >= maxY) this.decoBallVy *= -1;
 
-        for (let i = this.decoBallTrail.length - 1; i > 0; i--) {
-            this.decoBallTrail[i].x = this.decoBallTrail[i - 1].x;
-            this.decoBallTrail[i].y = this.decoBallTrail[i - 1].y;
+        this.decoBallGlowPhase += 0.08;
+        const glowPulse = 0.7 + 0.3 * Math.sin(this.decoBallGlowPhase);
+
+        // Draw trail
+        const trail = this.decoBallTrailGraphics;
+        trail.clear();
+        for (let i = 1; i <= 8; i++) {
+            const tx = this.decoBallX - this.decoBallVx * i * 1.8;
+            const ty = this.decoBallY - this.decoBallVy * i * 1.8;
+            const alpha = (1 - i / 9) * 0.35;
+            const radius = 7 * (1 - i / 10);
+            trail.fillStyle(0xffffff, alpha);
+            trail.fillCircle(tx, ty, radius);
         }
-        if (this.decoBallTrail.length > 0) {
-            this.decoBallTrail[0].x = this.decoBall.x - this.decoBallVx * 3;
-            this.decoBallTrail[0].y = this.decoBall.y - this.decoBallVy * 3;
-        }
+
+        // Draw ball with glow layers
+        const g = this.decoBallGraphics;
+        g.clear();
+
+        // outer glow
+        g.fillStyle(0xddeeff, 0.08 * glowPulse);
+        g.fillCircle(this.decoBallX, this.decoBallY, 20);
+
+        g.fillStyle(0xddeeff, 0.16 * glowPulse);
+        g.fillCircle(this.decoBallX, this.decoBallY, 14);
+
+        g.fillStyle(0xffffff, 0.35 * glowPulse);
+        g.fillCircle(this.decoBallX, this.decoBallY, 10);
+
+        // solid core
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(this.decoBallX, this.decoBallY, 7);
+
+        // inner shine
+        g.fillStyle(0xffffff, 0.9);
+        g.fillCircle(this.decoBallX - 2, this.decoBallY - 2, 3);
+    }
+
+    /**
+     * Dibuja el cuerpo de la paleta preview (mismo tamaño y grosor exacto que las del menú y del juego).
+     * El resplandor de color lo aporta PaddleKiAura, evitando duplicar halos.
+     */
+    private drawPreviewPaddleBody(g: Phaser.GameObjects.Graphics, cx: number, cy: number, _skin: PaddleSkin): void {
+        const pw = 14;
+        const ph = 110;
+
+        g.clear();
+
+        // solid body (blanco, igual que en el juego y en el menú)
+        g.fillStyle(0xffffff, 1);
+        g.fillRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 3);
+
+        // inner highlight stripe
+        g.fillStyle(0xffffff, 0.45);
+        g.fillRoundedRect(cx - pw / 2 + 3, cy - ph / 2 + 8, Math.max(3, pw - 6), ph - 16, 2);
+    }
+
+    private drawDecoPaddles(glowPhase: number): void {
+        const pw = 14;
+        const ph = 110;
+        const lx = 50;
+        const rx = GAME_WIDTH - 50;
+        const cy = GAME_HEIGHT / 2;
+        const pulse = 0.75 + 0.25 * Math.sin(glowPhase);
+
+        const drawNeonPaddle = (g: Phaser.GameObjects.Graphics, cx: number): void => {
+            g.clear();
+
+            // outer glow halos
+            g.fillStyle(0x99bbff, 0.07 * pulse);
+            g.fillRoundedRect(cx - pw / 2 - 18, cy - ph / 2 - 22, pw + 36, ph + 44, 20);
+
+            g.fillStyle(0xddeeff, 0.14 * pulse);
+            g.fillRoundedRect(cx - pw / 2 - 11, cy - ph / 2 - 14, pw + 22, ph + 28, 13);
+
+            g.fillStyle(0xddeeff, 0.28 * pulse);
+            g.fillRoundedRect(cx - pw / 2 - 6, cy - ph / 2 - 7, pw + 12, ph + 14, 8);
+
+            // solid body
+            g.fillStyle(0xffffff, 1);
+            g.fillRoundedRect(cx - pw / 2, cy - ph / 2, pw, ph, 3);
+
+            // inner highlight
+            g.fillStyle(0xffffff, 0.45);
+            g.fillRoundedRect(cx - pw / 2 + 3, cy - ph / 2 + 8, Math.max(3, pw - 6), ph - 16, 2);
+        };
+
+        drawNeonPaddle(this.decoPaddleLeft, lx);
+        drawNeonPaddle(this.decoPaddleRight, rx);
     }
 
     private startGame(settings: GameSettings): void {

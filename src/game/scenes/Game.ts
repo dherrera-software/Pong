@@ -70,6 +70,10 @@ export class Game extends Scene
     private paddleKiAuraP1!: PaddleKiAura;
     private paddleKiAuraP2!: PaddleKiAura;
     private randomWhiteManager!: RandomWhitePaddleManager;
+    /** ¿La paleta blanca ya golpeó la pelota en el punto actual? */
+    private whiteHasHit = false;
+    /** Tezuka seleccionada antes del primer golpe: se activa al golpear. */
+    private whitePendingAbility: WhitePaddleAbility | null = null;
     private tezukaCyclone!: TezukaCycloneEffect;
     private suctionInside = false;
 
@@ -450,11 +454,8 @@ export class Game extends Scene
                     playSfx(this, 'ice_crush');
 
                     // Congela al rival (únicamente su movimiento, sin desactivar sus habilidades)
+                    // Sin mensajes en el HUD: el bloque de hielo comunica el efecto.
                     this.iceAbilities.freezeOpponent(ABILITIES.ICE.FREEZE_DURATION_MS);
-                    const hitter = this.iceAbilities.getLastBallHitter() ?? this.icePlayer ?? 1;
-                    const frozenPlayer: 1 | 2 = hitter === 1 ? 2 : 1;
-                    this.hud.status.setText(frozenPlayer === 2 ? 'PLAYER 2 FROZEN' : 'PLAYER 1 FROZEN');
-                    this.hud.status.setColor('#00ffff');
                 }
                 else
                 {
@@ -643,6 +644,8 @@ export class Game extends Scene
         this.worldOfIce.clear();
         this.tannhauserServe.endServe();
         this.randomWhiteManager?.resetRound();
+        this.whiteHasHit = false;
+        this.whitePendingAbility = null;
         this.updatePaddleVisuals();
 
         // En modo 2 vs 2, preparar la habilidad de la paleta blanca para el saque / recepción
@@ -896,6 +899,8 @@ export class Game extends Scene
         const isWhiteHitter = this.randomWhiteManager?.isWhitePlayer(player) ?? false;
         const whiteAbility = this.randomWhiteManager?.getCurrentAbility() ?? 'none';
 
+        // Tannhäuser Serve solo puede aplicarse durante la fase de saque
+        // (primer golpe con serveInFlight activo), nunca a mitad de un peloteo.
         const isTannhauserServe = isServeHit && (
             (player === this.icePlayer && this.iceAbilities.isEnabled()) ||
             (isWhiteHitter && whiteAbility === 'tannhauser_serve')
@@ -935,10 +940,33 @@ export class Game extends Scene
         this.registerBounce();
         playSfx(this, 'paddle_hit');
 
-        if (isWhiteHitter && whiteAbility === 'tezuka_phantom')
+        if (isWhiteHitter)
         {
-            this.tezukaCyclone.triggerPhantomBurst(paddle.x, paddle.y);
-            this.tezukaZone.setPhantomActive(player, true);
+            // La paleta blanca ya golpeó la pelota en este punto.
+            this.whiteHasHit = true;
+
+            // Efecto visual de la Phantom en cada devolución de la paleta blanca.
+            if (whiteAbility === 'tezuka_phantom')
+            {
+                this.tezukaCyclone.triggerPhantomBurst(paddle.x, paddle.y);
+                this.tezukaZone.setPhantomActive(player, true);
+            }
+
+            // Si Tezuka se eligió antes del primer golpe, se activa aquí.
+            if (this.whitePendingAbility)
+            {
+                if (this.whitePendingAbility === 'tezuka_zone')
+                {
+                    this.tezukaPlayer = player;
+                    this.tezukaZone.setZoneActive(player, true);
+                }
+                else if (this.whitePendingAbility === 'tezuka_phantom')
+                {
+                    this.tezukaZone.setPhantomActive(player, true);
+                }
+
+                this.whitePendingAbility = null;
+            }
         }
 
         // Si el golpeador fue el rival de la paleta blanca en 2 vs 2, la paleta blanca cambia aleatoriamente su habilidad para la recepción
@@ -1040,9 +1068,6 @@ export class Game extends Scene
         if (this.randomWhiteManager?.isEnabled())
         {
             this.randomWhiteManager.resetRound();
-            const whitePlayer = this.randomWhiteManager.getWhitePlayer();
-            const aura = whitePlayer === 1 ? this.paddleKiAuraP1 : this.paddleKiAuraP2;
-            aura?.setSkin('white');
         }
 
         if (this.isSuddenDeath)
@@ -1143,49 +1168,41 @@ export class Game extends Scene
         const whitePlayer = this.randomWhiteManager?.getWhitePlayer();
         if (!whitePlayer) return;
 
-        const aura = whitePlayer === 1 ? this.paddleKiAuraP1 : this.paddleKiAuraP2;
+        const rivalPlayer: 1 | 2 = whitePlayer === 1 ? 2 : 1;
         const rivalSkin = whitePlayer === 1 ? this.paddleSkinP2 : this.paddleSkinP1;
 
-        // Limpiar estados previos de habilidades temporales de la paleta blanca
-        if (rivalSkin !== 'green')
-        {
-            this.tezukaZone.setEnabled(whitePlayer, false);
-            this.tezukaCyclone?.clearZone();
-        }
+        // La paleta blanca conserva siempre su color y aura originales.
+        // La habilidad activa es secreta: no se anuncia en el HUD ni tiñe la paleta.
 
-        if (rivalSkin !== 'cyan')
+        // Limpiar la habilidad temporal de Tezuka del jugador blanco antes de
+        // aplicar la nueva. El estado del rival nunca se toca.
+        this.tezukaZone.setEnabled(whitePlayer, false);
+        this.tezukaCyclone?.clearZone();
+        this.tezukaPlayer = rivalSkin === 'green' ? rivalPlayer : null;
+
+        // Tezuka Zone/Phantom solo pueden activarse después de que la paleta
+        // blanca haya golpeado la pelota al menos una vez en el punto actual.
+        const isTezukaAbility = ability === 'tezuka_zone' || ability === 'tezuka_phantom';
+        this.whitePendingAbility = isTezukaAbility && !this.whiteHasHit ? ability : null;
+        if (this.whitePendingAbility)
         {
-            if (ability !== 'world_of_ice')
-            {
-                this.iceAbilities.setEnabled(false);
-                this.worldOfIce.clear();
-            }
+            return;
         }
 
         switch (ability)
         {
             case 'tannhauser_serve':
-                aura?.setSkin('cyan');
-                this.hud.status.setText(`P${whitePlayer} (WHITE): TANNHAUSER SERVE`);
-                this.hud.status.setColor('#00ffff');
+                // Habilidad de saque: no requiere estado persistente.
                 break;
 
             case 'tezuka_zone':
                 this.tezukaPlayer = whitePlayer;
                 this.tezukaZone.setZoneActive(whitePlayer, true);
-                aura?.setSkin('green');
-                this.hud.status.setText(`P${whitePlayer} (WHITE): TEZUKA ZONE`);
-                this.hud.status.setColor('#00ff88');
-                playSfx(this, 'button_hover');
                 break;
 
             case 'tezuka_phantom':
                 this.tezukaPlayer = whitePlayer;
                 this.tezukaZone.setPhantomActive(whitePlayer, true);
-                aura?.setSkin('green');
-                this.hud.status.setText(`P${whitePlayer} (WHITE): TEZUKA PHANTOM`);
-                this.hud.status.setColor('#00ffff');
-                playSfx(this, 'button_hover');
                 break;
 
             case 'world_of_ice':
@@ -1199,15 +1216,26 @@ export class Game extends Scene
                     this.rightPaddle.x,
                     this.rightPaddle.y
                 );
-                aura?.setSkin('cyan');
-                this.hud.status.setText(`P${whitePlayer} (WHITE): WORLD OF ICE`);
-                this.hud.status.setColor('#00e5ff');
-                playSfx(this, 'button_hover');
                 break;
 
             default:
-                aura?.setSkin('white');
                 break;
+        }
+
+        // Si la nueva habilidad no es World of Ice, el hielo vuelve a su dueño
+        // legítimo (la paleta celeste) o se apaga si nadie lo está usando.
+        if (ability !== 'world_of_ice')
+        {
+            if (rivalSkin === 'cyan')
+            {
+                this.icePlayer = rivalPlayer;
+            }
+            else
+            {
+                this.icePlayer = null;
+                this.iceAbilities.setEnabled(false);
+                this.worldOfIce.clear();
+            }
         }
     }
 

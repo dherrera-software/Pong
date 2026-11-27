@@ -17,14 +17,19 @@ const RALLY_ABILITIES: readonly WhitePaddleAbility[] = [
  * Gestor del modo aleatorio para la paleta blanca en partidas 2 Jugadores (local).
  * Durante el saque, si sirve la paleta blanca, se activa Tannhäuser Serve.
  * Durante el peloteo, cada vez que el rival devuelve la bola (o en la recepción inicial),
- * la paleta blanca activa aleatoriamente Tezuka Zone, Tezuka Phantom o World of Ice.
+ * la paleta blanca activa aleatoriamente Tezuka Zone, Tezuka Phantom o World of Ice,
+ * sin repetir consecutivamente la misma habilidad.
+ * La habilidad activa es secreta: no se muestra en el HUD ni tiñe la paleta.
  */
 export class RandomWhitePaddleManager
 {
     private enabled = false;
     private whitePlayer: 1 | 2 | null = null;
     private currentAbility: WhitePaddleAbility = 'none';
-    private lastRallyAbility: WhitePaddleAbility = 'none';
+    /** Última habilidad activada, para no repetirla de forma consecutiva. */
+    private lastAbility: WhitePaddleAbility = 'none';
+    /** Bolsa de habilidades restantes del ciclo actual (evita repetir antes de agotar el resto). */
+    private remainingAbilities: WhitePaddleAbility[] = [];
 
     constructor (
         mode: GameMode,
@@ -84,6 +89,7 @@ export class RandomWhitePaddleManager
         if (firstHitter === this.whitePlayer)
         {
             this.currentAbility = 'tannhauser_serve';
+            this.lastAbility = 'tannhauser_serve';
             return 'tannhauser_serve';
         }
 
@@ -106,71 +112,42 @@ export class RandomWhitePaddleManager
     }
 
     /**
-     * Selecciona aleatoriamente una habilidad de peloteo (Tezuka Zone, Phantom o World of Ice),
-     * procurando no repetir de forma consecutiva la misma habilidad para mayor dinamismo.
+     * Selecciona aleatoriamente una habilidad de peloteo (Tezuka Zone, Phantom o World of Ice)
+     * usando una bolsa: cada ciclo reparte las tres habilidades una sola vez, sin repetir
+     * la última habilidad del ciclo anterior de forma consecutiva.
      */
     private rollRandomRallyAbility (): WhitePaddleAbility
     {
-        const candidates = RALLY_ABILITIES.filter((ab) => ab !== this.lastRallyAbility);
-        const pool = candidates.length > 0 ? candidates : RALLY_ABILITIES;
-        const index = Math.floor(Math.random() * pool.length);
-        const selected = pool[index];
+        if (this.remainingAbilities.length === 0)
+        {
+            this.remainingAbilities = [...RALLY_ABILITIES];
+
+            // Mezcla Fisher-Yates para que el orden del ciclo sea aleatorio.
+            for (let i = this.remainingAbilities.length - 1; i > 0; i--)
+            {
+                const j = Math.floor(Math.random() * (i + 1));
+                [this.remainingAbilities[i], this.remainingAbilities[j]] =
+                    [this.remainingAbilities[j], this.remainingAbilities[i]];
+            }
+
+            // El primer elemento del nuevo ciclo no puede ser el último del anterior.
+            if (this.remainingAbilities[0] === this.lastAbility && this.remainingAbilities.length > 1)
+            {
+                const swapIndex = 1 + Math.floor(Math.random() * (this.remainingAbilities.length - 1));
+                [this.remainingAbilities[0], this.remainingAbilities[swapIndex]] =
+                    [this.remainingAbilities[swapIndex], this.remainingAbilities[0]];
+            }
+        }
+
+        const selected = this.remainingAbilities.shift()!;
 
         this.currentAbility = selected;
-        this.lastRallyAbility = selected;
+        this.lastAbility = selected;
         return selected;
     }
 
     public resetRound (): void
     {
         this.currentAbility = 'none';
-    }
-
-    public getAbilityLabel (ability: WhitePaddleAbility): string
-    {
-        switch (ability)
-        {
-            case 'tannhauser_serve':
-                return 'TANNHAUSER SERVE';
-            case 'tezuka_zone':
-                return 'TEZUKA ZONE';
-            case 'tezuka_phantom':
-                return 'TEZUKA PHANTOM';
-            case 'world_of_ice':
-                return 'WORLD OF ICE';
-            default:
-                return 'PURE RETRO';
-        }
-    }
-
-    public getAbilityColor (ability: WhitePaddleAbility): string
-    {
-        switch (ability)
-        {
-            case 'tannhauser_serve':
-            case 'world_of_ice':
-                return '#00ffff';
-            case 'tezuka_zone':
-                return '#00ff88';
-            case 'tezuka_phantom':
-                return '#00e5ff';
-            default:
-                return '#888888';
-        }
-    }
-
-    public getAuraSkin (ability: WhitePaddleAbility): PaddleSkin
-    {
-        switch (ability)
-        {
-            case 'tannhauser_serve':
-            case 'world_of_ice':
-                return 'cyan';
-            case 'tezuka_zone':
-            case 'tezuka_phantom':
-                return 'green';
-            default:
-                return 'white';
-        }
     }
 }

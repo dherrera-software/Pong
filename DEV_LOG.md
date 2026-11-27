@@ -493,3 +493,37 @@ Lógica completa de UX móvil:
 #### Verificación
 - `npx tsc --noEmit` → ✅ sin errores.
 - `pnpm build-nolog` → ✅ build de producción exitoso.
+
+## Paleta Blanca en 2 Jugadores: Habilidades Ocultas y sin Repetición (2026-11-27)
+
+### Comportamiento nuevo
+- **Habilidades activas pero secretas:** La paleta blanca sigue activando aleatoriamente Tannhäuser Serve, Tezuka Zone, Tezuka Phantom y World of Ice, pero ya **no muestra en el HUD** qué habilidad está usando.
+- **Sin cambio de color:** El aura de la paleta blanca permanece siempre blanca. Se eliminaron las llamadas `setSkin('green' | 'cyan')` que teñían la paleta según la habilidad activa.
+- **Sin repetición consecutiva:** `RandomWhitePaddleManager` reparte las tres habilidades de peloteo en una bolsa (Fisher-Yates): cada ciclo usa Tezuka Zone, Tezuka Phantom y World of Ice una sola vez, y el nuevo ciclo nunca empieza con la misma habilidad con la que terminó el anterior.
+- **Limpieza correcta entre habilidades:** Al cambiar de habilidad, se desactiva únicamente el estado temporal de Tezuka del jugador blanco y se restaura el `tezukaPlayer` legítimo (paleta verde) o se apaga. El hielo vuelve a su dueño legítimo (paleta celeste) o se limpia si nadie lo usa.
+- **Sin sonido de cambio:** Se eliminaron los `playSfx('button_hover')` que delataban cada cambio de habilidad.
+
+### Archivos modificados
+- `src/game/logic/random-white-paddle.ts`: bolsa de habilidades (`remainingAbilities`) + `lastAbility`, eliminación de helpers de presentación (`getAbilityLabel`, `getAbilityColor`, `getAuraSkin`).
+- `src/game/scenes/Game.ts`: `applyWhitePaddleAbility()` sin HUD ni cambio de aura; limpieza de estados temporal de Tezuka/Hielo; `scorePoint()` ya no resetea el aura.
+
+### Verificación
+- `npx tsc --noEmit` → ✅ sin errores.
+- `pnpm build-nolog` → ✅ build de producción exitoso.
+- Playwright (2P, P1 blanca vs P2 verde): 60 sorteos en ciclos completos de 3 habilidades distintas, sin repeticiones consecutivas, aura siempre `white`, HUD sin textos de habilidad, Tezuka/Hielo activándose y limpiándose correctamente → ✅ tests pasados.
+- `tests/match-modes.spec.ts` (P1 verde vs P2 celeste) → ✅ 1/1 test pasado.
+
+## HUD sin avisos y condiciones de activación (2026-11-27)
+
+### Cambios
+- **Sin textos de estado de habilidades:** Se eliminó el mensaje `PLAYER 1/2 FROZEN` del HUD al romper cristales. El bloqueo se comunica únicamente con el efecto visual de hielo. No queda ningún texto en partida que anuncie congelación ni habilidad activa (solo permanecen marcador, temporizador y estado de partido).
+- **Tezuka Zone / Tezuka Phantom con requisito:** La paleta blanca debe golpear la pelota al menos una vez en el punto actual. Si sale una de estas habilidades antes del primer golpe (ej. rival saca), queda en espera (`whitePendingAbility`) y se activa automáticamente en el primer golpe de la paleta blanca (`whiteHasHit` se reinicia en cada saque).
+- **Tannhäuser Serve solo en saque:** Se hizo explícito que la condición `serveInFlight` es obligatoria; el sorteo solo puede entregar Tannhäuser al preparar el saque de la paleta blanca, nunca a mitad del peloteo.
+- **World of Ice sin condición:** Puede activarse al preparar el saque o tras cualquier devolución del rival.
+
+### Archivos modificados
+- `src/game/scenes/Game.ts`: `whiteHasHit` / `whitePendingAbility`, activación diferida de Tezuka en `handlePaddleHit`, comentario/flujo de Tannhäuser y sin `hud.status` al congelar.
+
+### Verificación
+- `npx tsc --noEmit` → ✅ sin errores.
+- Playwright (2P local, P1 blanca vs P2 verde): Tezuka antes del primer golpe queda en espera y se activa al golpear; Tannhäuser no se activa a mitad de peloteo; HUD sin textos de habilidad/congelación → ✅ 1/1 test pasado.

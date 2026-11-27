@@ -86,6 +86,30 @@ export class TezukaZoneManager {
         return player === 1 ? this.p1State.enabled : this.p2State.enabled;
     }
 
+    /**
+     * Activa directamente la Tezuka Zone para el jugador indicado.
+     */
+    public setZoneActive(player: 1 | 2, active: boolean): void {
+        const state = player === 1 ? this.p1State : this.p2State;
+        state.enabled = true;
+        state.zoneActive = active;
+        if (active) {
+            this.lastHitter = player;
+        }
+    }
+
+    /**
+     * Activa directamente la Tezuka Phantom para el jugador indicado.
+     */
+    public setPhantomActive(player: 1 | 2, active: boolean): void {
+        const state = player === 1 ? this.p1State : this.p2State;
+        state.enabled = true;
+        state.phantomActive = active;
+        if (active) {
+            this.lastHitter = player;
+        }
+    }
+
     public registerWallHit(): void {
         // La Phantom se activa con cualquier rebote de pared posterior al golpe
         // del jugador que tiene la Tezuka Zone activa, sin importar el lado.

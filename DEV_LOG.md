@@ -43,10 +43,14 @@
   - Se creó el helper compartido `BallTrail` (5 estelas de `neon-ball` con historial en cascada) usado tanto en `MainMenu.ts` como en `Game.ts`, logrando la misma fluidez visual sin saltos ni asignaciones por frame.
   - Se actualizó `createSparkEmitter` en `particles.ts` a la API nativa de Phaser 4 (`scene.add.particles(0, 0, 'particle-spark', ...)`).
 
-### 5. Unificación de Paletas del Menú con Diseño In-Game
+### 5. Unificación de Paletas del Menú con Diseño In-Game y Colores Vivos (Neon Arcade)
 - **Eliminación de paletas duplicadas en `MainMenu.ts`:** Se eliminaron las paletas de vista previa adicionales (`p1PreviewPaddle`, `p2PreviewPaddle`) y los textos de descripción de habilidades (`p1AbilityHintText`, `p2AbilityHintText`) de la pantalla de selección de paletas.
-- **Paletas decorativas unificadas:** Ahora solo existen las 2 paletas laterales (`decoPaddleLeft` y `decoPaddleRight`) usando las texturas in-game (`neon-paddle-p1`, `neon-paddle-p2`) junto con su aura `PaddleKiAura` (`decoAuraLeft`, `decoAuraRight`).
-- **Color dinámico en selección:** En el menú principal muestran aura blanca neutra, y al entrar a `paddleSelect` cambian su aura en tiempo real según el estilo elegido por cada jugador (`white`, `green`, `cyan`).
+- **Paletas decorativas unificadas:** Ahora solo existen las 2 paletas laterales (`decoPaddleLeft` y `decoPaddleRight`) usando las texturas in-game con su aura `PaddleKiAura` (`decoAuraLeft`, `decoAuraRight`).
+- **Colores más vivos y luminosos:**
+  - Se crearon texturas dinámicas dedicadas para cada estilo: `neon-paddle-white`, `neon-paddle-green` y `neon-paddle-cyan` en `neon.ts`.
+  - Cada textura combina halo exterior multicapa de alta saturación neón (`0x00ff66`, `0x00d5ff`, `0x99ccff`), borde perimetral de acento vibrante y núcleo interior blanco ultra-brillante (estilo tubo de neón arcade).
+  - En `paddle-aura.ts`, se intensificaron los colores y factores alfa del resplandor de Ki (`0x00ff66`, `0x00d5ff`, `0x99ccff`) y las chispas energéticas ahora renderizan doble núcleo brillante.
+  - Al cambiar de estilo en `paddleSelect`, las paletas del menú y de la partida cambian dinámicamente tanto su textura como su aura sin verse pálidas ni deslavadas.
 
 ---
 

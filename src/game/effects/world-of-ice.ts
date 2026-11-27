@@ -1,3 +1,5 @@
+import { ABILITIES } from '../config/abilities';
+
 export interface ShatterInstance {
     x: number;
     y: number;
@@ -33,7 +35,7 @@ export class WorldOfIceEffect {
     constructor(scene: Phaser.Scene) {
         this.ensureCrystalTextures(scene);
 
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < ABILITIES.ICE.CRYSTAL_COUNT; i++) {
             const img = scene.add.image(0, 0, `ice-crystal-${i % 4}`);
             img.setDepth(3);
             img.setVisible(false);

@@ -7,6 +7,7 @@ import { PaddleKiAura } from '../effects/paddle-aura';
 import { WorldOfIceEffect } from '../effects/world-of-ice';
 import { TannhauserServeEffect } from '../effects/tannhauser-serve';
 import { BallTrail } from '../effects/ball-trail';
+import { RandomWhitePaddleManager, type WhitePaddleAbility } from '../logic/random-white-paddle';
 import { ABILITIES } from '../config/abilities';
 import { playMusic, playSfx } from '../audio/sound';
 import {
@@ -68,6 +69,7 @@ export class Game extends Scene
     private tezukaZone!: TezukaZoneManager;
     private paddleKiAuraP1!: PaddleKiAura;
     private paddleKiAuraP2!: PaddleKiAura;
+    private randomWhiteManager!: RandomWhitePaddleManager;
     private tezukaCyclone!: TezukaCycloneEffect;
     private suctionInside = false;
 
@@ -173,6 +175,12 @@ export class Game extends Scene
             this.tezukaPlayer = this.paddleSkinP1 === 'green' ? 1 : (this.paddleSkinP2 === 'green' ? 2 : null);
             this.icePlayer = this.paddleSkinP1 === 'cyan' ? 1 : (this.paddleSkinP2 === 'cyan' ? 2 : null);
         }
+
+        this.randomWhiteManager = new RandomWhitePaddleManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
 
         this.difficulty = data.difficulty && DIFFICULTIES.includes(data.difficulty)
             ? data.difficulty
@@ -374,8 +382,9 @@ export class Game extends Scene
                 this.touchInput.p2
             );
 
-            const p1Frozen = this.icePlayer === 2 && this.iceAbilities.isFrozen();
-            const p2Frozen = this.icePlayer === 1 && this.iceAbilities.isFrozen();
+            const iceHitter = this.iceAbilities.getLastBallHitter() ?? this.icePlayer ?? 1;
+            const p1Frozen = this.iceAbilities.isFrozen() && iceHitter === 2;
+            const p2Frozen = this.iceAbilities.isFrozen() && iceHitter === 1;
 
             updatePlayerPaddle(this.leftPaddle, p1Frozen ? false : p1.up, p1Frozen ? false : p1.down);
             updatePlayerPaddle(this.rightPaddle, p2Frozen ? false : p2.up, p2Frozen ? false : p2.down);
@@ -410,18 +419,11 @@ export class Game extends Scene
             // Congelar paleta del rival según corresponda; si no está congelado, limpiar el gráfico
             if (this.iceAbilities.isFrozen())
             {
-                if (this.icePlayer === 1)
-                {
-                    const p2Body = this.rightPaddle.body as Phaser.Physics.Arcade.Body;
-                    p2Body.setVelocityY(0);
-                    this.worldOfIce.renderFreezeBlock(this.rightPaddle.x, this.rightPaddle.y, delta);
-                }
-                else if (this.icePlayer === 2)
-                {
-                    const p1Body = this.leftPaddle.body as Phaser.Physics.Arcade.Body;
-                    p1Body.setVelocityY(0);
-                    this.worldOfIce.renderFreezeBlock(this.leftPaddle.x, this.leftPaddle.y, delta);
-                }
+                const iceHitter = this.iceAbilities.getLastBallHitter() ?? this.icePlayer ?? 1;
+                const targetPaddle = iceHitter === 1 ? this.rightPaddle : this.leftPaddle;
+                const targetBody = targetPaddle.body as Phaser.Physics.Arcade.Body;
+                targetBody.setVelocityY(0);
+                this.worldOfIce.renderFreezeBlock(targetPaddle.x, targetPaddle.y, delta);
             }
             else
             {
@@ -433,7 +435,8 @@ export class Game extends Scene
             const hitIndex = this.iceAbilities.findCrystalHit(this.ball.x, this.ball.y);
             if (hitIndex >= 0)
             {
-                const isIceOwnerHit = this.icePlayer !== null && this.iceAbilities.getLastBallHitter() === this.icePlayer;
+                const isIceOwnerHit = (this.icePlayer !== null && this.iceAbilities.getLastBallHitter() === this.icePlayer) ||
+                    (this.randomWhiteManager.isWhitePlayer(this.iceAbilities.getLastBallHitter()) && this.randomWhiteManager.getCurrentAbility() === 'world_of_ice');
 
                 if (isIceOwnerHit)
                 {
@@ -448,7 +451,9 @@ export class Game extends Scene
 
                     // Congela al rival (únicamente su movimiento, sin desactivar sus habilidades)
                     this.iceAbilities.freezeOpponent(ABILITIES.ICE.FREEZE_DURATION_MS);
-                    this.hud.status.setText(this.icePlayer === 1 ? 'PLAYER 2 FROZEN' : 'PLAYER 1 FROZEN');
+                    const hitter = this.iceAbilities.getLastBallHitter() ?? this.icePlayer ?? 1;
+                    const frozenPlayer: 1 | 2 = hitter === 1 ? 2 : 1;
+                    this.hud.status.setText(frozenPlayer === 2 ? 'PLAYER 2 FROZEN' : 'PLAYER 1 FROZEN');
                     this.hud.status.setColor('#00ffff');
                 }
                 else
@@ -637,7 +642,16 @@ export class Game extends Scene
         this.tezukaCyclone?.clear();
         this.worldOfIce.clear();
         this.tannhauserServe.endServe();
+        this.randomWhiteManager?.resetRound();
         this.updatePaddleVisuals();
+
+        // En modo 2 vs 2, preparar la habilidad de la paleta blanca para el saque / recepción
+        const firstHitter: 1 | 2 = direction === 1 ? 2 : 1;
+        if (this.randomWhiteManager?.isEnabled())
+        {
+            const initialAbility = this.randomWhiteManager.prepareForServe(firstHitter);
+            this.applyWhitePaddleAbility(initialAbility);
+        }
 
         // Si K estaba activo, regenerar los 3 cristales para la nueva ronda
         if (this.iceAbilities.isEnabled())
@@ -879,7 +893,13 @@ export class Game extends Scene
         const body = this.ball.body as Phaser.Physics.Arcade.Body;
         const isServeHit = this.serveInFlight;
         const tannhauserWasActive = this.iceAbilities.isTannhauserServeActive();
-        const isTannhauserServe = isServeHit && player === this.icePlayer && this.iceAbilities.isEnabled();
+        const isWhiteHitter = this.randomWhiteManager?.isWhitePlayer(player) ?? false;
+        const whiteAbility = this.randomWhiteManager?.getCurrentAbility() ?? 'none';
+
+        const isTannhauserServe = isServeHit && (
+            (player === this.icePlayer && this.iceAbilities.isEnabled()) ||
+            (isWhiteHitter && whiteAbility === 'tannhauser_serve')
+        );
         const relativeImpact = PhaserMath.Clamp(
             (this.ball.y - paddle.y) / (PADDLE_HEIGHT / 2),
             -1,
@@ -914,6 +934,19 @@ export class Game extends Scene
         this.serveInFlight = false;
         this.registerBounce();
         playSfx(this, 'paddle_hit');
+
+        if (isWhiteHitter && whiteAbility === 'tezuka_phantom')
+        {
+            this.tezukaCyclone.triggerPhantomBurst(paddle.x, paddle.y);
+            this.tezukaZone.setPhantomActive(player, true);
+        }
+
+        // Si el golpeador fue el rival de la paleta blanca en 2 vs 2, la paleta blanca cambia aleatoriamente su habilidad para la recepción
+        if (this.randomWhiteManager?.isEnabled() && !isWhiteHitter)
+        {
+            const nextAbility = this.randomWhiteManager.onRivalHit();
+            this.applyWhitePaddleAbility(nextAbility);
+        }
 
         // 3. Efectos visuales del rebote
         const sparkColor = direction === 1 ? COLORS.player1 : COLORS.player2;
@@ -1003,6 +1036,14 @@ export class Game extends Scene
 
         // Chispas de gol en el centro
         emitSparks(this.sparkEmitter, GAME_WIDTH / 2, GAME_HEIGHT / 2, COLORS.timer, 15);
+
+        if (this.randomWhiteManager?.isEnabled())
+        {
+            this.randomWhiteManager.resetRound();
+            const whitePlayer = this.randomWhiteManager.getWhitePlayer();
+            const aura = whitePlayer === 1 ? this.paddleKiAuraP1 : this.paddleKiAuraP2;
+            aura?.setSkin('white');
+        }
 
         if (this.isSuddenDeath)
         {
@@ -1094,6 +1135,79 @@ export class Game extends Scene
             this.paddleSkinP1 = 'white';
             this.paddleKiAuraP1.setSkin('white');
             this.worldOfIce.clear();
+        }
+    }
+
+    private applyWhitePaddleAbility (ability: WhitePaddleAbility): void
+    {
+        const whitePlayer = this.randomWhiteManager?.getWhitePlayer();
+        if (!whitePlayer) return;
+
+        const aura = whitePlayer === 1 ? this.paddleKiAuraP1 : this.paddleKiAuraP2;
+        const rivalSkin = whitePlayer === 1 ? this.paddleSkinP2 : this.paddleSkinP1;
+
+        // Limpiar estados previos de habilidades temporales de la paleta blanca
+        if (rivalSkin !== 'green')
+        {
+            this.tezukaZone.setEnabled(whitePlayer, false);
+            this.tezukaCyclone?.clearZone();
+        }
+
+        if (rivalSkin !== 'cyan')
+        {
+            if (ability !== 'world_of_ice')
+            {
+                this.iceAbilities.setEnabled(false);
+                this.worldOfIce.clear();
+            }
+        }
+
+        switch (ability)
+        {
+            case 'tannhauser_serve':
+                aura?.setSkin('cyan');
+                this.hud.status.setText(`P${whitePlayer} (WHITE): TANNHAUSER SERVE`);
+                this.hud.status.setColor('#00ffff');
+                break;
+
+            case 'tezuka_zone':
+                this.tezukaPlayer = whitePlayer;
+                this.tezukaZone.setZoneActive(whitePlayer, true);
+                aura?.setSkin('green');
+                this.hud.status.setText(`P${whitePlayer} (WHITE): TEZUKA ZONE`);
+                this.hud.status.setColor('#00ff88');
+                playSfx(this, 'button_hover');
+                break;
+
+            case 'tezuka_phantom':
+                this.tezukaPlayer = whitePlayer;
+                this.tezukaZone.setPhantomActive(whitePlayer, true);
+                aura?.setSkin('green');
+                this.hud.status.setText(`P${whitePlayer} (WHITE): TEZUKA PHANTOM`);
+                this.hud.status.setColor('#00ffff');
+                playSfx(this, 'button_hover');
+                break;
+
+            case 'world_of_ice':
+                this.icePlayer = whitePlayer;
+                this.iceAbilities.setEnabled(true);
+                this.iceAbilities.ensureCrystals(
+                    this.ball.x,
+                    this.ball.y,
+                    this.leftPaddle.x,
+                    this.leftPaddle.y,
+                    this.rightPaddle.x,
+                    this.rightPaddle.y
+                );
+                aura?.setSkin('cyan');
+                this.hud.status.setText(`P${whitePlayer} (WHITE): WORLD OF ICE`);
+                this.hud.status.setColor('#00e5ff');
+                playSfx(this, 'button_hover');
+                break;
+
+            default:
+                aura?.setSkin('white');
+                break;
         }
     }
 

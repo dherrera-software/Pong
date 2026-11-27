@@ -1,0 +1,343 @@
+import type { GameScene } from './scene-api';
+import type { BallPhysics } from './ball-physics';
+import type { AbilityController } from './ability-controller';
+import type { TezukaController } from './tezuka-controller';
+import {
+    COLORS,
+    COUNTDOWN_DURATION_MS,
+    GAME_HEIGHT,
+    GAME_WIDTH,
+    MATCH_DURATION_MS,
+    RETRO_FONT,
+    SERVE_DELAY_MS,
+    SUDDEN_DEATH_MAX_SPEED
+} from '../../config/gameplay';
+import { emitSparks } from '../../particles';
+import { playSfx } from '../../audio/sound';
+
+/** Reloj, marcador, cuenta atrás, desempate y estado del PARTIDO. */
+export class MatchController
+{
+    constructor (
+        private readonly scene: GameScene,
+        private readonly physics: BallPhysics,
+        private readonly abilities: AbilityController,
+        private readonly tezuka: TezukaController
+    )
+    {
+    }
+
+    public startCountdown (direction: 1 | -1 = 1): void
+    {
+        const s = this.scene;
+        s.isCountdown = true;
+        s.isServing = true;
+        s.nextServeDirection = direction;
+        s.lastServeDirection = direction;
+        this.physics.stopBall();
+        this.physics.resetPaddles();
+        
+        s.tezukaZone.resetRound();
+        s.iceAbilities.resetRound();
+        s.suctionInside = false;
+        s.serveInFlight = false;
+        s.paddleKiAuraP1?.clear();
+        s.paddleKiAuraP2?.clear();
+        s.tezukaCyclone?.clear();
+        s.worldOfIce.clear();
+        s.tannhauserServe.endServe();
+        s.randomWhiteManager?.resetRound();
+        s.whiteHasHit = false;
+        s.whitePendingAbility = null;
+        this.tezuka.updatePaddleVisuals();
+
+        // En modo 2 vs 2, preparar la habilidad de la paleta blanca para el saque / recepción
+        const firstHitter: 1 | 2 = direction === 1 ? 2 : 1;
+        if (s.randomWhiteManager?.isEnabled())
+        {
+            const initialAbility = s.randomWhiteManager.prepareForServe(firstHitter);
+            this.abilities.applyWhitePaddleAbility(initialAbility);
+        }
+
+        // Si K estaba activo, regenerar los 3 cristales para la nueva ronda
+        if (s.iceAbilities.isEnabled())
+        {
+            s.iceAbilities.ensureCrystals(
+                s.ball.x,
+                s.ball.y,
+                s.leftPaddle.x,
+                s.leftPaddle.y,
+                s.rightPaddle.x,
+                s.rightPaddle.y
+            );
+        }
+
+        s.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+        s.ball.setVisible(true);
+        // Se fija en el primer update con el tiempo real del reloj (evita desfases en create)
+        s.countdownStart = -1;
+
+        // Limpiar elementos previos si existieran
+        s.countdownText?.destroy();
+        s.countdownBg?.destroy();
+
+        // Fondo oscuro para que el número resalte en el centro
+        s.countdownBg = s.add.rectangle(400, 300, 160, 140, 0x000000, 0.85);
+        s.countdownBg.setStrokeStyle(2, 0xffffff, 0.4);
+        s.countdownBg.setDepth(50);
+
+        // Texto del countdown en el centro de la pantalla
+        s.countdownText = s.add.text(400, 300, '3', {
+            fontFamily: RETRO_FONT,
+            fontSize: 72,
+            color: '#ffffff',
+        })
+        .setOrigin(0.5)
+        .setDepth(51);
+
+        s.hud.status.setText('');
+    }
+
+    public updateCountdown (time: number): void
+    {
+        const s = this.scene;
+        if (s.countdownStart < 0)
+        {
+            s.countdownStart = time;
+        }
+
+        const elapsed = time - s.countdownStart;
+        const remaining = COUNTDOWN_DURATION_MS - elapsed;
+
+        if (remaining <= 0)
+        {
+            s.isCountdown = false;
+            s.isServing = false;
+            s.countdownText?.destroy();
+            s.countdownText = undefined;
+            s.countdownBg?.destroy();
+            s.countdownBg = undefined;
+            s.hud.status.setText('');
+            this.physics.serveBall(s.nextServeDirection);
+            return;
+        }
+
+        const secondsLeft = Math.ceil(remaining / 1000);
+
+        if (secondsLeft > 0 && s.countdownText)
+        {
+            s.countdownText.setText(String(secondsLeft));
+        }
+    }
+
+    public updateClock (delta: number): void
+    {
+        const s = this.scene;
+        if (s.matchType !== 'classic')
+        {
+            s.elapsedMs += delta;
+            const totalSeconds = Math.floor(s.elapsedMs / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            const label = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+            if (label !== s.lastTimerLabel)
+            {
+                s.lastTimerLabel = label;
+                s.hud.timer.setText(label);
+            }
+            return;
+        }
+
+        if (s.isSuddenDeath)
+        {
+            return;
+        }
+
+        s.elapsedMs = Math.min(s.elapsedMs + delta, MATCH_DURATION_MS);
+
+        const remainingMs = MATCH_DURATION_MS - s.elapsedMs;
+        const totalSeconds = Math.ceil(remainingMs / 1000);
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        const label = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+        if (label !== s.lastTimerLabel)
+        {
+            s.lastTimerLabel = label;
+            s.hud.timer.setText(label);
+        }
+
+        if (remainingMs > 0)
+        {
+            return;
+        }
+
+        if (s.player1Score === s.player2Score)
+        {
+            this.enterSuddenDeath();
+        }
+        else
+        {
+            s.finishGame();
+        }
+    }
+
+    public scorePoint (scorer: 1 | 2): void
+    {
+        const s = this.scene;
+        if (s.isGameOver)
+        {
+            return;
+        }
+
+        if (scorer === 1)
+        {
+            s.player1Score += 1;
+        }
+        else
+        {
+            s.player2Score += 1;
+        }
+
+        s.hud.scoreP1.setText(String(s.player1Score));
+        s.hud.scoreP2.setText(String(s.player2Score));
+        playSfx(s, 'score');
+        s.isServing = true;
+        this.physics.stopBall();
+        s.cameras.main.shake(100, 0.0025);
+
+        // Chispas de gol en el centro
+        emitSparks(s.sparkEmitter, GAME_WIDTH / 2, GAME_HEIGHT / 2, COLORS.timer, 15);
+
+        if (s.randomWhiteManager?.isEnabled())
+        {
+            s.randomWhiteManager.resetRound();
+        }
+
+        if (s.isSuddenDeath)
+        {
+            s.finishGame();
+            return;
+        }
+
+        if (s.matchType === 'best_of_3')
+        {
+            if (s.player1Score >= 3 || s.player2Score >= 3)
+            {
+                s.finishGame();
+                return;
+            }
+            this.updateMatchHudStatus();
+        }
+        else if (s.matchType === 'tennis')
+        {
+            const maxScore = Math.max(s.player1Score, s.player2Score);
+            const diff = Math.abs(s.player1Score - s.player2Score);
+
+            if (maxScore >= 6 && diff >= 2)
+            {
+                s.finishGame();
+                return;
+            }
+            this.updateMatchHudStatus();
+        }
+
+        s.ball.setVisible(false);
+
+        // Alternancia estricta: después de cada punto sirve quien NO sirvió el anterior.
+        // Importa sin importar quién va ganando.
+        const serverDirection: 1 | -1 = s.lastServeDirection === 1 ? -1 : 1;
+        s.lastServeDirection = serverDirection;
+
+        s.time.delayedCall(SERVE_DELAY_MS, () => {
+            if (!s.isGameOver)
+            {
+                this.startCountdown(serverDirection);
+            }
+        });
+    }
+
+    public updateMatchHudStatus (): void
+    {
+        const s = this.scene;
+        if (s.matchType === 'best_of_3')
+        {
+            if (s.player1Score === 2 && s.player2Score === 2)
+            {
+                s.hud.status.setText('VS LOCAL  DECIDING POINT');
+                s.hud.status.setColor('#ff4d00');
+            }
+            else if (s.player1Score === 2)
+            {
+                s.hud.status.setText('VS LOCAL  MATCH POINT P1');
+                s.hud.status.setColor('#c8ff00');
+            }
+            else if (s.player2Score === 2)
+            {
+                s.hud.status.setText('VS LOCAL  MATCH POINT P2');
+                s.hud.status.setColor('#c8ff00');
+            }
+            else
+            {
+                s.hud.status.setText('VS LOCAL  FIRST TO 3');
+                s.hud.status.setColor('#888888');
+            }
+        }
+        else if (s.matchType === 'tennis')
+        {
+            const p1 = s.player1Score;
+            const p2 = s.player2Score;
+
+            if (p1 >= 5 && p2 >= 5)
+            {
+                if (p1 === p2)
+                {
+                    s.hud.status.setText('VS LOCAL  DEUCE');
+                    s.hud.status.setColor('#ffe600');
+                }
+                else if (p1 === p2 + 1)
+                {
+                    s.hud.status.setText('VS LOCAL  ADVANTAGE P1');
+                    s.hud.status.setColor('#c8ff00');
+                }
+                else if (p2 === p1 + 1)
+                {
+                    s.hud.status.setText('VS LOCAL  ADVANTAGE P2');
+                    s.hud.status.setColor('#c8ff00');
+                }
+            }
+            else if (p1 === 5 && p2 < 5)
+            {
+                s.hud.status.setText('VS LOCAL  SET POINT P1');
+                s.hud.status.setColor('#c8ff00');
+            }
+            else if (p2 === 5 && p1 < 5)
+            {
+                s.hud.status.setText('VS LOCAL  SET POINT P2');
+                s.hud.status.setColor('#c8ff00');
+            }
+            else
+            {
+                s.hud.status.setText('VS LOCAL  TENNIS');
+                s.hud.status.setColor('#888888');
+            }
+        }
+    }
+
+    public enterSuddenDeath (): void
+    {
+        const s = this.scene;
+        s.isSuddenDeath = true;
+        const body = s.ball.body as Phaser.Physics.Arcade.Body;
+        body.setMaxVelocity(SUDDEN_DEATH_MAX_SPEED * 1.2, SUDDEN_DEATH_MAX_SPEED * 1.2);
+
+        s.hud.timer.setText('SUDDEN DEATH');
+        s.hud.timer.setFontSize(14);
+        s.hud.timer.setFontFamily(RETRO_FONT);
+        s.hud.timer.setColor('#ff4d00');
+        s.hud.status.setText('NEXT POINT WINS');
+        s.hud.status.setColor('#ff4d00');
+        s.cameras.main.flash(180, 255, 77, 0);
+    }
+}

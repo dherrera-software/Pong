@@ -1,0 +1,186 @@
+/* ==========================================================================
+   Controles táctiles – Estilo RETRO ARCADE
+   Colores: blanco/gris sobre fondo oscuro semitransparente.
+   Sin glow, sin blur, bordes gruesos tipo pixel-art.
+   ========================================================================== */
+
+/* --- Zonas táctiles en-game (SOLO visibles durante la partida activa) --- */
+.touch-zone {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    width: var(--black-zone-w);
+    z-index: 9998;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 48px; /* Espaciado amplio entre flechas in-game para facilitar el juego */
+    opacity: 0.9;
+    transition: opacity 0.12s ease;
+    touch-action: none;
+    pointer-events: none; /* No captura toques en zonas vacías, solo los botones */
+    padding: 24px 8px;
+    box-sizing: border-box;
+}
+
+.touch-zone.is-visible {
+    display: flex;
+}
+
+.touch-zone--left {
+    left: 0;
+    color: #cccccc;
+}
+
+.touch-zone--right {
+    right: 0;
+    color: #cccccc;
+}
+
+.touch-zone.hidden {
+    display: none !important;
+}
+
+.touch-zone:hover,
+.touch-zone:active {
+    opacity: 1;
+}
+
+/* Botones de flecha in-game – Ocupan casi toda la zona negra de ancho */
+.touch-arrow-btn {
+    width: calc(100% - 16px);
+    max-width: 140px;
+    min-width: 70px;
+    height: 76px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(30, 30, 36, 0.85);
+    border: 3px solid rgba(255, 255, 255, 0.6);
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    padding: 0;
+    pointer-events: auto; /* Solo el botón captura el toque */
+    transition: transform 0.08s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.touch-arrow-btn svg {
+    width: 44px;
+    height: 44px;
+    display: block;
+}
+
+.touch-arrow-btn:hover,
+.touch-arrow-btn:focus-visible {
+    border-color: rgba(255, 255, 255, 0.9);
+    background: rgba(60, 60, 70, 0.85);
+    outline: none;
+}
+
+.touch-arrow-btn:active,
+.touch-arrow-btn.is-active {
+    transform: scale(0.92);
+    background: rgba(255, 255, 255, 0.25);
+    border-color: #ffffff;
+    color: #ffffff;
+}
+
+/* --- Botón de pausa flotante (móvil) – retro --- */
+.pause-btn-mobile {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 9999;
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(255, 255, 255, 0.55);
+    border-radius: 8px;
+    background: rgba(30, 30, 36, 0.8);
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    transition: background 0.1s ease, transform 0.08s ease;
+    touch-action: none;
+    pointer-events: auto;
+}
+
+.pause-btn-mobile.is-visible {
+    display: flex;
+}
+
+.pause-btn-mobile svg {
+    width: 22px;
+    height: 22px;
+}
+
+.pause-btn-mobile:hover,
+.pause-btn-mobile:focus-visible {
+    background: rgba(60, 60, 70, 0.85);
+    border-color: #ffffff;
+    color: #ffffff;
+    outline: none;
+}
+
+.pause-btn-mobile:active {
+    transform: scale(0.9);
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.pause-btn-mobile.hidden {
+    display: none !important;
+}
+
+/* --- Botón de pantalla completa flotante (móvil) – retro --- */
+.fullscreen-btn-mobile {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 9999;
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(255, 255, 255, 0.55);
+    border-radius: 8px;
+    background: rgba(30, 30, 36, 0.8);
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    transition: background 0.1s ease, transform 0.08s ease;
+    touch-action: none;
+    pointer-events: auto;
+}
+
+.fullscreen-btn-mobile.is-visible {
+    display: flex;
+}
+
+.fullscreen-btn-mobile svg {
+    width: 22px;
+    height: 22px;
+}
+
+.fullscreen-btn-mobile:hover,
+.fullscreen-btn-mobile:focus-visible {
+    background: rgba(60, 60, 70, 0.85);
+    border-color: #ffffff;
+    color: #ffffff;
+    outline: none;
+}
+
+.fullscreen-btn-mobile:active {
+    transform: scale(0.9);
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.fullscreen-btn-mobile.hidden {
+    display: none !important;
+}
+

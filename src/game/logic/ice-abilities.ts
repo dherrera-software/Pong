@@ -12,6 +12,8 @@ export interface IceCrystal {
 export interface IceAbilitiesState {
     enabled: boolean;
     freezeRemainingMs: number;
+    /** Jugador congelado. Se guarda explícitamente para que no cambie si la bola toca otra paleta. */
+    frozenPlayer: 1 | 2 | null;
     tannhauserServeActive: boolean;
     lastBallHitter: 1 | 2 | null;
     respawnTimerMs: number;
@@ -33,6 +35,7 @@ export class IceAbilitiesManager {
         this.state = {
             enabled: false,
             freezeRemainingMs: 0,
+            frozenPlayer: null,
             tannhauserServeActive: false,
             lastBallHitter: null,
             respawnTimerMs: 0,
@@ -46,6 +49,7 @@ export class IceAbilitiesManager {
      */
     public resetRound(): void {
         this.state.freezeRemainingMs = 0;
+        this.state.frozenPlayer = null;
         this.state.tannhauserServeActive = false;
         this.state.lastBallHitter = null;
         this.state.respawnTimerMs = 0;
@@ -60,6 +64,7 @@ export class IceAbilitiesManager {
         this.state.enabled = enabled;
         if (!enabled) {
             this.state.freezeRemainingMs = 0;
+            this.state.frozenPlayer = null;
             this.state.tannhauserServeActive = false;
             this.crystals = [];
         }
@@ -81,11 +86,20 @@ export class IceAbilitiesManager {
         return this.state.freezeRemainingMs > 0;
     }
 
+    public getFrozenPlayer(): 1 | 2 | null {
+        return this.state.frozenPlayer;
+    }
+
     public getFreezeRemaining(): number {
         return this.state.freezeRemainingMs;
     }
 
-    public freezeOpponent(durationMs: number): void {
+    /**
+     * Congela al rival del jugador que rompió los cristales. El objetivo queda
+     * fijo durante todo el efecto, aunque la bola vuelva a tocar otra paleta.
+     */
+    public freezeOpponent(hitter: 1 | 2, durationMs: number): void {
+        this.state.frozenPlayer = hitter === 1 ? 2 : 1;
         this.state.freezeRemainingMs = durationMs;
     }
 
@@ -108,6 +122,7 @@ export class IceAbilitiesManager {
     public cancelForPlayer(_player: 1 | 2): void {
         this.state.enabled = false;
         this.state.freezeRemainingMs = 0;
+        this.state.frozenPlayer = null;
         this.state.tannhauserServeActive = false;
         this.crystals = [];
     }
@@ -252,6 +267,9 @@ export class IceAbilitiesManager {
     ): void {
         if (this.state.freezeRemainingMs > 0) {
             this.state.freezeRemainingMs = Math.max(0, this.state.freezeRemainingMs - delta);
+            if (this.state.freezeRemainingMs === 0) {
+                this.state.frozenPlayer = null;
+            }
         }
 
         // Manejo del temporizador de reaparición (2 segundos tras romperse todos)

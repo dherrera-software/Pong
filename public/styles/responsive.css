@@ -1,0 +1,241 @@
+/* --- Responsive: adaptación para tablets y pantallas táctiles grandes --- */
+@media (min-width: 900px) and (orientation: landscape) {
+    .touch-nav-dpad {
+        bottom: 32px;
+        left: max(16px, calc((var(--black-zone-w) - 170px) / 2));
+        grid-template-columns: repeat(3, 54px);
+        grid-template-rows: repeat(3, 54px);
+        gap: 6px;
+    }
+
+    .touch-nav-btn {
+        width: 54px;
+        height: 54px;
+    }
+
+    .touch-nav-btn svg {
+        width: 32px;
+        height: 32px;
+    }
+
+    .touch-nav-actions {
+        bottom: 32px;
+        right: max(16px, calc((var(--black-zone-w) - 148px) / 2));
+        gap: 16px;
+    }
+
+    .touch-nav-btn--ok,
+    .touch-nav-btn--back {
+        width: 64px;
+        height: 64px;
+    }
+
+    .touch-nav-btn--action svg {
+        width: 28px;
+        height: 28px;
+    }
+
+    .touch-arrow-btn {
+        height: 90px;
+    }
+
+    .touch-arrow-btn svg {
+        width: 50px;
+        height: 50px;
+    }
+
+    .touch-zone {
+        gap: 56px;
+    }
+}
+
+/* --- Responsive: móviles compactos en landscape --- */
+@media (max-height: 440px) and (orientation: landscape) {
+    .touch-nav-dpad {
+        bottom: 12px;
+        left: max(6px, calc((var(--black-zone-w) - 132px) / 2));
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(3, 42px);
+        gap: 3px;
+    }
+
+    .touch-nav-btn {
+        width: 42px;
+        height: 42px;
+        border-radius: 6px;
+        border-width: 2px;
+    }
+
+    .touch-nav-btn svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    .touch-nav-actions {
+        bottom: 12px;
+        right: max(6px, calc((var(--black-zone-w) - 114px) / 2));
+        gap: 10px;
+    }
+
+    .touch-nav-btn--ok,
+    .touch-nav-btn--back {
+        width: 50px;
+        height: 50px;
+        border-radius: 6px;
+        border-width: 2px;
+    }
+
+    .touch-nav-btn--action svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    .touch-arrow-btn {
+        height: 68px;
+        border-width: 2px;
+        border-radius: 6px;
+    }
+
+    .touch-arrow-btn svg {
+        width: 38px;
+        height: 38px;
+    }
+
+    .touch-zone {
+        gap: 32px;
+        padding: 12px 6px;
+    }
+
+    .pause-btn-mobile {
+        top: 8px;
+        right: 8px;
+        width: 40px;
+        height: 40px;
+        border-width: 2px;
+        border-radius: 6px;
+    }
+
+    .pause-btn-mobile svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .fullscreen-btn-mobile {
+        top: 8px;
+        left: 8px;
+        width: 40px;
+        height: 40px;
+        border-width: 2px;
+        border-radius: 6px;
+    }
+
+    .fullscreen-btn-mobile svg {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+/* --- Responsive: asegurar que el juego esté perfectamente centrado y contenido --- */
+@media (orientation: landscape) {
+    #app {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+
+    #game-container {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+}
+
+@media (orientation: portrait) {
+    #app {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    #game-container {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 0;
+        overflow: hidden;
+    }
+}
+
+/* Asegurar que el canvas no capture eventos touch que deban ir a las zonas táctiles */
+#game-container canvas {
+    touch-action: none;
+}
+
+/* Las zonas táctiles, navegación y botón de pausa deben estar por encima del canvas.
+   Con position: fixed + z-index alto + pointer-events: auto reciben el toque
+   aunque el canvas de Phaser esté debajo. */
+.touch-zone {
+    z-index: 9999;
+}
+
+.touch-nav-overlay {
+    z-index: 9999;
+}
+
+.pause-btn-mobile {
+    z-index: 9999;
+}
+
+.fullscreen-btn-mobile {
+    z-index: 9999;
+}
+
+/* El overlay de orientación debe estar por encima de TODO
+   (canvas, zonas táctiles, botón de pausa y cualquier menú de Phaser). */
+.orientation-lock {
+    z-index: 10000;
+}
+
+/* ==========================================================================
+   Controles táctiles – EXCLUSIVOS PARA MÓVILES Y TABLETS
+   En PC (escritorio / laptop con teclado y ratón), NUNCA deben mostrarse los botones sobrepuestos.
+   ========================================================================== */
+body.is-desktop-device .touch-zone,
+body.is-desktop-device .touch-nav-overlay,
+body.is-desktop-device .pause-btn-mobile,
+body.is-desktop-device .fullscreen-btn-mobile,
+body.is-desktop-device .orientation-lock {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) and (not (pointer: coarse)) {
+    .touch-zone,
+    .touch-nav-overlay,
+    .pause-btn-mobile,
+    .fullscreen-btn-mobile,
+    .orientation-lock {
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
+}

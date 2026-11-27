@@ -2,8 +2,10 @@
 
 A modern retro take on **Pong**, built with **Phaser 4**, **TypeScript** and **Vite**.
 
-The game keeps the classic arcade feel with a CRT-inspired presentation, keyboard-only
-menus, background music, sound effects and persistent audio settings.
+The game keeps the classic arcade feel with a CRT-inspired presentation, neon glow,
+procedural particle trails, background music, sound effects, persistent audio
+settings, local two-player matches, hidden paddle abilities and full touch support
+on phones and tablets.
 
 ## Demo
 
@@ -14,17 +16,59 @@ https://dherrera-software.github.io/Pong/
 ## Features
 
 - **1 Player vs CPU** with four difficulty levels: `NOOB`, `MEDIUM`, `HARD` and `INFERNO`.
-- **2 Players local** on the same keyboard.
-- **60-second matches** with a `3 → 2 → 1` countdown before the first serve.
-- **Sudden death** when the match ends in a tie.
-- Ball speed increases as the rally progresses.
-- Retro CRT-style background, scanlines, paddles and particle trail.
-- **Keyboard-only navigation** across all menus.
-- **Pause menu** fully controlled with the keyboard.
-- **Settings screen** for music and SFX volume.
-- Audio configuration **persisted in `localStorage`** as JSON.
-- **Mobile warning**: the game explains that a physical keyboard is required.
+- **2 Players local** on the same keyboard or with touch controls.
+- **Match types**: `CLASSIC` (60-second timer and sudden death), `BEST OF 3` and `TENNIS`
+  (deuce / advantage scoring).
+- **Simultaneous paddle selection** for local matches. Both players must choose
+  different styles.
+- **Three paddle styles** with their own abilities:
+  - **WHITE**: pure retro look; in 2P local it secretly activates random abilities.
+  - **GREEN**: Tezuka Zone and Tezuka Phantom.
+  - **CYAN**: Tannhäuser Serve and World of Ice.
+- **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
+  and World of Ice. They are never announced in the HUD and never change the
+  paddle color or aura.
+- **World of Ice**: three crystals on court. When an ice owner hits one, all crystals
+  shatter and respawn after two seconds. The rival's paddle is frozen visually and
+  physically, but its abilities are not cancelled.
+- **Tezuka Zone / Phantom**: the ball curves toward the paddle or glides along the wall
+  depending on the activated effect.
+- **Tannhäuser Serve**: the serve travels flat along a glowing rail and skips wall
+  rebounds until the next paddle hit.
+- **Retro CRT-style background**, scanlines, neon paddles and ball trail.
+- **Keyboard-only navigation** across all menus and the pause menu.
+- **Touch navigation D-pad** and in-game touch buttons for mobile devices and tablets.
+- **Portrait orientation lock** with a full-screen "Gira tu dispositivo" overlay.
+- **Settings screen** for music and SFX volume, persisted in `localStorage`.
 - GitHub Pages deployment through GitHub Actions.
+
+## Paddle abilities
+
+### Green paddle
+
+- **Tezuka Zone**: curves the ball toward the paddle after a wall rebound.
+- **Tezuka Phantom**: reduces the vertical wall rebound and extends the ball path.
+
+### Cyan paddle
+
+- **Tannhäuser Serve**: active only during the serve.
+- **World of Ice**: always available. Breaking a crystal freezes the opponent.
+  The cyan paddle keeps ownership of the ice even if the white paddle secretly
+  activates World of Ice during the same point.
+
+### White paddle (2 Players local only)
+
+The white paddle keeps its original color and aura. Its active ability is hidden:
+there is no HUD label, no sound when it changes and no visual hint on the paddle.
+
+- **Tannhäuser Serve**: only when the white paddle serves.
+- **Tezuka Zone / Tezuka Phantom**: require the white paddle to have hit the ball
+  at least once during the current point. If drawn earlier, the ability waits and
+  activates on that first hit.
+- **World of Ice**: no activation condition.
+- The three rally abilities are drawn from a shuffled bag, so the same ability is
+  never repeated consecutively.
+- Freezing an opponent never cancels their active abilities.
 
 ## Controls
 
@@ -34,6 +78,8 @@ https://dherrera-software.github.io/Pong/
 | Adjust audio volume | `Left` / `Right` or `A` / `D` |
 | Confirm | `Enter` or `Space` |
 | Back | `Esc` |
+| P1 paddle selection | `W` / `S`; `D` or `Space` confirms; `A` unconfirms |
+| P2 paddle selection | `Up` / `Down`; `Enter` or `Right` confirms; `Left` unconfirms |
 | Player 1 (1P mode) | `Up` / `Down` or `W` / `S` |
 | Player 1 (2P mode) | `W` / `S` |
 | Player 2 (2P mode) | `Up` / `Down` |
@@ -42,12 +88,24 @@ https://dherrera-software.github.io/Pong/
 | Pause menu confirm | `Enter` or `Space` |
 | Fullscreen | `F` |
 
+### Touch controls
+
+On phones and tablets the game shows:
+
+- A **navigation D-pad** with `OK` and `BACK` buttons for menus, pause and game over.
+- Dedicated **P1 / P2 up and down buttons** during gameplay.
+- A floating **pause button** and a **fullscreen button**.
+- A full-screen orientation overlay while the device is in portrait.
+
+Desktop browsers never show the touch overlay. For development and testing, touch
+mode can be forced with `?touch` or `#touch` in the URL.
+
 ## Menus
 
 ### Main menu
 
 - **1 PLAYER**: opens the difficulty selector.
-- **2 PLAYERS**: starts a local match.
+- **2 PLAYERS**: opens the match-type selector, then the simultaneous paddle selector.
 - **SETTINGS**: opens the audio settings screen.
 - **CREDITS**: shows the project credits and version.
 
@@ -55,6 +113,18 @@ https://dherrera-software.github.io/Pong/
 
 Choose between `NOOB`, `MEDIUM`, `HARD` and `INFERNO`, or go back to the main menu.
 Each difficulty changes the CPU reaction time, aiming error and maximum speed.
+
+### Match type selector
+
+- **CLASSIC**: 60-second timer. A tie triggers sudden death.
+- **BEST OF 3**: first player to win three points takes the match.
+- **TENNIS**: tennis scoring with deuce and advantage.
+
+### Paddle selection
+
+Both players confirm independently. The available styles are `WHITE`, `GREEN` and
+`CYAN`. Selecting the same style as the opponent is rejected with a sound and a
+visual shake until one of the players changes it.
 
 ### Settings
 
@@ -66,33 +136,37 @@ Changes are applied immediately and saved automatically.
 
 ### Pause menu
 
-The pause menu can only be used with the keyboard:
-
 - `Up` / `Down` or `W` / `S`: select an option.
 - `Enter` or `Space`: confirm.
 - `Esc` or `P`: resume the match.
 
 Available options: **CONTINUE**, **RESTART** and **MAIN MENU**.
 
+## HUD
+
+The in-game HUD only shows the score, the match timer and the match status. It
+never displays which hidden ability is active, and it never announces frozen
+paddles. The ice block drawn over a paddle is the only freeze indicator.
+
 ## Audio
 
-The project uses WAV files kept in their original quality:
+Music is stored as MP3 and sound effects as WAV, kept in their original quality:
 
 ```text
 public/assets/audio/
   music/
-    menu_theme.wav
-    gameplay_theme.wav
+    menu_theme.mp3
+    gameplay_theme.mp3
   sfx/
     button_click.wav
     button_hover.wav
     paddle_hit.wav
     score.wav
     wall_bounce.wav
+    ice_crush.wav
 ```
 
-The total audio size is approximately **72.57 MB**, so the first load can take a
-while on slow connections.
+The total audio size is approximately **11.41 MB**.
 
 ### Saved settings
 
@@ -115,9 +189,15 @@ Defaults: music `70%`, SFX `80%`.
 
 ## Mobile devices
 
-The game currently requires a physical keyboard with arrow keys or WASD. When the
-page is opened on a phone or tablet, a warning screen explains the limitation and
-offers a **CONTINUE ANYWAY** button for devices with an external keyboard.
+Phones and tablets are fully supported:
+
+- Portrait orientation pauses the game and shows a full-screen rotation overlay.
+- Landscape orientation restores the match and requests fullscreen.
+- Menus use a transparent D-pad with `OK` and `BACK` buttons.
+- Gameplay uses transparent neon up/down button pairs for each player.
+- Touch input is handled with multitouch-safe listeners; empty screen areas do not
+  capture touches.
+- Scroll and layout offsets are reset when orientation changes.
 
 ## Tech stack
 
@@ -147,10 +227,12 @@ Open the development server shown in the terminal.
 
 | Command | Description |
 | --- | --- |
-| `pnpm dev` | Start the development server. |
-| `pnpm dev-nolog` | Start the development server without telemetry. |
+| `pnpm dev` | Start the development server with logging. |
+| `pnpm dev-nolog` | Start the development server without logging. |
 | `pnpm build` | Create a production build in `dist/`. |
-| `pnpm build-nolog` | Create a production build without telemetry. |
+| `pnpm build-nolog` | Create a production build without logging. |
+| `npx tsc --noEmit` | Type-check the project. |
+| `npx playwright test --config playwright.capture.config.ts` | Run the Playwright suite. |
 
 ## Production build
 
@@ -197,22 +279,40 @@ the repository to `dherrera-software.github.io`. The same build continues to wor
 public/
   assets/
     audio/
-      music/       Background music (WAV)
+      music/       Background music (MP3)
       sfx/         Sound effects (WAV)
     bg.png
     logo.png
+  styles/
+    base.css
+    touch-orientation.css
+    touch-game.css
+    touch-nav.css
+    responsive.css
+  style.css        @import aggregator
   favicon.png
-  style.css
 src/
   game/
     audio/
       settings.ts  Audio settings persistence
       sound.ts     Music and SFX manager
     config/
+      abilities.ts Ability constants
       gameplay.ts  Game constants, colors and difficulty configuration
+    effects/
+      paddle-aura.ts
+      ball-trail.ts
+      tezuka-cyclone.ts
+      world-of-ice.ts
+      tannhauser-serve.ts
     logic/
-      court.ts     Court, paddles, ball and collisions
+      court.ts
+      ice-abilities.ts
+      random-white-paddle.ts
+      tezuka-zone.ts
     scenes/
+      game/        Pause, input, abilities, ice, Tezuka, physics and match controllers
+      mainMenu/    Menu view, decorations, paddle select and navigation controllers
       Boot.ts
       Preloader.ts
       MainMenu.ts
@@ -223,6 +323,12 @@ src/
       neon.ts
       pause-menu.ts
       player-controls.ts
+      touch-shared.ts
+      touch-fullscreen.ts
+      touch-orientation.ts
+      touch-game.ts
+      touch-navigation.ts
+      touch-controls.ts  Public facade
     ai/
       PaddleAI.ts
     main.ts
@@ -230,10 +336,18 @@ src/
     types.ts
   main.ts
   vite-env.d.ts
-.github/
-  workflows/
-    deploy.yml
+tests/
+  match-modes.spec.ts
+  tezuka-zone.spec.ts
+  capture-mobile-orientation.spec.ts
+  desktop-no-touch-controls.spec.ts
+playwright.capture.config.ts
+DEV_LOG.md           Recent development notes
+DEV_LOG_ARCHIVE.md   Older development history
 ```
+
+Source, CSS and documentation files stay under 500 lines. `pnpm-lock.yaml` is a
+generated pnpm artifact and is intentionally excluded from that rule.
 
 ## Credits
 

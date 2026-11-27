@@ -1,0 +1,86 @@
+import type { TezukaZoneManager } from '../../logic/tezuka-zone';
+import type { IceAbilitiesManager } from '../../logic/ice-abilities';
+import type { RandomWhitePaddleManager, WhitePaddleAbility } from '../../logic/random-white-paddle';
+import type { PaddleKiAura } from '../../effects/paddle-aura';
+import type { TezukaCycloneEffect } from '../../effects/tezuka-cyclone';
+import type { WorldOfIceEffect } from '../../effects/world-of-ice';
+import type { TannhauserServeEffect } from '../../effects/tannhauser-serve';
+import type { BallTrail } from '../../effects/ball-trail';
+import type { HudElements } from '../../ui/hud';
+import type { PauseMenu } from '../../ui/pause-menu';
+import type { GameMode, MatchType, PaddleSkin } from '../../types';
+import type { PaddleAI } from '../../ai/PaddleAI';
+import type { createPlayerControls } from '../../ui/player-controls';
+
+/**
+ * Superficie mínima de la escena `Game` que consumen los controladores extraídos.
+ * Game.ts conserva todo el estado; cada controlador recibe la escena viva y
+ * accede únicamente a estos miembros, sin duplicar datos ni crear escenas nuevas.
+ */
+export interface GameScene extends Phaser.Scene
+{
+    mode: GameMode;
+    matchType: MatchType;
+    paddleSkinP1: PaddleSkin;
+    paddleSkinP2: PaddleSkin;
+    tezukaPlayer: 1 | 2 | null;
+    icePlayer: 1 | 2 | null;
+    paddleHitFlashP1: number;
+    paddleHitFlashP2: number;
+
+    leftPaddle: Phaser.Physics.Arcade.Image;
+    rightPaddle: Phaser.Physics.Arcade.Image;
+    ball: Phaser.Physics.Arcade.Image;
+    keys: ReturnType<typeof createPlayerControls>;
+    touchInput: { p1: { up: boolean; down: boolean }; p2: { up: boolean; down: boolean } };
+    cpuAI?: PaddleAI;
+
+    tezukaZone: TezukaZoneManager;
+    tezukaCyclone: TezukaCycloneEffect;
+    paddleKiAuraP1: PaddleKiAura;
+    paddleKiAuraP2: PaddleKiAura;
+    suctionInside: boolean;
+
+    iceAbilities: IceAbilitiesManager;
+    worldOfIce: WorldOfIceEffect;
+    tannhauserServe: TannhauserServeEffect;
+
+    randomWhiteManager: RandomWhitePaddleManager;
+    whiteHasHit: boolean;
+    whitePendingAbility: WhitePaddleAbility | null;
+
+    hud: HudElements;
+    pauseMenu: PauseMenu;
+    ballTrail: BallTrail;
+    sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
+
+    player1Score: number;
+    player2Score: number;
+    elapsedMs: number;
+    bounceCount: number;
+    speedLevel: number;
+    currentBallSpeed: number;
+    lastTimerLabel: string;
+
+    isGameOver: boolean;
+    isSuddenDeath: boolean;
+    isServing: boolean;
+    serveInFlight: boolean;
+    isPaused: boolean;
+    isCountdown: boolean;
+    countdownStart: number;
+    nextServeDirection: 1 | -1;
+    lastServeDirection: 1 | -1 | null;
+
+    countdownText?: Phaser.GameObjects.Text;
+    countdownBg?: Phaser.GameObjects.Rectangle;
+
+    pauseGame(): void;
+    resumeGame(): void;
+    resetPaddles(): void;
+    applyWhitePaddleAbility(ability: WhitePaddleAbility): void;
+    updatePaddleVisuals(delta?: number): void;
+    startCountdown(direction?: 1 | -1): void;
+    finishGame(): void;
+    scorePoint(scorer: 1 | 2): void;
+}

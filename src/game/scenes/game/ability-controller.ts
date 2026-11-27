@@ -1,0 +1,189 @@
+import type { GameScene } from './scene-api';
+import type { WhitePaddleAbility } from '../../logic/random-white-paddle';
+import { getCyanIcePlayer } from './ice-ownership';
+
+/** Habilidades de la paleta blanca y atajos secretos del modo 1 Player. */
+export class AbilityController
+{
+    constructor (private readonly scene: GameScene)
+    {
+    }
+
+    public toggleEasterEggTezuka (): void
+    {
+        const s = this.scene;
+        if (s.mode !== 'cpu' || s.isGameOver) return;
+        const current = s.tezukaZone.isEnabled(1);
+        const next = !current;
+        s.tezukaZone.setEnabled(1, next);
+        s.tezukaPlayer = next ? 1 : null;
+        if (next) {
+            s.paddleSkinP1 = 'green';
+            s.paddleKiAuraP1.setSkin('green');
+            // Si Tezuka se activa, desactivamos hielo para evitar conflicto de paleta
+            s.iceAbilities.setEnabled(false);
+            s.icePlayer = null;
+            s.worldOfIce.clear();
+        } else {
+            s.paddleSkinP1 = 'white';
+            s.paddleKiAuraP1.setSkin('white');
+            s.tezukaCyclone.clearZone();
+        }
+    }
+
+    public toggleEasterEggIce (): void
+    {
+        const s = this.scene;
+        if (s.mode !== 'cpu' || s.isGameOver) return;
+        const current = s.iceAbilities.isEnabled();
+        const next = !current;
+        s.iceAbilities.setEnabled(next);
+        s.icePlayer = next ? 1 : null;
+        if (next) {
+            s.paddleSkinP1 = 'cyan';
+            s.paddleKiAuraP1.setSkin('cyan');
+            s.iceAbilities.ensureCrystals(
+                s.ball.x,
+                s.ball.y,
+                s.leftPaddle.x,
+                s.leftPaddle.y,
+                s.rightPaddle.x,
+                s.rightPaddle.y
+            );
+            // Si Hielo se activa, desactivamos Tezuka para P1
+            s.tezukaZone.setEnabled(1, false);
+            s.tezukaPlayer = null;
+            s.tezukaCyclone.clearZone();
+        } else {
+            s.paddleSkinP1 = 'white';
+            s.paddleKiAuraP1.setSkin('white');
+            s.worldOfIce.clear();
+        }
+    }
+
+    public applyWhitePaddleAbility (ability: WhitePaddleAbility): void
+    {
+        const s = this.scene;
+        const whitePlayer = s.randomWhiteManager?.getWhitePlayer();
+        if (!whitePlayer) return;
+
+        const rivalPlayer: 1 | 2 = whitePlayer === 1 ? 2 : 1;
+        const rivalSkin = whitePlayer === 1 ? s.paddleSkinP2 : s.paddleSkinP1;
+
+        // La paleta blanca conserva siempre su color y aura originales.
+        // La habilidad activa es secreta: no se anuncia en el HUD ni tiñe la paleta.
+
+        // Limpiar la habilidad temporal de Tezuka del jugador blanco antes de
+        // aplicar la nueva. El estado del rival nunca se toca.
+        s.tezukaZone.setEnabled(whitePlayer, false);
+        s.tezukaCyclone?.clearZone();
+        s.tezukaPlayer = rivalSkin === 'green' ? rivalPlayer : null;
+
+        // Tezuka Zone/Phantom solo pueden activarse después de que la paleta
+        // blanca haya golpeado la pelota al menos una vez en el punto actual.
+        const isTezukaAbility = ability === 'tezuka_zone' || ability === 'tezuka_phantom';
+        s.whitePendingAbility = isTezukaAbility && !s.whiteHasHit ? ability : null;
+        if (s.whitePendingAbility)
+        {
+            return;
+        }
+
+        switch (ability)
+        {
+            case 'tannhauser_serve':
+                // Habilidad de saque: no requiere estado persistente.
+                break;
+
+            case 'tezuka_zone':
+                s.tezukaPlayer = whitePlayer;
+                s.tezukaZone.setZoneActive(whitePlayer, true);
+                break;
+
+            case 'tezuka_phantom':
+                s.tezukaPlayer = whitePlayer;
+                s.tezukaZone.setPhantomActive(whitePlayer, true);
+                break;
+
+            case 'world_of_ice':
+                s.icePlayer = whitePlayer;
+                s.iceAbilities.setEnabled(true);
+                s.iceAbilities.ensureCrystals(
+                    s.ball.x,
+                    s.ball.y,
+                    s.leftPaddle.x,
+                    s.leftPaddle.y,
+                    s.rightPaddle.x,
+                    s.rightPaddle.y
+                );
+                break;
+
+            default:
+                break;
+        }
+
+        // Si la nueva habilidad no es World of Ice, el hielo sigue perteneciendo
+        // a la paleta celeste. La habilidad blanca nunca le quita el hielo: solo
+        // lo presta mientras su propia habilidad oculta está activa.
+        if (ability !== 'world_of_ice')
+        {
+            const cyanPlayer = getCyanIcePlayer(s);
+            if (cyanPlayer !== null)
+            {
+                s.icePlayer = cyanPlayer;
+                s.iceAbilities.setEnabled(true);
+            }
+            else
+            {
+                s.icePlayer = null;
+                s.iceAbilities.setEnabled(false);
+                s.worldOfIce.clear();
+            }
+        }
+    }
+
+    /** Bloque de la paleta blanca dentro de `handlePaddleHit`. */
+    public onWhitePaddleHit (
+        player: 1 | 2,
+        paddle: Phaser.Physics.Arcade.Image,
+        whiteAbility: WhitePaddleAbility | 'none'
+    ): void
+    {
+        const s = this.scene;
+        // La paleta blanca ya golpeó la pelota en este punto.
+        s.whiteHasHit = true;
+
+        // Efecto visual de la Phantom en cada devolución de la paleta blanca.
+        if (whiteAbility === 'tezuka_phantom')
+        {
+            s.tezukaCyclone.triggerPhantomBurst(paddle.x, paddle.y);
+            s.tezukaZone.setPhantomActive(player, true);
+        }
+
+        // Si Tezuka se eligió antes del primer golpe, se activa aquí.
+        if (s.whitePendingAbility)
+        {
+            if (s.whitePendingAbility === 'tezuka_zone')
+            {
+                s.tezukaPlayer = player;
+                s.tezukaZone.setZoneActive(player, true);
+            }
+            else if (s.whitePendingAbility === 'tezuka_phantom')
+            {
+                s.tezukaZone.setPhantomActive(player, true);
+            }
+
+            s.whitePendingAbility = null;
+        }
+    }
+
+    /** Cambio aleatorio de habilidad cuando golpea el rival de la paleta blanca. */
+    public onRivalPaddleHit (): void
+    {
+        const s = this.scene;
+        if (s.randomWhiteManager?.isEnabled())
+        {
+            const nextAbility = s.randomWhiteManager.onRivalHit();
+            this.applyWhitePaddleAbility(nextAbility);
+        }
+    }
+}

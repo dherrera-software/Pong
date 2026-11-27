@@ -1,0 +1,141 @@
+/* --- Overlay de Navegación Táctil (Menús, Pausa, GameOver) – retro --- */
+.touch-nav-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    display: none;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.touch-nav-overlay.is-visible {
+    display: block;
+}
+
+.touch-nav-overlay.hidden {
+    display: none !important;
+}
+
+/* D-Pad Direccional (Centrado en la zona negra izquierda) */
+.touch-nav-dpad {
+    position: fixed;
+    bottom: 24px;
+    left: max(8px, calc((var(--black-zone-w) - 146px) / 2));
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(3, 46px);
+    gap: 4px;
+    align-items: center;
+    justify-items: center;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.touch-nav-btn {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(30, 30, 36, 0.85);
+    border: 3px solid rgba(255, 255, 255, 0.5);
+    border-radius: 8px;
+    color: rgba(255, 255, 255, 0.75);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    padding: 0;
+    transition: transform 0.08s ease, border-color 0.1s ease, background-color 0.1s ease;
+}
+
+.touch-nav-btn svg {
+    width: 26px;
+    height: 26px;
+    display: block;
+}
+
+.touch-nav-btn--up {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.touch-nav-btn--left {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.touch-nav-btn--right {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.touch-nav-btn--down {
+    grid-column: 2;
+    grid-row: 3;
+}
+
+.touch-nav-dpad__center {
+    grid-column: 2;
+    grid-row: 2;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    pointer-events: none;
+}
+
+/* Botones de acción (Jugar y Cerrar: EXACTAMENTE del mismo tamaño) */
+.touch-nav-actions {
+    position: fixed;
+    bottom: 24px;
+    right: max(8px, calc((var(--black-zone-w) - 130px) / 2));
+    display: flex;
+    flex-direction: row;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+.touch-nav-btn--action {
+    width: 58px;
+    height: 58px;
+    border-radius: 8px;
+    border: 3px solid rgba(255, 255, 255, 0.55);
+    background: rgba(30, 30, 36, 0.85);
+    color: rgba(255, 255, 255, 0.85);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.touch-nav-btn--action svg {
+    width: 26px;
+    height: 26px;
+    display: block;
+}
+
+.touch-nav-btn--ok,
+.touch-nav-btn--back {
+    width: 58px;
+    height: 58px;
+}
+
+.touch-nav-btn:hover,
+.touch-nav-btn:focus-visible {
+    border-color: #ffffff;
+    color: #ffffff;
+    background: rgba(60, 60, 70, 0.85);
+    outline: none;
+}
+
+.touch-nav-btn:active,
+.touch-nav-btn.is-active {
+    transform: scale(0.92);
+    background: rgba(255, 255, 255, 0.25);
+    border-color: #ffffff;
+    color: #ffffff;
+}
+

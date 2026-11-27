@@ -13,7 +13,17 @@ const server = http.createServer((req, res) => {
   const ext = path.extname(normalizedFile).toLowerCase();
   fs.exists(normalizedFile, exists => {
     if (!exists) filePath = path.join(root, 'index.html');
-    const ct = ext === '.html' ? 'text/html' : ext === '.css' ? 'text/css' : ext === '.js' ? 'application/javascript' : ext === '.png' ? 'image/png' : 'application/octet-stream';
+    const mimeMap = {
+      '.html': 'text/html',
+      '.css': 'text/css',
+      '.js': 'application/javascript',
+      '.png': 'image/png',
+      '.mp3': 'audio/mpeg',
+      '.wav': 'audio/wav',
+      '.ico': 'image/x-icon',
+      '.svg': 'image/svg+xml'
+    };
+    const ct = mimeMap[ext] || 'application/octet-stream';
     res.writeHead(200, { 'Content-Type': ct });
     fs.createReadStream(filePath).pipe(res);
   });

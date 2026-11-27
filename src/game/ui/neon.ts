@@ -55,29 +55,27 @@ export function createGameTextures (scene: Phaser.Scene): void
 {
     if (!scene.textures.exists('neon-ball'))
     {
-        const size = 60; // larger canvas for glow
-        const cx = size / 2;
+        const SIZE = 40;
+        const CENTER = SIZE / 2;
         const ballGraphics = scene.make.graphics({}, false);
 
-        // outer glow halos
-        ballGraphics.fillStyle(0x99bbff, 0.07);
-        ballGraphics.fillCircle(cx, cx, 24);
+        // Outer glow halo — muy tenue para no parecer blob
+        ballGraphics.fillStyle(0xffffff, 0.07);
+        ballGraphics.fillCircle(CENTER, CENTER, BALL_RADIUS + 5);
 
-        ballGraphics.fillStyle(0xddeeff, 0.15);
-        ballGraphics.fillCircle(cx, cx, 18);
+        // Glow suave de primer plano
+        ballGraphics.fillStyle(0xffffff, 0.18);
+        ballGraphics.fillCircle(CENTER, CENTER, BALL_RADIUS + 2);
 
-        ballGraphics.fillStyle(0xffffff, 0.32);
-        ballGraphics.fillCircle(cx, cx, 13);
-
-        // solid core
+        // Core blanco sólido (mismo tamaño que siempre)
         ballGraphics.fillStyle(0xffffff, 1);
-        ballGraphics.fillCircle(cx, cx, BALL_RADIUS);
+        ballGraphics.fillCircle(CENTER, CENTER, BALL_RADIUS);
 
-        // inner shine spot
-        ballGraphics.fillStyle(0xffffff, 0.85);
-        ballGraphics.fillCircle(cx - 3, cx - 3, 4);
+        // Pequeño destello blanco brillante en la esquina superior izquierda
+        ballGraphics.fillStyle(0xffffff, 0.6);
+        ballGraphics.fillCircle(CENTER - 3, CENTER - 3, 2.5);
 
-        ballGraphics.generateTexture('neon-ball', size, size);
+        ballGraphics.generateTexture('neon-ball', SIZE, SIZE);
         ballGraphics.destroy();
     }
 
@@ -92,34 +90,14 @@ function createPaddleTexture (scene: Phaser.Scene, key: string, color: number): 
         return;
     }
 
-    const w = PADDLE_WIDTH;
-    const h = PADDLE_HEIGHT;
-    // Render on a larger canvas to include glow halo
-    const canvasW = w + 48;
-    const canvasH = h + 48;
-    const ox = 24; // offset from glow edge to paddle top-left
-    const oy = 24;
+    const width = PADDLE_WIDTH;
+    const height = PADDLE_HEIGHT;
     const graphics = scene.make.graphics({}, false);
 
-    // --- outer glow layers (ADD blend is not available on RenderTexture, so we approximate with decreasing alpha rects) ---
-    graphics.fillStyle(color, 0.07);
-    graphics.fillRoundedRect(ox - 18, oy - 18, w + 36, h + 36, 18);
-
-    graphics.fillStyle(color, 0.14);
-    graphics.fillRoundedRect(ox - 11, oy - 11, w + 22, h + 22, 12);
-
-    graphics.fillStyle(color, 0.26);
-    graphics.fillRoundedRect(ox - 6, oy - 6, w + 12, h + 12, 8);
-
-    // --- main solid body ---
+    // Simple solid white rectangle (retro style)
     graphics.fillStyle(color, 1);
-    graphics.fillRoundedRect(ox, oy, w, h, 3);
-
-    // --- inner highlight stripe (vertical white band to simulate depth / shine) ---
-    graphics.fillStyle(0xffffff, 0.45);
-    graphics.fillRoundedRect(ox + 3, oy + 8, Math.max(3, w - 6), h - 16, 2);
-
-    graphics.generateTexture(key, canvasW, canvasH);
+    graphics.fillRect(0, 0, width, height);
+    graphics.generateTexture(key, width, height);
     graphics.destroy();
 }
 

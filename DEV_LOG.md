@@ -1,12 +1,52 @@
 # DEV LOG — Pong Neon Arcade Remodel
 
 ## Fecha de inicio: 2026-11-06
-## Actualización: 2026-11-15 — Modos de Juego 2P, Selección de Paletas con Ki Aura y Habilidades
+## Actualización: 2026-11-27 — Mejora de pelota in-game (anti-lag), pelota y paletas del menú, y velocidad de paletas
 
 ## Estado actual
-- **TypeScript:** ✅ Compila sin errores (`pnpm exec tsc --noEmit`)
+- **TypeScript:** ✅ Compila sin errores (`npx tsc --noEmit`)
 - **Build de producción:** ✅ Exitoso (`pnpm run build-nolog`)
-- **Playwright:** ✅ Tests pasando al 100% (incluyendo `tests/match-modes.spec.ts`)
+- **Playwright:** ✅ Tests y capturas ejecutándose sin errores
+
+---
+
+## Mejoras de Jugabilidad y Animación del Menú Principal (2026-11-27)
+
+### 1. Pelota In-Game con Renderizado Multicapa Anti-Lag
+- **Textura `neon-ball`:** Se rediseñó la generación de textura en `src/game/ui/neon.ts` con 3 capas:
+  - Halo exterior difuso (7% alpha).
+  - Glow suave medio (18% alpha).
+  - Core blanco sólido de alta nitidez + destello interior.
+- **Resultado:** Elimina la sensación visual de "salto/lag" a altas velocidades manteniendo la estética retro arcade.
+
+### 2. Aumento de Velocidad de Paletas (+15%)
+- En `src/game/config/gameplay.ts`, `PLAYER_SPEED` sube de `440` a `506 px/s` (+15%).
+- Mayor reactividad y agilidad para el control de ambas paletas.
+
+### 3. Pelota Decorativa y Paletas Activas en el Menú Principal
+- **Textura unificada:** El menú principal ahora utiliza la textura oficial `neon-ball` directamente sobre un `Phaser.GameObjects.Image` de Phaser.
+- **Rastro histórico fluido:** Se reemplazó el cálculo de proyección matemática por un historial de posiciones en cascada con 5 estelas decrecientes. Cero clipping o saltos al rebotar.
+- **Paletas decorativas con seguimiento suave:** Las paletas laterales izquierda y derecha ahora tienen un seguimiento cinemático suave sobre el eje Y para interceptar la pelota en cada rebote (`minX: 67`, `maxX: 733`). Se eliminó cualquier rebote en el aire o conflicto de coordenadas.
+- **Fix `ReferenceError: Phaser is not defined`:** Se importó explícitamente `Math as PhaserMath` de `phaser` en `MainMenu.ts` para las funciones `Clamp` y `Linear`, evitando caídas del bucle de juego.
+
+### 4. Optimización de Rendimiento y Eliminación de Sobrecarga en Gameplay
+- **Aura de Paletas (`src/game/effects/paddle-aura.ts`):**
+  - El resplandor concéntrico ahora se pre-renderiza una sola vez en texturas cacheadas (`aura-bloom-white`, `aura-bloom-green`, `aura-bloom-cyan`) en lugar de triangular `fillRoundedRect` 6 veces por frame.
+  - Las chispas reciclan sus objetos en memoria (`resetSpark`) eliminando asignaciones/GC por frame y reduciendo los draw calls por frame.
+- **Cristales de Hielo (`src/game/effects/world-of-ice.ts`):**
+  - Las 4 variantes pixel-art se pre-renderizan una única vez en texturas (`ice-crystal-0`..`3`) y se muestran mediante 3 sprites GPU, eliminando ~75 trazados de polígonos por frame.
+  - Se añadieron banderas `shatterDirty` y `freezeDirty` para evitar llamadas redundantes a `Graphics.clear()` cuando no hay efectos activos.
+- **Tannhäuser Serve (`src/game/effects/tannhauser-serve.ts`):**
+  - El carril recto ahora usa `lineBetween` directo (1 segmento) en lugar de un bucle de 24 segmentos por línea.
+- **Partículas y Rastro de Bola (`src/game/effects/ball-trail.ts`, `src/game/particles.ts`, `src/game/scenes/Game.ts`, `src/game/scenes/MainMenu.ts`):**
+  - Se detectó que `createEmitter()` fue eliminado en Phaser 4, lo que impedía inicializar el rastro y las chispas in-game.
+  - Se creó el helper compartido `BallTrail` (5 estelas de `neon-ball` con historial en cascada) usado tanto en `MainMenu.ts` como en `Game.ts`, logrando la misma fluidez visual sin saltos ni asignaciones por frame.
+  - Se actualizó `createSparkEmitter` en `particles.ts` a la API nativa de Phaser 4 (`scene.add.particles(0, 0, 'particle-spark', ...)`).
+
+### 5. Unificación de Paletas del Menú con Diseño In-Game
+- **Eliminación de paletas duplicadas en `MainMenu.ts`:** Se eliminaron las paletas de vista previa adicionales (`p1PreviewPaddle`, `p2PreviewPaddle`) y los textos de descripción de habilidades (`p1AbilityHintText`, `p2AbilityHintText`) de la pantalla de selección de paletas.
+- **Paletas decorativas unificadas:** Ahora solo existen las 2 paletas laterales (`decoPaddleLeft` y `decoPaddleRight`) usando las texturas in-game (`neon-paddle-p1`, `neon-paddle-p2`) junto con su aura `PaddleKiAura` (`decoAuraLeft`, `decoAuraRight`).
+- **Color dinámico en selección:** En el menú principal muestran aura blanca neutra, y al entrar a `paddleSelect` cambian su aura en tiempo real según el estilo elegido por cada jugador (`white`, `green`, `cyan`).
 
 ---
 

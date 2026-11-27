@@ -1,25 +1,10 @@
 import { BlendModes } from 'phaser';
-import { COLORS } from './config/gameplay';
 
 /**
- * Crea las texturas de partículas usadas por el rastro de la bola y las chispas de colisión.
+ * Crea las texturas de partículas usadas por las chispas de colisión.
  */
 export function createParticleTextures (scene: Phaser.Scene): void
 {
-    // Partícula de rastro (punto suave, blanco/cian)
-    if (!scene.textures.exists('particle-trail'))
-    {
-        const trail = scene.make.graphics({}, false);
-
-        trail.fillStyle(COLORS.ball, 1);
-        trail.fillCircle(4, 4, 4);
-        trail.fillStyle(COLORS.player1, 0.6);
-        trail.fillCircle(4, 4, 2);
-        trail.generateTexture('particle-trail', 8, 8);
-        trail.destroy();
-    }
-
-    // Partícula de chispa (punto brillante, blanco)
     if (!scene.textures.exists('particle-spark'))
     {
         const spark = scene.make.graphics({}, false);
@@ -33,32 +18,11 @@ export function createParticleTextures (scene: Phaser.Scene): void
 }
 
 /**
- * Crea el emisor de rastro de la bola.
+ * Crea el emisor de chispas de colisión usando la API de Phaser 4.
  */
-export function createTrailEmitter (scene: Phaser.Scene): any
+export function createSparkEmitter (scene: Phaser.Scene): Phaser.GameObjects.Particles.ParticleEmitter
 {
-    console.log('[Particles] creando trail emitter...');
-    const emitter = (scene.add as any).particles('particle-trail').createEmitter({
-        speed: { min: 5, max: 25 },
-        scale: { start: 0.5, end: 0 },
-        blendMode: BlendModes.ADD,
-        lifespan: 220,
-        frequency: 24,
-        alpha: { start: 0.9, end: 0 },
-        tint: COLORS.ball,
-        emitting: false
-    });
-    console.log('[Particles] trail emitter creado:', !!emitter);
-    return emitter;
-}
-
-/**
- * Crea el emisor de chispas de colisión.
- */
-export function createSparkEmitter (scene: Phaser.Scene): any
-{
-    console.log('[Particles] creando spark emitter...');
-    const emitter = (scene.add as any).particles('particle-spark').createEmitter({
+    return scene.add.particles(0, 0, 'particle-spark', {
         speed: { min: 60, max: 180 },
         scale: { start: 0.5, end: 0 },
         blendMode: BlendModes.ADD,
@@ -67,16 +31,14 @@ export function createSparkEmitter (scene: Phaser.Scene): any
         emitting: false,
         alpha: { start: 1, end: 0 },
         tint: 0xffffff
-    });
-    console.log('[Particles] spark emitter creado:', !!emitter);
-    return emitter;
+    }).setDepth(7);
 }
 
 /**
  * Dispara una ráfaga de chispas en una posición con un color dado.
  */
 export function emitSparks (
-    emitter: any,
+    emitter: Phaser.GameObjects.Particles.ParticleEmitter | undefined,
     x: number,
     y: number,
     color: number,
@@ -88,28 +50,24 @@ export function emitSparks (
         return;
     }
 
-    emitter.x = x;
-    emitter.y = y;
-    emitter.tint = color;
+    emitter.setPosition(x, y);
+    emitter.particleTint = color;
     emitter.explode(count);
 }
 
 /**
- * Intenta crear todo el sistema de partículas. Si algo falla, devuelve undefined
+ * Intenta crear el sistema de partículas. Si algo falla, devuelve undefined
  * para que el juego continúe sin efectos de partículas (degradación elegante).
  */
 export function initParticlesSafely (
     scene: Phaser.Scene
-): { trail?: any; spark?: any }
+): { spark?: Phaser.GameObjects.Particles.ParticleEmitter }
 {
     try
     {
-        console.log('[Particles] initParticlesSafely iniciado');
         createParticleTextures(scene);
-        const trail = createTrailEmitter(scene);
         const spark = createSparkEmitter(scene);
-        console.log('[Particles] partículas inicializadas correctamente');
-        return { trail, spark };
+        return { spark };
     }
     catch (e)
     {

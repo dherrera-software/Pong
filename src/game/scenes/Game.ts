@@ -6,6 +6,7 @@ import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { WorldOfIceEffect } from '../effects/world-of-ice';
 import { TannhauserServeEffect } from '../effects/tannhauser-serve';
+import { BallTrail } from '../effects/ball-trail';
 import { ABILITIES } from '../config/abilities';
 import { playMusic, playSfx } from '../audio/sound';
 import {
@@ -107,7 +108,7 @@ export class Game extends Scene
         this.isPaused = true;
         this.pauseMenu.show();
         this.physics.world.pause();
-        this.trailEmitter?.stop();
+        this.ballTrail?.update(this.ball.x, this.ball.y, false);
         hideTouchControls();
         showNavigationControls({
             onNavigate: (dir) => {
@@ -140,9 +141,9 @@ export class Game extends Scene
         }
     }
 
-    // --- Partículas (opcionales, degradación elegante) ---
-    private trailEmitter: any;
-    private sparkEmitter: any;
+    // --- Partículas y rastro de bola (opcionales, degradación elegante) ---
+    private ballTrail!: BallTrail;
+    private sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
 
     // --- Countdown en el centro ---
     private countdownText?: Phaser.GameObjects.Text;
@@ -211,21 +212,16 @@ export class Game extends Scene
         drawNeonGrid(this);
         createGameTextures(this);
 
-        // --- Partículas (envuelto en try/catch para no romper el juego) ---
+        // --- Partículas y rastro (envuelto en try/catch para no romper el juego) ---
+        this.ballTrail = new BallTrail(this, 5, 5);
         try
         {
             const particles = initParticlesSafely(this);
-            this.trailEmitter = particles.trail;
             this.sparkEmitter = particles.spark;
-            if (this.trailEmitter || this.sparkEmitter)
-            {
-                console.log('[Game] partículas inicializadas');
-            }
         }
         catch (e)
         {
             console.warn('[Game] error inicializando partículas:', e);
-            this.trailEmitter = undefined;
             this.sparkEmitter = undefined;
         }
 
@@ -336,20 +332,14 @@ export class Game extends Scene
     {
         if (this.isGameOver || this.isPaused)
         {
-            if (this.trailEmitter)
-            {
-                this.trailEmitter.stop();
-            }
+            this.ballTrail.update(this.ball.x, this.ball.y, false);
             return;
         }
 
         if (this.isCountdown)
         {
             this.updateCountdown(_time);
-            if (this.trailEmitter)
-            {
-                this.trailEmitter.stop();
-            }
+            this.ballTrail.update(this.ball.x, this.ball.y, false);
             return;
         }
 
@@ -357,10 +347,7 @@ export class Game extends Scene
 
         if (this.isGameOver)
         {
-            if (this.trailEmitter)
-            {
-                this.trailEmitter.stop();
-            }
+            this.ballTrail.update(this.ball.x, this.ball.y, false);
             return;
         }
 
@@ -485,17 +472,8 @@ export class Game extends Scene
         this.updateWalls();
         this.checkForGoal();
 
-        // --- Rastro de la bola (solo cuando está en juego y moviéndose) ---
-        if (this.trailEmitter && this.ball.visible && !this.isServing)
-        {
-            this.trailEmitter.x = this.ball.x;
-            this.trailEmitter.y = this.ball.y;
-            this.trailEmitter.resume();
-        }
-        else if (this.trailEmitter)
-        {
-            this.trailEmitter.stop();
-        }
+        // --- Rastro de la bola (mismo sistema fluido que en el menú) ---
+        this.ballTrail.update(this.ball.x, this.ball.y, this.ball.visible && !this.isServing);
     }
 
     private togglePause (): void
@@ -1201,6 +1179,7 @@ export class Game extends Scene
 
         this.resetPaddles();
         this.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
+        this.ballTrail?.reset(GAME_WIDTH / 2, GAME_HEIGHT / 2);
         this.ball.setVisible(true);
         body.setVelocity(
             Math.cos(angle) * serveSpeed * direction,
@@ -1250,7 +1229,7 @@ export class Game extends Scene
         this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();
         this.stopBall();
-        this.trailEmitter?.stop();
+        this.ballTrail?.update(this.ball.x, this.ball.y, false);
         this.cpuAI?.stop();
         updatePlayerPaddle(this.leftPaddle, false, false);
         updatePlayerPaddle(this.rightPaddle, false, false);

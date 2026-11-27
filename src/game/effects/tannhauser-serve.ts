@@ -73,31 +73,16 @@ export class TannhauserServeEffect {
         this.graphics.clear();
         const { RAIL_COLOR } = ABILITIES.TANNHAUSER;
         const length = 220;
-        const steps = 24;
+        const endX = x + Math.cos(this.railAngle) * length;
+        const endY = y + Math.sin(this.railAngle) * length;
 
-        // Resplandor del carril
+        // Resplandor del carril (línea directa en un solo segmento)
         this.graphics.lineStyle(10, RAIL_COLOR, 0.18);
-        this.graphics.beginPath();
-        this.graphics.moveTo(x, y);
-        for (let s = 0; s <= steps; s++) {
-            const t = s / steps;
-            const px = x + Math.cos(this.railAngle) * length * t;
-            const py = y + Math.sin(this.railAngle) * length * t;
-            this.graphics.lineTo(px, py);
-        }
-        this.graphics.strokePath();
+        this.graphics.lineBetween(x, y, endX, endY);
 
         // Carril principal
         this.graphics.lineStyle(3, RAIL_COLOR, 0.7);
-        this.graphics.beginPath();
-        this.graphics.moveTo(x, y);
-        for (let s = 0; s <= steps; s++) {
-            const t = s / steps;
-            const px = x + Math.cos(this.railAngle) * length * t;
-            const py = y + Math.sin(this.railAngle) * length * t;
-            this.graphics.lineTo(px, py);
-        }
-        this.graphics.strokePath();
+        this.graphics.lineBetween(x, y, endX, endY);
 
         // Partículas deslizándose por el carril
         this.graphics.fillStyle(0xffffff, 0.85);

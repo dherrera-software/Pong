@@ -11,6 +11,7 @@
 2. **Memoria a tu cargo:** Apunta todo lo que te convenga recordar en un archivo `DEV_LOG.md` (ej. cambios de física, refactorizaciones de UI, bugs pendientes).
 3. **Código Limpio:** Mantén la lógica del juego (física, colisiones, puntaje) separada de la interfaz de usuario (menús, HUD, pantallas de victoria).
 4. **Cero Estilos Inline:** Usa clases de CSS y variables para la UI.
+5. **Los archivos no deben pasar de las 500 lineas de código , si es necesario, divídelos en varios archivos.**
 
 ## 🎨 Dirección de Arte (Arcade Premium)
 - **Estilo:** "Neon Arcade" o "Retro-Futurista". Queremos que se sienta como un juego indie moderno de Steam, no como una página web aburrida.

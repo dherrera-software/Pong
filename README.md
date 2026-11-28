@@ -10,7 +10,7 @@ on phones and tablets.
 ## Demo
 
 ```text
-https://dherrera-software.github.io/Pong/
+https://pong.pages.dev/
 ```
 
 ## Features
@@ -40,7 +40,7 @@ https://dherrera-software.github.io/Pong/
 - **Touch navigation D-pad** and in-game touch buttons for mobile devices and tablets.
 - **Portrait orientation lock** with a full-screen "Gira tu dispositivo" overlay.
 - **Settings screen** for music and SFX volume, persisted in `localStorage`.
-- GitHub Pages deployment through GitHub Actions.
+- Cloudflare Pages deployment with automatic builds from Git.
 
 ## Paddle abilities
 
@@ -212,7 +212,7 @@ Phones and tablets are fully supported:
 | TypeScript | 5.7.x |
 | Vite | 6.x |
 | pnpm | 10.31.0 |
-| Node.js (CI) | 22 |
+| Node.js (build) | 22 |
 
 ## Requirements
 
@@ -236,6 +236,7 @@ Open the development server shown in the terminal.
 | `pnpm dev-nolog` | Start the development server without logging. |
 | `pnpm build` | Create a production build in `dist/`. |
 | `pnpm build-nolog` | Create a production build without logging. |
+| `pnpm deploy:cf` | Deploy `dist/` manually to Cloudflare Pages with Wrangler. |
 | `npx tsc --noEmit` | Type-check the project. |
 | `npx playwright test --config playwright.capture.config.ts` | Run the Playwright suite. |
 
@@ -248,12 +249,12 @@ pnpm run build-nolog
 
 The generated files are placed in `dist/`.
 
-## Deploy to GitHub Pages
+## Deploy to Cloudflare Pages
 
-The repository is configured as a **GitHub Pages project site**:
+The game is deployed as a static site on **Cloudflare Pages**:
 
 ```text
-https://dherrera-software.github.io/Pong/
+https://pong.pages.dev/
 ```
 
 The Vite configuration uses `base: './'`, so the generated asset URLs work both at
@@ -261,22 +262,38 @@ the site root and inside a subdirectory.
 
 ### Deployment steps
 
-1. Push the project to the `main` branch.
-2. In the repository, open **Settings → Pages**.
-3. Set **Source** to **GitHub Actions**.
-4. The workflow in `.github/workflows/deploy.yml` runs automatically on every push
-   to `main` and publishes `dist/`.
+1. In the Cloudflare Dashboard, go to **Workers & Pages → Create → Pages → Connect to Git**.
+2. Authorize GitHub and select the `Pong` repository and the `main` branch.
+3. Configure the build:
 
-The workflow uses:
+   | Setting | Value |
+   | --- | --- |
+   | Framework preset | Vite (or *None*) |
+   | Root directory | `/` (repository root) |
+   | Build command | `pnpm install --frozen-lockfile && pnpm run build-nolog` |
+   | Build output directory | `dist` |
+   | Node version | `22` (environment variable `NODE_VERSION=22`) |
 
-- `pnpm/action-setup` with pnpm `10.31.0`.
-- Node.js `22`.
-- `pnpm install --frozen-lockfile`.
-- `pnpm run build-nolog`.
-- `actions/configure-pages`, `actions/upload-pages-artifact` and `actions/deploy-pages`.
+4. Click **Save and Deploy**. Cloudflare rebuilds and publishes automatically on
+   every push to `main`. No GitHub Actions workflow is needed.
 
-If you want the game at the root URL `https://dherrera-software.github.io/`, rename
-the repository to `dherrera-software.github.io`. The same build continues to work.
+### Environment variables
+
+Pong is fully static: **no `VITE_...` variables are required**. Only set the build
+variable `NODE_VERSION=22` if the default Node version in your account is older.
+
+### Manual deployment (optional)
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run build-nolog
+pnpm deploy:cf   # npx wrangler pages deploy dist
+```
+
+Wrangler will ask for the Pages project name if it is not already linked; use the
+same name you chose in the Dashboard (or pass `--project-name <name>`).
+
+See [`docs/deployment.md`](docs/deployment.md) for the detailed guide.
 
 ## Project structure
 

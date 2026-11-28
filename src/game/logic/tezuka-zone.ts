@@ -31,6 +31,8 @@ export class TezukaZoneManager {
     private p2State: TezukaState;
     private config: TezukaConfig;
     private lastHitter: 1 | 2 | null = null; // Quién golpeó por última vez
+    /** Habilidad Tezuka que está recibiendo la bola (puede coexistir con el último golpeador). */
+    private incomingPlayer: 1 | 2 | null = null;
 
     constructor() {
         // =========================================================================
@@ -52,6 +54,7 @@ export class TezukaZoneManager {
         this.p1State = { enabled: false, zoneActive: false, phantomActive: false, lastHitTime: 0 };
         this.p2State = { enabled: false, zoneActive: false, phantomActive: false, lastHitTime: 0 };
         this.lastHitter = null;
+        this.incomingPlayer = null;
     }
 
     public resetRound(): void {
@@ -60,6 +63,7 @@ export class TezukaZoneManager {
         this.p2State.zoneActive = false;
         this.p2State.phantomActive = false;
         this.lastHitter = null;
+        this.incomingPlayer = null;
     }
 
     public toggleAbility(player: 1 | 2): void {
@@ -79,6 +83,12 @@ export class TezukaZoneManager {
         if (!enabled) {
             state.zoneActive = false;
             state.phantomActive = false;
+            if (this.incomingPlayer === player) {
+                this.incomingPlayer = null;
+            }
+            if (this.lastHitter === player) {
+                this.lastHitter = null;
+            }
         }
     }
 
@@ -89,34 +99,55 @@ export class TezukaZoneManager {
     /**
      * Activa directamente la Tezuka Zone para el jugador indicado.
      */
-    public setZoneActive(player: 1 | 2, active: boolean): void {
+    public setZoneActive(player: 1 | 2, active: boolean, markAsHitter: boolean = true): void {
         const state = player === 1 ? this.p1State : this.p2State;
         state.enabled = true;
         state.zoneActive = active;
         if (active) {
-            this.lastHitter = player;
+            if (markAsHitter) {
+                this.lastHitter = player;
+                this.incomingPlayer = null;
+            } else {
+                this.incomingPlayer = player;
+            }
+        } else if (this.incomingPlayer === player) {
+            this.incomingPlayer = null;
         }
     }
 
     /**
      * Activa directamente la Tezuka Phantom para el jugador indicado.
      */
-    public setPhantomActive(player: 1 | 2, active: boolean): void {
+    public setPhantomActive(player: 1 | 2, active: boolean, markAsHitter: boolean = true): void {
         const state = player === 1 ? this.p1State : this.p2State;
         state.enabled = true;
         state.phantomActive = active;
         if (active) {
-            this.lastHitter = player;
+            if (markAsHitter) {
+                this.lastHitter = player;
+                this.incomingPlayer = null;
+            } else {
+                this.incomingPlayer = player;
+            }
+        } else if (this.incomingPlayer === player) {
+            this.incomingPlayer = null;
         }
+    }
+
+    private canActivatePhantom(player: 1 | 2): boolean {
+        const state = player === 1 ? this.p1State : this.p2State;
+        return state.zoneActive && (this.lastHitter === player || this.incomingPlayer === player);
     }
 
     public registerWallHit(): void {
         // La Phantom se activa con cualquier rebote de pared posterior al golpe
         // del jugador que tiene la Tezuka Zone activa, sin importar el lado.
-        if (this.lastHitter === 1 && this.p1State.zoneActive) {
+        // También vale para la habilidad que está recibiendo la bola, de modo
+        // que Tezuka verde y Tezuka blanca pueden coexistir.
+        if (this.canActivatePhantom(1)) {
             this.p1State.phantomActive = true;
         }
-        else if (this.lastHitter === 2 && this.p2State.zoneActive) {
+        if (this.canActivatePhantom(2)) {
             this.p2State.phantomActive = true;
         }
     }
@@ -135,6 +166,7 @@ export class TezukaZoneManager {
         // El golpe anterior deja de ser válido: ningún rebote posterior puede
         // reactivar la Phantom del jugador que ya no tiene la pelota.
         this.lastHitter = null;
+        this.incomingPlayer = null;
 
         // Evaluamos el golpe del jugador actual
         if (state.enabled) {
@@ -179,12 +211,8 @@ export class TezukaZoneManager {
             return true;
         }
 
-        if (this.lastHitter === 1) {
-            return this.p1State.zoneActive;
-        }
-
-        if (this.lastHitter === 2) {
-            return this.p2State.zoneActive;
+        if (this.canActivatePhantom(1) || this.canActivatePhantom(2)) {
+            return true;
         }
 
         return false;
@@ -208,6 +236,9 @@ export class TezukaZoneManager {
 
         if (this.lastHitter === player) {
             this.lastHitter = null;
+        }
+        if (this.incomingPlayer === player) {
+            this.incomingPlayer = null;
         }
     }
 

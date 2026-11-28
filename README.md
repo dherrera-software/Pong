@@ -28,7 +28,7 @@ https://dherrera-software.github.io/Pong/
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
-- **World of Ice**: three crystals on court. When an ice owner hits one, all crystals
+- **World of Ice**: five crystals on court. When an ice owner hits one, all crystals
   shatter and respawn after two seconds. The rival's paddle is frozen visually and
   physically, but its abilities are not cancelled.
 - **Tezuka Zone / Phantom**: the ball curves toward the paddle or glides along the wall
@@ -48,6 +48,8 @@ https://dherrera-software.github.io/Pong/
 
 - **Tezuka Zone**: curves the ball toward the paddle after a wall rebound.
 - **Tezuka Phantom**: reduces the vertical wall rebound and extends the ball path.
+- Both keep working while the white paddle uses its hidden abilities; a white
+  ability change never disables the green paddle's Tezuka effects.
 
 ### Cyan paddle
 
@@ -65,7 +67,10 @@ there is no HUD label, no sound when it changes and no visual hint on the paddle
 - **Tezuka Zone / Tezuka Phantom**: require the white paddle to have hit the ball
   at least once during the current point. If drawn earlier, the ability waits and
   activates on that first hit.
-- **World of Ice**: no activation condition.
+- **World of Ice**: no activation condition. When this hidden ability ends after
+  the rival returns the ball, all crystals shatter without freezing anyone and
+  without respawning; they appear again only if World of Ice is activated again.
+  If a cyan paddle is present, its permanent ice stays active instead.
 - The three rally abilities are drawn from a shuffled bag, so the same ability is
   never repeated consecutively.
 - Freezing an opponent never cancels their active abilities.

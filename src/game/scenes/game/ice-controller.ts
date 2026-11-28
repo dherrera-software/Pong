@@ -26,7 +26,6 @@ export class IceController
                 s.rightPaddle.y
             );
             s.worldOfIce.renderCrystals(s.iceAbilities.getCrystals(), delta);
-            s.worldOfIce.updateShatter(delta);
             s.tannhauserServe.update(delta);
             s.tannhauserServe.renderRail(s.ball.x, s.ball.y);
 
@@ -86,5 +85,8 @@ export class IceController
         {
             s.worldOfIce.clearFreezeBlock();
         }
+
+        // La ruptura debe seguir animándose aunque World of Ice ya esté apagado.
+        s.worldOfIce.updateShatter(delta);
     }
 }

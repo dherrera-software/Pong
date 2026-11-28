@@ -61,11 +61,47 @@ export class AbilityController
         }
     }
 
-    public applyWhitePaddleAbility (ability: WhitePaddleAbility): void
+    /**
+     * La habilidad oculta World of Ice termina cuando la paleta blanca recibe
+     * una nueva habilidad. Sin rival celeste, los cristales estallan sin
+     * congelar y sin reaparición; con rival celeste, el hielo vuelve a él.
+     */
+    private deactivateWhiteIce (): void
+    {
+        const s = this.scene;
+        const cyanPlayer = getCyanIcePlayer(s);
+
+        if (cyanPlayer !== null)
+        {
+            s.icePlayer = cyanPlayer;
+            s.iceAbilities.setEnabled(true);
+            return;
+        }
+
+        const broken = s.iceAbilities.shatterAllWithoutRespawn();
+        s.worldOfIce.clear();
+        for (const crystal of broken)
+        {
+            s.worldOfIce.playShatter(crystal.x, crystal.y);
+        }
+        s.icePlayer = null;
+        s.iceAbilities.setEnabled(false);
+    }
+
+    public applyWhitePaddleAbility (ability: WhitePaddleAbility, previousAbility?: WhitePaddleAbility): void
     {
         const s = this.scene;
         const whitePlayer = s.randomWhiteManager?.getWhitePlayer();
         if (!whitePlayer) return;
+
+        const before = previousAbility ?? s.randomWhiteManager?.getCurrentAbility() ?? 'none';
+
+        // El rival acaba de devolver la bola y la habilidad oculta cambia:
+        // World of Ice termina antes de aplicar la nueva habilidad.
+        if (before === 'world_of_ice' && ability !== 'world_of_ice')
+        {
+            this.deactivateWhiteIce();
+        }
 
         const rivalPlayer: 1 | 2 = whitePlayer === 1 ? 2 : 1;
         const rivalSkin = whitePlayer === 1 ? s.paddleSkinP2 : s.paddleSkinP1;
@@ -96,12 +132,13 @@ export class AbilityController
 
             case 'tezuka_zone':
                 s.tezukaPlayer = whitePlayer;
-                s.tezukaZone.setZoneActive(whitePlayer, true);
+                // La blanca está recibiendo: no pisar el golpe anterior de la verde.
+                s.tezukaZone.setZoneActive(whitePlayer, true, false);
                 break;
 
             case 'tezuka_phantom':
                 s.tezukaPlayer = whitePlayer;
-                s.tezukaZone.setPhantomActive(whitePlayer, true);
+                s.tezukaZone.setPhantomActive(whitePlayer, true, false);
                 break;
 
             case 'world_of_ice':
@@ -124,7 +161,7 @@ export class AbilityController
         // Si la nueva habilidad no es World of Ice, el hielo sigue perteneciendo
         // a la paleta celeste. La habilidad blanca nunca le quita el hielo: solo
         // lo presta mientras su propia habilidad oculta está activa.
-        if (ability !== 'world_of_ice')
+        if (ability !== 'world_of_ice' && before !== 'world_of_ice')
         {
             const cyanPlayer = getCyanIcePlayer(s);
             if (cyanPlayer !== null)
@@ -182,8 +219,9 @@ export class AbilityController
         const s = this.scene;
         if (s.randomWhiteManager?.isEnabled())
         {
+            const previousAbility = s.randomWhiteManager.getCurrentAbility();
             const nextAbility = s.randomWhiteManager.onRivalHit();
-            this.applyWhitePaddleAbility(nextAbility);
+            this.applyWhitePaddleAbility(nextAbility, previousAbility);
         }
     }
 }

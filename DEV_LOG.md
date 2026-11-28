@@ -147,3 +147,32 @@
 
 - `src/game/scenes/mainMenu/PaddleSelectView.ts`: las etiquetas de estilos pasan de `BLANCA / VERDE / CELESTE` a `WHITE / GREEN / CYAN` para mantener toda la UI en inglés.
 - Verificación: `npx tsc --noEmit` ✅ y Playwright `match-modes` ✅ 1/1.
+
+## Fix: fin de World of Ice blanca y convivencia con Tezuka verde (2026-11-27)
+
+### Problema
+- Al cambiar la habilidad oculta de la paleta blanca tras una devolución del rival, los cristales de su World of Ice quedaban en un estado ambiguo: se podían limpiar sin animación, reaparecer automáticamente o congelar al rival aunque la habilidad ya no estuviera activa.
+- Una habilidad de la paleta blanca sobrescribía el único `tezukaPlayer`, de modo que la paleta verde perdía su Tezuka Zone / Phantom aunque no hubiera sido congelada ni hubiera cambiado su estado.
+
+### Comportamiento correcto
+- Cuando la habilidad blanca pasa de `world_of_ice` a otra:
+  - Sin paleta celeste, todos los cristales estallan, **no se congela a nadie** y **no se programa reaparición**. Solo vuelven a aparecer si la blanca activa World of Ice de nuevo.
+  - Con paleta celeste, el hielo permanece como propiedad permanente de la celeste (no se rompe ni se apaga).
+- Tezuka Zone / Phantom de la paleta verde siguen activos mientras la blanca usa cualquier habilidad oculta. La zona se aplica al jugador que recibe la bola y tiene el efecto activo, no a un único `tezukaPlayer`.
+- Las esquirlas de la ruptura terminan su animación aunque World of Ice ya esté desactivado.
+
+### Cambios
+- `src/game/logic/ice-abilities.ts`: nuevo `shatterAllWithoutRespawn()`; `setEnabled(false)` y `cancelForPlayer()` también reinician `respawnTimerMs`.
+- `src/game/scenes/game/ability-controller.ts`: `applyWhitePaddleAbility(ability, previousAbility?)` recibe la habilidad anterior desde `onRivalPaddleHit()` y llama a `deactivateWhiteIce()` antes de aplicar la nueva. La limpieza de Tezuka blanca no toca el estado verde.
+- `src/game/logic/tezuka-zone.ts`: `incomingPlayer` permite que la recepción de la blanca coexista con el último golpe de la verde; `registerWallHit()` y `shouldApplyPhantomBounce()` evalúan ambos jugadores.
+- `src/game/scenes/game/tezuka-controller.ts`: la succión se decide por `isTezukaZoneActive(player)` y dirección de la bola, sin depender de un único `tezukaPlayer`.
+- `src/game/scenes/game/ice-controller.ts`: `updateShatter(delta)` se ejecuta también cuando el hielo está apagado.
+
+### Verificación
+- Playwright temporal (P1 blanca vs P2 verde): al cambiar `world_of_ice` → `tezuka_zone` tras devolución del rival hay 0 cristales, `iceEnabled=false`, sin congelado, `respawnTimerMs=0`, 5 animaciones de ruptura, sin texto de habilidad en el HUD y sin reaparición; al reactivar World of Ice vuelven los 5 cristales → ✅.
+- Playwright temporal (P1 blanca vs P2 verde): Tezuka verde sigue habilitado, con zona y Phantom activas, y el rebote de pared mantiene la Phantom → ✅.
+- Playwright temporal (P1 blanca vs P2 celeste): al cambiar de habilidad, `icePlayer=2`, el hielo sigue habilitado y los 5 cristales permanecen → ✅.
+- Playwright temporal: las esquirlas pasan de 5 a 0 aunque `iceEnabled=false` → ✅.
+- `npx tsc --noEmit` → ✅ sin errores. `pnpm build-nolog` → ✅ build de producción exitoso.
+- Suite capture: 5/6 en concurrente por el timeout intermitente ya conocido del log de Preloader en `match-modes`; reejecutado individualmente → ✅ 1/1.
+- `README.md`: documenta los cinco cristales, la limpieza sin reaparición, la excepción celeste y la convivencia con Tezuka verde.

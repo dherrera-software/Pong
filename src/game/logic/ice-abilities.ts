@@ -66,6 +66,7 @@ export class IceAbilitiesManager {
             this.state.freezeRemainingMs = 0;
             this.state.frozenPlayer = null;
             this.state.tannhauserServeActive = false;
+            this.state.respawnTimerMs = 0;
             this.crystals = [];
         }
     }
@@ -124,6 +125,7 @@ export class IceAbilitiesManager {
         this.state.freezeRemainingMs = 0;
         this.state.frozenPlayer = null;
         this.state.tannhauserServeActive = false;
+        this.state.respawnTimerMs = 0;
         this.crystals = [];
     }
 
@@ -133,7 +135,7 @@ export class IceAbilitiesManager {
 
     /**
      * Genera cristales hasta completar CRYSTAL_COUNT, evitando bola, paletas,
-     * paredes y otros cristales. Siempre deja exactamente 3 en cancha.
+     * paredes y otros cristales. Siempre deja exactamente CRYSTAL_COUNT en cancha.
      */
     public ensureCrystals(
         ballX: number,
@@ -216,10 +218,6 @@ export class IceAbilitiesManager {
     }
 
     /**
-     * Rompe el cristal en el índice indicado y genera otro en su lugar
-     * (en el mismo frame), para que siempre haya 3 activos.
-     */
-    /**
      * Rompe TODOS los cristales simultáneamente al ser impactado uno de ellos.
      * Inicia un temporizador de 2 segundos (RESPAWN_DELAY_MS) antes de generar nuevos.
      * Retorna las coordenadas de todos los cristales destruidos para reproducir las animaciones de shatter.
@@ -228,6 +226,18 @@ export class IceAbilitiesManager {
         const brokenPositions = this.crystals.map(c => ({ x: c.x, y: c.y }));
         this.crystals = [];
         this.state.respawnTimerMs = ABILITIES.ICE.RESPAWN_DELAY_MS;
+        return brokenPositions;
+    }
+
+    /**
+     * Rompe TODOS los cristales sin congelar y sin programar reaparición.
+     * Se usa cuando la habilidad oculta World of Ice de la paleta blanca se
+     * sustituye por otra; si vuelve a activarse, `ensureCrystals` los recrea.
+     */
+    public shatterAllWithoutRespawn(): { x: number; y: number }[] {
+        const brokenPositions = this.crystals.map(c => ({ x: c.x, y: c.y }));
+        this.crystals = [];
+        this.state.respawnTimerMs = 0;
         return brokenPositions;
     }
 

@@ -2,10 +2,13 @@ import { Math as PhaserMath, Scene } from 'phaser';
 import { PaddleAI } from '../ai/PaddleAI';
 import { TezukaZoneManager } from '../logic/tezuka-zone';
 import { IceAbilitiesManager } from '../logic/ice-abilities';
+import { YellowAbilitiesManager } from '../logic/yellow-abilities';
 import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { WorldOfIceEffect } from '../effects/world-of-ice';
 import { TannhauserServeEffect } from '../effects/tannhauser-serve';
+import { SpinServeEffect } from '../effects/spin-serve';
+import { SynchroCloneEffect } from '../effects/synchro-clone';
 import { BallTrail } from '../effects/ball-trail';
 import { RandomWhitePaddleManager, type WhitePaddleAbility } from '../logic/random-white-paddle';
 import { playMusic } from '../audio/sound';
@@ -42,6 +45,7 @@ import { TezukaController } from './game/tezuka-controller';
 import { BallPhysics } from './game/ball-physics';
 import { MatchController } from './game/match-controller';
 import { InputController } from './game/input-controller';
+import { YellowController } from './game/yellow-controller';
 
 export class Game extends Scene
 {
@@ -75,6 +79,11 @@ export class Game extends Scene
     private iceAbilities!: IceAbilitiesManager;
     private worldOfIce!: WorldOfIceEffect;
     private tannhauserServe!: TannhauserServeEffect;
+
+    private yellowAbilities!: YellowAbilitiesManager;
+    private spinServe!: SpinServeEffect;
+    private synchroClone!: SynchroCloneEffect;
+    private yellow!: YellowController;
 
     private hud!: HudElements;
 
@@ -165,6 +174,12 @@ export class Game extends Scene
             this.paddleSkinP2
         );
 
+        this.yellowAbilities = new YellowAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
+
         this.difficulty = data.difficulty && DIFFICULTIES.includes(data.difficulty)
             ? data.difficulty
             : 'medium';
@@ -232,12 +247,15 @@ export class Game extends Scene
         this.iceAbilities = new IceAbilitiesManager();
         this.worldOfIce = new WorldOfIceEffect(this);
         this.tannhauserServe = new TannhauserServeEffect(this);
+        this.spinServe = new SpinServeEffect(this);
+        this.synchroClone = new SynchroCloneEffect(this);
 
         // ── Controladores de la lógica (misma escena, mismo orden de actualización) ──
         this.pause = new PauseController(this.api);
         this.abilities = new AbilityController(this.api);
         this.ice = new IceController(this.api);
         this.tezuka = new TezukaController(this.api);
+        this.yellow = new YellowController(this.api);
         this.ballPhysics = new BallPhysics(this.api, this.abilities);
         this.match = new MatchController(this.api, this.ballPhysics, this.abilities, this.tezuka);
         this.inputController = new InputController(this.api);
@@ -272,14 +290,19 @@ export class Game extends Scene
             () => this.handlePaddleHit(this.rightPaddle, -1)
         );
 
+        // Colisión bola–clon de Synchro (solo intercepta hacia la paleta dueña).
+        this.yellow.bindBall(this.ball, () => this.ballPhysics.handleSynchroHit());
+
         if (this.mode === 'cpu')
         {
             this.cpuAI = new PaddleAI(this.rightPaddle, AI_CONFIG[this.difficulty]);
 
-            // Easter egg: En modo 1 Player las teclas T y K permiten activar/alternar
-            // silenciosamente Tezuka Zone o habilidades de Hielo (sin textos visibles en el HUD)
+            // Easter egg: En modo 1 Player las teclas T, K y O permiten activar/alternar
+            // silenciosamente Tezuka Zone, habilidades de Hielo o la paleta amarilla
+            // (sin textos visibles en el HUD)
             this.input.keyboard!.addKey('T').on('down', () => this.toggleEasterEggTezuka());
             this.input.keyboard!.addKey('K').on('down', () => this.toggleEasterEggIce());
+            this.input.keyboard!.addKey('O').on('down', () => this.toggleEasterEggYellow());
         }
 
         bindFullscreenKey(this);
@@ -365,6 +388,9 @@ export class Game extends Scene
         // ── World of Ice y Tannhäuser Serve ──
         this.ice.updateEffects(delta);
 
+        // ── Spin Serve y Synchro (paleta amarilla) ──
+        this.yellow.updateEffects(delta);
+
         this.ballPhysics.updateWalls();
         this.ballPhysics.checkForGoal();
 
@@ -386,6 +412,7 @@ export class Game extends Scene
     private startCountdown (direction: 1 | -1 = 1): void { this.match.startCountdown(direction); }
     private toggleEasterEggTezuka (): void { this.abilities.toggleEasterEggTezuka(); }
     private toggleEasterEggIce (): void { this.abilities.toggleEasterEggIce(); }
+    private toggleEasterEggYellow (): void { this.abilities.toggleEasterEggYellow(); }
     private updateCountdown (time: number): void { this.match.updateCountdown(time); }
     private updateClock (delta: number): void { this.match.updateClock(delta); }
     public scorePoint (scorer: 1 | 2): void { this.match.scorePoint(scorer); }
@@ -398,6 +425,8 @@ export class Game extends Scene
         this.tezukaCyclone?.destroy();
         this.worldOfIce.destroy();
         this.tannhauserServe.destroy();
+        this.spinServe.destroy();
+        this.synchroClone.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
         this.scene.start('Game', this.currentSettings);
@@ -410,6 +439,8 @@ export class Game extends Scene
         this.tezukaCyclone?.destroy();
         this.worldOfIce.destroy();
         this.tannhauserServe.destroy();
+        this.spinServe.destroy();
+        this.synchroClone.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
         this.scene.start('MainMenu');
@@ -429,6 +460,9 @@ export class Game extends Scene
         this.iceAbilities.resetRound();
         this.worldOfIce.clear();
         this.tannhauserServe.clear();
+        this.yellowAbilities.resetRound();
+        this.spinServe.end();
+        this.synchroClone.clear();
         this.paddleKiAuraP1?.clear();
         this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();

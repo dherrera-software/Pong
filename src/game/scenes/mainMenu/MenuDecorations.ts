@@ -4,6 +4,7 @@ import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH } from '../../config/gameplay';
 import { createGameTextures } from '../../ui/neon';
 import { PaddleKiAura } from '../../effects/paddle-aura';
 import { BallTrail } from '../../effects/ball-trail';
+import { SpinServeEffect } from '../../effects/spin-serve';
 import type { PaddleSkin } from '../../types';
 import type { MenuState, MenuStateStore } from './menuState';
 
@@ -14,6 +15,7 @@ export class MenuDecorations {
     private decoAuraRight?: PaddleKiAura;
     private decoBall!: Phaser.GameObjects.Image;
     private decoBallTrail?: BallTrail;
+    private decoBallSpin?: SpinServeEffect;
     private blinkText?: Phaser.GameObjects.Text;
 
     constructor(private scene: Phaser.Scene, private store: MenuStateStore) {}
@@ -55,6 +57,7 @@ export class MenuDecorations {
 
         // --- Decorative ball with trail (exact in-game texture) ---
         this.decoBallTrail = new BallTrail(this.scene, 5, 1);
+        this.decoBallSpin = new SpinServeEffect(this.scene);
 
         this.decoBall = this.scene.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'neon-ball');
         this.decoBall.setDepth(3);
@@ -78,10 +81,12 @@ export class MenuDecorations {
 
     destroyTrail(): void {
         this.decoBallTrail?.destroy();
+        this.decoBallSpin?.destroy();
     }
 
     update(delta: number, menuState: MenuState): void {
         this.animateDecoBall(delta);
+        this.decoBallSpin?.update(this.decoBall.x, this.decoBall.y, delta, true);
         this.decoAuraLeft?.update(this.decoPaddleLeft, true, false, delta);
         this.decoAuraRight?.update(this.decoPaddleRight, true, false, delta);
 

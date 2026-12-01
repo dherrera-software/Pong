@@ -47,6 +47,7 @@ export class MatchController
         s.worldOfIce.clear();
         s.tannhauserServe.endServe();
         s.randomWhiteManager?.resetRound();
+        s.yellow.resetRound();
         s.whiteHasHit = false;
         s.whitePendingAbility = null;
         this.tezuka.updatePaddleVisuals();
@@ -214,6 +215,9 @@ export class MatchController
         {
             s.randomWhiteManager.resetRound();
         }
+
+        // El clon de Synchro no debe sobrevivir al final del punto.
+        s.yellow.resetRound();
 
         if (s.isSuddenDeath)
         {

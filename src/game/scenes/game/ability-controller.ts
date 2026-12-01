@@ -18,6 +18,7 @@ export class AbilityController
         s.tezukaZone.setEnabled(1, next);
         s.tezukaPlayer = next ? 1 : null;
         if (next) {
+            this.deactivateYellowPaddle();
             s.paddleSkinP1 = 'green';
             s.paddleKiAuraP1.setSkin('green');
             // Si Tezuka se activa, desactivamos hielo para evitar conflicto de paleta
@@ -40,6 +41,7 @@ export class AbilityController
         s.iceAbilities.setEnabled(next);
         s.icePlayer = next ? 1 : null;
         if (next) {
+            this.deactivateYellowPaddle();
             s.paddleSkinP1 = 'cyan';
             s.paddleKiAuraP1.setSkin('cyan');
             s.iceAbilities.ensureCrystals(
@@ -58,6 +60,44 @@ export class AbilityController
             s.paddleSkinP1 = 'white';
             s.paddleKiAuraP1.setSkin('white');
             s.worldOfIce.clear();
+        }
+    }
+
+    /** Desactiva la paleta amarilla si estaba activa (atajos T/K en 1P). */
+    private deactivateYellowPaddle (): void
+    {
+        const s = this.scene;
+        if (!s.yellowAbilities.isEnabled()) return;
+
+        s.yellow.setEnabled(false, 1);
+    }
+
+    /**
+     * Atajo O en 1 Jugador: alterna la paleta amarilla para P1 igual que T y K.
+     * Es mutuamente excluyente con Tezuka Zone y World of Ice.
+     */
+    public toggleEasterEggYellow (): void
+    {
+        const s = this.scene;
+        if (s.mode !== 'cpu' || s.isGameOver) return;
+
+        const next = !s.yellowAbilities.isEnabled();
+        s.yellow.setEnabled(next, 1);
+
+        if (next) {
+            s.paddleSkinP1 = 'yellow';
+            s.paddleKiAuraP1.setSkin('yellow');
+
+            // La amarilla sustituye las habilidades de Tezuka/Hielo de P1.
+            s.tezukaZone.setEnabled(1, false);
+            s.tezukaPlayer = null;
+            s.tezukaCyclone.clearZone();
+            s.iceAbilities.setEnabled(false);
+            s.icePlayer = null;
+            s.worldOfIce.clear();
+        } else {
+            s.paddleSkinP1 = 'white';
+            s.paddleKiAuraP1.setSkin('white');
         }
     }
 

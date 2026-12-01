@@ -37,4 +37,29 @@ export const ABILITIES = {
         /** Color del carril visual */
         RAIL_COLOR: 0x00ffff,
     },
+    YELLOW: {
+        /** Ángulo mínimo del saque oblicuo del Spin Serve (rad) ≈ 18.3° */
+        SPIN_SERVE_MIN_ANGLE: 0.32,
+        /** Ángulo máximo del saque oblicuo del Spin Serve (rad) ≈ 27.5° */
+        SPIN_SERVE_MAX_ANGLE: 0.48,
+        /** Ángulo absoluto máximo de la bola respecto a la horizontal (rad) ≈ 60° */
+        SPIN_MAX_ABS_ANGLE: 1.05,
+        /** Velocidad de curvatura del Spin Serve (rad/s) */
+        SPIN_CURVE_RATE: 1.6,
+        /** Curvatura total máxima del Spin Serve (rad) ≈ 26° */
+        SPIN_CURVE_MAX: 0.45,
+        /** Duración máxima de seguridad del Spin Serve (ms) */
+        SPIN_MAX_DURATION_MS: 3000,
+        /** Color del efecto de giro */
+        SPIN_COLOR: 0xffe600,
+        /** El clon se genera al inicio de la partida y permanece activo */
+        /** Posición X del clon cuando pertenece a P1 */
+        SYNCHRO_X_P1: 300,
+        /** Posición X del clon cuando pertenece a P2 */
+        SYNCHRO_X_P2: 500,
+        /** Factor de velocidad del clon respecto a la paleta dueña */
+        SYNCHRO_SPEED_FACTOR: 1,
+        /** Color del clon y de su aura */
+        SYNCHRO_COLOR: 0xffe600,
+    },
 };

@@ -3,10 +3,11 @@ import { playSfx } from '../../audio/sound';
 import type { GameSettings, PaddleSkin } from '../../types';
 import { updatePaddleSelectTouchStatus } from '../../ui/touch-controls';
 import type { MenuStateStore } from './menuState';
+import { PADDLE_SKINS } from './menuState';
 import type { MenuDecorations } from './MenuDecorations';
 import type { PaddleSelectView } from './PaddleSelectView';
 
-const SKINS: PaddleSkin[] = ['white', 'green', 'cyan'];
+const SKINS: PaddleSkin[] = PADDLE_SKINS;
 
 export class PaddleSelectController {
     constructor(
@@ -21,14 +22,14 @@ export class PaddleSelectController {
     navigateP1(dir: number): void {
         if (this.store.p1Confirmed) return;
         playSfx(this.scene, 'button_hover');
-        this.store.p1SkinIndex = (this.store.p1SkinIndex + dir + 3) % 3;
+        this.store.p1SkinIndex = (this.store.p1SkinIndex + dir + SKINS.length) % SKINS.length;
         this.updateUI();
     }
 
     navigateP2(dir: number): void {
         if (this.store.p2Confirmed) return;
         playSfx(this.scene, 'button_hover');
-        this.store.p2SkinIndex = (this.store.p2SkinIndex + dir + 3) % 3;
+        this.store.p2SkinIndex = (this.store.p2SkinIndex + dir + SKINS.length) % SKINS.length;
         this.updateUI();
     }
 

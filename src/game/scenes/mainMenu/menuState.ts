@@ -1,8 +1,18 @@
-import type { MatchType } from '../../types';
+import type { MatchType, PaddleSkin } from '../../types';
 
 export type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | 'settings' | 'credits';
 
 export const MATCH_TYPES: MatchType[] = ['classic', 'best_of_3', 'tennis'];
+
+/** Orden de las paletas en la pantalla de selección. */
+export const PADDLE_SKINS: PaddleSkin[] = ['white', 'green', 'cyan', 'yellow'];
+
+export const PADDLE_SKIN_LABELS: Record<PaddleSkin, string> = {
+    white: 'WHITE',
+    green: 'GREEN',
+    cyan: 'CYAN',
+    yellow: 'YELLOW'
+};
 
 export const SETTINGS_MUSIC = 0;
 export const SETTINGS_SFX = 1;

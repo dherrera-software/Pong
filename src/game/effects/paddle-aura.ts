@@ -48,6 +48,15 @@ export const SKIN_AURA_COLORS: Record<PaddleSkin, AuraColors> = {
         ],
         sparkOuter: 0x33e8ff,
         sparkInner: 0xe6ffff
+    },
+    yellow: {
+        layers: [
+            { padX: 18, padY: 22, color: 0xcc9900, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0xffd000, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0xfff28a, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0xffe14d,
+        sparkInner: 0xffffcc
     }
 };
 

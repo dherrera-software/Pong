@@ -176,3 +176,61 @@
 - `npx tsc --noEmit` → ✅ sin errores. `pnpm build-nolog` → ✅ build de producción exitoso.
 - Suite capture: 5/6 en concurrente por el timeout intermitente ya conocido del log de Preloader en `match-modes`; reejecutado individualmente → ✅ 1/1.
 - `README.md`: documenta los cinco cristales, la limpieza sin reaparición, la excepción celeste y la convivencia con Tezuka verde.
+
+
+## Paleta amarilla: Spin Serve y Synchro (2026-12-01)
+
+### Nuevo contenido
+- Cuarta skin `yellow` seleccionable en 2 Jugadores local. Mantiene el cuerpo de la paleta y comunica el color con un aura dorada.
+- `PADDLE_SKINS` centraliza el orden WHITE / GREEN / CYAN / YELLOW y el selector deja de usar el modulo fijo de 3.
+- En 1 Jugador vs CPU, la tecla `O` activa/desactiva la paleta amarilla para P1. Es mutuamente excluyente con `T` (Tezuka) y `K` (Hielo).
+
+### Spin Serve
+- Solo se aplica al primer golpe de la amarilla con `serveInFlight` activo.
+- El saque sale con un angulo aleatorio de 18.3 a 27.5 grados y despues la bola curva su vector de velocidad manteniendo la rapidez.
+- La curvatura total esta acotada a ~26 grados y el angulo absoluto a ~60 grados para evitar trayectorias verticales o bucles.
+- Efecto visual: estela amarilla y tres puntos girando sobre la bola.
+- El efecto termina cuando cualquier paleta devuelve la bola o cuando se reinicia el punto.
+
+### Synchro
+- Cada golpe de la amarilla suma al contador. El umbral se sortea entre 4 y 8 golpes y se vuelve a sortear tras cada invocacion.
+- El clon aparece en x=300 (P1) o x=500 (P2), delante de la paleta duena, y copia la velocidad vertical de la paleta con signo invertido.
+- Solo intercepta la bola cuando viaja hacia la paleta duena, para no bloquear el propio tiro.
+- Devuelve la bola hacia el lado rival y dura 3 rebotes totales (paredes, paletas o el propio clon). Se limpia al terminar el punto, en pausa, Game Over y reinicio.
+
+### Fix importante: crash al generar el clon
+- `SynchroCloneEffect` usaba `Phaser.Math.Clamp` como global. En el build ESM de Phaser 4 ese global no existe, asi que el primer spawn lanzaba `ReferenceError: Phaser is not defined` y detenia el Game Loop.
+- Se sustituyo por `import { Math as PhaserMath } from 'phaser'` y `PhaserMath.Clamp`, siguiendo el patron del resto del proyecto.
+
+### Archivos
+- Nuevos: `src/game/logic/yellow-abilities.ts`, `src/game/effects/spin-serve.ts`, `src/game/effects/synchro-clone.ts`, `src/game/scenes/game/yellow-controller.ts`.
+- Integracion: `types.ts`, `menuState.ts`, `PaddleSelectView.ts`, `PaddleSelectController.ts`, `paddle-aura.ts`, `abilities.ts`, `Game.ts`, `scene-api.ts`, `ball-physics.ts`, `match-controller.ts`, `ability-controller.ts`.
+- `Game.ts` queda en 496 lineas; toda la logica nueva vive en archivos dedicados.
+
+### Verificacion
+- `npx tsc --noEmit` sin errores.
+- `pnpm build-nolog` build de produccion exitoso.
+- Smoke test Playwright con Chromium real:
+  - 2P: P1 YELLOW vs P2 CYAN; `yellowPlayer=1`, aura amarilla.
+  - Spin Serve: angulo de saque 0.35-0.48 rad y curvatura visible en vuelo.
+  - Synchro: clon en x=300, 3 rebotes, movimiento inverso (paleta sube 177 px, clon baja 177 px).
+  - Intercepcion real: la bola vuelve hacia el rival y el impacto descuenta 1 rebote.
+  - 1P: `O` activa amarilla, `T` activa Tezuka y `K` activa Hielo, siempre excluyentes.
+  - Cero errores de pagina tras el fix.
+- Capturas: `test-screenshots/yellow-paddle-select.png`, `test-screenshots/yellow-synchro-clone.png`, `test-screenshots/yellow-1p-key-o.png`.
+
+
+## Ajuste temporal Synchro amarillo (2026-12-01)
+
+- Diseño del clon actualizado: silueta rectangular igual a la paleta real, color amarillo neón con glow, para que se lea como paleta amarilla.
+- Posición de spawn: espejo vertical respecto al centro (`GAME_HEIGHT - ownerPaddle.y`). Si la paleta dueña está arriba, el clon aparece abajo.
+- Comportamiento temporal solicitado para pruebas: el clon se genera cada 5 s (`SYNCHRO_SPAWN_INTERVAL_MS`) y solo desaparece 10 s después de tocar la pelota (`SYNCHRO_DESPAWN_AFTER_HIT_MS`).
+- Se eliminó la lógica temporal de umbral por golpes/rebotes del clon; `BallPhysics.handleSynchroHit` ahora marca el impacto y `YellowController` gestiona timers de spawn/despawn.
+
+
+## Ajuste Synchro/Spin Serve amarillo (2026-12-01)
+
+- Synchro: el clon aparece al inicio de la partida y permanece activo; ya no usa timer de 5 s ni desaparicion a los 10 s tras impacto.
+- El clon no intercepta el saque (`serveInFlight` guard en collider y en `handleSynchroHit`).
+- `resetRound`/`ensureClone` reponen el clon visual si hace falta, manteniendo la posicion espejo vertical respecto al centro.
+- Spin Serve: el saque amarillo sale hacia arriba (angulo negativo) y la curvatura lo empuja hacia abajo, creando el efecto "parece subir pero cae".

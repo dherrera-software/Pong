@@ -21,10 +21,11 @@ https://pong.pages.dev/
   (deuce / advantage scoring).
 - **Simultaneous paddle selection** for local matches. Both players must choose
   different styles.
-- **Three paddle styles** with their own abilities:
+- **Four paddle styles** with their own abilities:
   - **WHITE**: pure retro look; in 2P local it secretly activates random abilities.
   - **GREEN**: Tezuka Zone and Tezuka Phantom.
   - **CYAN**: Tannhäuser Serve and World of Ice.
+  - **YELLOW**: Spin Serve and Synchro.
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
@@ -57,6 +58,20 @@ https://pong.pages.dev/
 - **World of Ice**: always available. Breaking a crystal freezes the opponent.
   The cyan paddle keeps ownership of the ice even if the white paddle secretly
   activates World of Ice during the same point.
+
+### Yellow paddle
+
+- **Spin Serve**: the yellow ball keeps a visible spin marker and yellow trail
+  throughout the match (including the menu). When the yellow paddle serves, the
+  ball leaves upward and curves downward. The curve physics end when the rival
+  returns the ball or the point ends.
+- **Synchro**: a yellow clone paddle appears at match start in front of the
+  owner's paddle near midfield, on the opposite vertical side of the center
+  relative to the owner's paddle. It moves in the opposite vertical direction,
+  returns the ball toward the rival, does not intercept serves, and stays active
+  for the whole match.
+- In 1 Player vs CPU the yellow paddle and its abilities can be enabled with the
+  secret `O` shortcut, like the existing Tezuka zone and ice shortcuts.
 
 ### White paddle (2 Players local only)
 
@@ -127,8 +142,8 @@ Each difficulty changes the CPU reaction time, aiming error and maximum speed.
 
 ### Paddle selection
 
-Both players confirm independently. The available styles are `WHITE`, `GREEN` and
-`CYAN`. Selecting the same style as the opponent is rejected with a sound and a
+Both players confirm independently. The available styles are `WHITE`, `GREEN`,
+`CYAN` and `YELLOW`. Selecting the same style as the opponent is rejected with a sound and a
 visual shake until one of the players changes it.
 
 ### Settings
@@ -327,10 +342,13 @@ src/
       tezuka-cyclone.ts
       world-of-ice.ts
       tannhauser-serve.ts
+      spin-serve.ts
+      synchro-clone.ts
     logic/
       court.ts
       ice-abilities.ts
       random-white-paddle.ts
+      yellow-abilities.ts
       tezuka-zone.ts
     scenes/
       game/        Pause, input, abilities, ice, Tezuka, physics and match controllers

@@ -1,16 +1,20 @@
 import type { TezukaZoneManager } from '../../logic/tezuka-zone';
 import type { IceAbilitiesManager } from '../../logic/ice-abilities';
 import type { RandomWhitePaddleManager, WhitePaddleAbility } from '../../logic/random-white-paddle';
+import type { YellowAbilitiesManager } from '../../logic/yellow-abilities';
 import type { PaddleKiAura } from '../../effects/paddle-aura';
 import type { TezukaCycloneEffect } from '../../effects/tezuka-cyclone';
 import type { WorldOfIceEffect } from '../../effects/world-of-ice';
 import type { TannhauserServeEffect } from '../../effects/tannhauser-serve';
+import type { SpinServeEffect } from '../../effects/spin-serve';
+import type { SynchroCloneEffect } from '../../effects/synchro-clone';
 import type { BallTrail } from '../../effects/ball-trail';
 import type { HudElements } from '../../ui/hud';
 import type { PauseMenu } from '../../ui/pause-menu';
 import type { GameMode, MatchType, PaddleSkin } from '../../types';
 import type { PaddleAI } from '../../ai/PaddleAI';
 import type { createPlayerControls } from '../../ui/player-controls';
+import type { YellowController } from './yellow-controller';
 
 /**
  * Superficie mínima de la escena `Game` que consumen los controladores extraídos.
@@ -44,6 +48,11 @@ export interface GameScene extends Phaser.Scene
     iceAbilities: IceAbilitiesManager;
     worldOfIce: WorldOfIceEffect;
     tannhauserServe: TannhauserServeEffect;
+
+    yellowAbilities: YellowAbilitiesManager;
+    spinServe: SpinServeEffect;
+    synchroClone: SynchroCloneEffect;
+    yellow: YellowController;
 
     randomWhiteManager: RandomWhitePaddleManager;
     whiteHasHit: boolean;

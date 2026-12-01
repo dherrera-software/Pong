@@ -1,6 +1,7 @@
 /** Vista de la pantalla de selección simultánea de paletas (P1 / P2). */
 import { GAME_WIDTH, RETRO_FONT } from '../../config/gameplay';
 import { isTouchDevice } from '../../ui/touch-controls';
+import { PADDLE_SKIN_LABELS, PADDLE_SKINS } from './menuState';
 
 export interface PaddleSelectViewCallbacks {
     onP1OptionClick(index: number): void;
@@ -63,7 +64,7 @@ export class PaddleSelectView {
         container.add(this.p1CursorArrow);
 
         // Opciones P1
-        const skinNames = ['WHITE', 'GREEN', 'CYAN'];
+        const skinNames = PADDLE_SKINS.map((skin) => PADDLE_SKIN_LABELS[skin]);
         const startY = 305;
         const spacingY = 36;
 

@@ -155,6 +155,14 @@ export class BallPhysics
         const tannhauserWasActive = s.iceAbilities.isTannhauserServeActive();
         const isWhiteHitter = s.randomWhiteManager?.isWhitePlayer(player) ?? false;
         const whiteAbility = s.randomWhiteManager?.getCurrentAbility() ?? 'none';
+        const isYellowHitter = s.yellowAbilities.isYellowPlayer(player);
+
+        // Cualquier golpe de paleta cierra el Spin Serve anterior. Si el que
+        // golpea es la amarilla en su saque, se abrirá uno nuevo justo después.
+        if (s.yellowAbilities.isSpinActive())
+        {
+            s.yellow.endSpin();
+        }
 
         // Tannhäuser Serve solo puede aplicarse durante la fase de saque
         // (primer golpe con serveInFlight activo), nunca a mitad de un peloteo.
@@ -168,13 +176,25 @@ export class BallPhysics
             1
         );
 
+        // El saque amarillo sale oblicuo y luego BallPhysics/el controlador
+        // aplican la curvatura real durante el vuelo.
+        const isYellowServe = isServeHit && isYellowHitter;
+        const yellowServeAngle = isYellowServe
+            ? s.yellow.getServeAngle(relativeImpact)
+            : null;
+
         // El golpe siempre usa la física normal de la paleta. Tannhäuser se
         // activa después del golpe inicial y altera únicamente el rebote en pared.
-        const angle = relativeImpact * MAX_BOUNCE_ANGLE;
+        const angle = yellowServeAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         body.setVelocity(
             Math.cos(angle) * s.currentBallSpeed * direction,
             Math.sin(angle) * s.currentBallSpeed
         );
+
+        if (yellowServeAngle !== null)
+        {
+            s.yellow.beginSpinServe(angle);
+        }
 
         if (tannhauserWasActive)
         {
@@ -197,6 +217,8 @@ export class BallPhysics
         this.registerBounce();
         playSfx(s, 'paddle_hit');
 
+        // La paleta amarilla ya no usa conteo de golpes para Synchro (temporal).
+
         if (isWhiteHitter)
         {
             this.abilities.onWhitePaddleHit(player, paddle, whiteAbility);
@@ -218,6 +240,54 @@ export class BallPhysics
         // 4. Le avisamos a Tezuka Zone que este jugador acaba de devolver la pelota
         // (Esto quita el color azul/rojo de la paleta del rival y resetea las paredes)
         s.tezukaZone.onOpponentHit(player);
+    }
+
+    /**
+     * Rebote de la bola contra el clon de Synchro.
+     * El clon devuelve la bola hacia el lado rival, pero no intercepta saques.
+     */
+    public handleSynchroHit (): void
+    {
+        const s = this.scene;
+        if (s.isGameOver || s.serveInFlight)
+        {
+            return;
+        }
+
+        const owner = s.yellowAbilities.getYellowPlayer();
+        const clone = s.synchroClone.getImage();
+
+        if (!owner || !s.synchroClone.isActive())
+        {
+            return;
+        }
+
+        const body = s.ball.body as Phaser.Physics.Arcade.Body;
+        const direction: 1 | -1 = owner === 1 ? 1 : -1;
+        const relativeImpact = PhaserMath.Clamp(
+            (s.ball.y - clone.y) / (PADDLE_HEIGHT / 2),
+            -1,
+            1
+        );
+        const angle = relativeImpact * MAX_BOUNCE_ANGLE * 0.85;
+        const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
+        const speed = Math.max(s.currentBallSpeed, currentSpeed);
+
+        body.setVelocity(
+            Math.cos(angle) * speed * direction,
+            Math.sin(angle) * speed
+        );
+
+        const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
+        s.ball.setX(clone.x + (direction === 1 ? edgeOffset : -edgeOffset));
+
+        // El clon actúa como una devolución de la paleta dueña.
+        s.iceAbilities.setLastBallHitter(owner);
+        this.registerBounce();
+
+        emitSparks(s.sparkEmitter, s.ball.x, s.ball.y, 0xffe600, 10);
+        s.cameras.main.shake(45, 0.0015);
+        playSfx(s, 'paddle_hit');
     }
 
     public registerBounce (): void

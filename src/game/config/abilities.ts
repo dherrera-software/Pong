@@ -38,10 +38,6 @@ export const ABILITIES = {
         RAIL_COLOR: 0x00ffff,
     },
     YELLOW: {
-        /** Ángulo mínimo del saque oblicuo del Spin Serve (rad) ≈ 18.3° */
-        SPIN_SERVE_MIN_ANGLE: 0.32,
-        /** Ángulo máximo del saque oblicuo del Spin Serve (rad) ≈ 27.5° */
-        SPIN_SERVE_MAX_ANGLE: 0.48,
         /** Ángulo absoluto máximo de la bola respecto a la horizontal (rad) ≈ 60° */
         SPIN_MAX_ABS_ANGLE: 1.05,
         /** Velocidad de curvatura del Spin Serve (rad/s) */
@@ -61,5 +57,15 @@ export const ABILITIES = {
         SYNCHRO_SPEED_FACTOR: 1,
         /** Color del clon y de su aura */
         SYNCHRO_COLOR: 0xffe600,
+        /** Ángulo mínimo del arco de la Moon Volley (rad) ≈ 44.7° */
+        MOON_VOLLEY_MIN_ANGLE: 0.78,
+        /** Ángulo máximo del arco de la Moon Volley (rad) ≈ 54.4° */
+        MOON_VOLLEY_MAX_ANGLE: 0.95,
+        /** Velocidad de giro descendente del arco (rad/s) */
+        MOON_VOLLEY_CURVE_RATE: 0.9,
+        /** Duración máxima de seguridad de la Moon Volley (ms) */
+        MOON_VOLLEY_MAX_DURATION_MS: 1800,
+        /** Color de la estela de la Moon Volley */
+        MOON_VOLLEY_TRAIL_COLOR: 0xffe600,
     },
 };

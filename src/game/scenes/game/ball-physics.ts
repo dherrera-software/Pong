@@ -65,7 +65,8 @@ export class BallPhysics
             this.resolveWallBounce(body, 1);
             this.registerBounce();
             s.tezukaZone.registerWallHit();
-            // ... resto
+            s.yellow.endMoonVolley();
+            s.yellowAbilities.activateArmedSpin();
         }
 
         if (s.ball.y + BALL_RADIUS >= GAME_HEIGHT && velocityY > 0)
@@ -74,7 +75,8 @@ export class BallPhysics
             this.resolveWallBounce(body, -1);
             this.registerBounce();
             s.tezukaZone.registerWallHit();
-            // ... resto
+            s.yellow.endMoonVolley();
+            s.yellowAbilities.activateArmedSpin();
         }
     }
 
@@ -157,11 +159,16 @@ export class BallPhysics
         const whiteAbility = s.randomWhiteManager?.getCurrentAbility() ?? 'none';
         const isYellowHitter = s.yellowAbilities.isYellowPlayer(player);
 
-        // Cualquier golpe de paleta cierra el Spin Serve anterior. Si el que
-        // golpea es la amarilla en su saque, se abrirá uno nuevo justo después.
-        if (s.yellowAbilities.isSpinActive())
+        // Cualquier golpe de paleta cierra el Spin Serve y la Moon Volley
+        // anteriores. Si golpea la amarilla, se abrirán de nuevo justo después.
+        if (s.yellowAbilities.isSpinActive() || s.yellowAbilities.isSpinArmed())
         {
             s.yellow.endSpin();
+        }
+
+        if (s.yellowAbilities.isMoonVolleyActive())
+        {
+            s.yellow.endMoonVolley();
         }
 
         // Tannhäuser Serve solo puede aplicarse durante la fase de saque
@@ -176,22 +183,28 @@ export class BallPhysics
             1
         );
 
-        // El saque amarillo sale oblicuo y luego BallPhysics/el controlador
-        // aplican la curvatura real durante el vuelo.
+        // Cada golpe real de la amarilla sale en el arco alto de la Moon Volley.
+        // En el saque, además, se arma el Spin Serve para que su curvatura
+        // entre en juego tras el primer rebote en pared.
         const isYellowServe = isServeHit && isYellowHitter;
-        const yellowServeAngle = isYellowServe
-            ? s.yellow.getServeAngle(relativeImpact)
+        const moonVolleyAngle = isYellowHitter
+            ? s.yellow.getMoonVolleyAngle(relativeImpact)
             : null;
 
         // El golpe siempre usa la física normal de la paleta. Tannhäuser se
         // activa después del golpe inicial y altera únicamente el rebote en pared.
-        const angle = yellowServeAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
+        const angle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         body.setVelocity(
             Math.cos(angle) * s.currentBallSpeed * direction,
             Math.sin(angle) * s.currentBallSpeed
         );
 
-        if (yellowServeAngle !== null)
+        if (moonVolleyAngle !== null)
+        {
+            s.yellow.beginMoonVolley(angle);
+        }
+
+        if (isYellowServe)
         {
             s.yellow.beginSpinServe(angle);
         }
@@ -261,6 +274,9 @@ export class BallPhysics
         {
             return;
         }
+
+        // El clon nunca hereda ni activa la Moon Volley de la paleta real.
+        s.yellow.endMoonVolley();
 
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
         const direction: 1 | -1 = owner === 1 ? 1 : -1;

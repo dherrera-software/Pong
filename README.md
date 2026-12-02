@@ -25,7 +25,7 @@ https://pong.pages.dev/
   - **WHITE**: pure retro look; in 2P local it secretly activates random abilities.
   - **GREEN**: Tezuka Zone and Tezuka Phantom.
   - **CYAN**: Tannhäuser Serve and World of Ice.
-  - **YELLOW**: Spin Serve and Synchro.
+  - **YELLOW**: Moon Volley, Spin Serve and Synchro.
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
@@ -61,10 +61,15 @@ https://pong.pages.dev/
 
 ### Yellow paddle
 
-- **Spin Serve**: the yellow ball keeps a visible spin marker and yellow trail
-  throughout the match (including the menu). When the yellow paddle serves, the
-  ball leaves upward and curves downward. The curve physics end when the rival
-  returns the ball or the point ends.
+- **Moon Volley**: every hit from the real yellow paddle, serve included, leaves
+  in a high arc (44.7°–54.4°) toward the side of the return, with a wide yellow
+  trail. The arc bends back toward the center and ends on a wall bounce, a paddle
+  hit or after 1.8 s. The Synchro clone never triggers or inherits it.
+- **Spin Serve**: the yellow ball keeps a visible spin marker and thin yellow
+  trail throughout the match (including the menu). On the yellow serve the high
+  Moon Volley arc is used and the Spin Serve curve is armed; it activates after
+  the first wall bounce. The curve physics end when the rival returns the ball
+  or the point ends.
 - **Synchro**: a yellow clone paddle appears at match start in front of the
   owner's paddle near midfield, on the opposite vertical side of the center
   relative to the owner's paddle. It moves in the opposite vertical direction,

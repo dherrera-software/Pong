@@ -1,5 +1,37 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta amarilla: Moon Volley (2026-12-02)
+
+### Comportamiento
+- Cada golpe de la paleta amarilla **real** sale en un arco alto amarillo hacia el lado de la devolucion; tambien el saque.
+- El clon de Synchro queda excluido: nunca activa ni hereda la Moon Volley.
+- En el saque, el arco alto sustituye al angulo oblicuo del Spin Serve. El Spin Serve conserva su estela base y su curvatura: se arma en el golpe y se activa tras el primer rebote en pared.
+- La Moon Volley termina al tocar una paleta, al rebotar en una pared, al alcanzar su duracion maxima o al limpiar la ronda.
+
+### Fisica
+- Angulo de salida aleatorio entre `0.78` y `0.95` rad (44.7-54.4 grados), con signo segun el lado de la devolucion (arriba o abajo; centrado aleatorio).
+- La direccion de la bola gira hacia el lado opuesto al lanzamiento a `0.9 rad/s` hasta completar el doble del angulo de salida, con limite de seguridad de `1800 ms`.
+- El angulo absoluto se mantiene acotado por `SPIN_MAX_ABS_ANGLE` (60 grados) para evitar trayectorias verticales.
+
+### Efecto visual
+- Nuevo `MoonVolleyEffect`: estela ancha amarilla con mezcla aditiva (`BlendModes.ADD`), halo en la cabeza y desvanecido de 240 ms.
+- La estela base del Spin Serve (halo compacto, puntos giratorios) sigue visible en todo momento.
+
+### Implementacion
+- `src/game/logic/yellow-abilities.ts`: estado y avance de la Moon Volley; `resetRound`/`resetMatch` la limpian.
+- `src/game/scenes/game/yellow-controller.ts`: crea el efecto, calcula el angulo, aplica la curva y expone `clearEffects()`.
+- `src/game/scenes/game/ball-physics.ts`: lanza el arco en cada golpe real, lo cancela al rebotar en pared y lo excluye del clon.
+- `src/game/config/abilities.ts`: constantes de la Moon Volley; se retiraron `SPIN_SERVE_MIN_ANGLE` y `SPIN_SERVE_MAX_ANGLE` porque el saque ya usa el arco alto.
+- `src/game/scenes/Game.ts`: `restartGame`/`goToMenu` usan `yellow.destroy()` y `finishGame` usa `yellow.clearEffects()`.
+
+### Verificacion
+- `npx tsc --noEmit` sin errores.
+- `pnpm build-nolog` build de produccion exitoso.
+- Playwright (Chromium) con P1 YELLOW vs P2 CYAN:
+  - Golpe real: `moonVolleyActive=true`, `spinArmed=true` en saque, arco alto segun el lado de devolucion y estela visible.
+  - Clon: `handleSynchroHit` devuelve la bola sin activar la Moon Volley.
+  - La Moon Volley se desactiva al terminar la duracion y no deja errores de pagina.
+
 ## La Phantom se apaga al devolver la pelota (2026-11-13)
 
 ### Problema
@@ -234,3 +266,43 @@
 - El clon no intercepta el saque (`serveInFlight` guard en collider y en `handleSynchroHit`).
 - `resetRound`/`ensureClone` reponen el clon visual si hace falta, manteniendo la posicion espejo vertical respecto al centro.
 - Spin Serve: el saque amarillo sale hacia arriba (angulo negativo) y la curvatura lo empuja hacia abajo, creando el efecto "parece subir pero cae".
+
+## Aspecto base de la pelota y clon de Synchro identico (2026-12-02)
+
+### Pelota
+- El aspecto visual del Spin Serve (halo amarillo compacto, estela fina y tres puntos giratorios) pasa a ser el estilo base de la pelota: `SpinServeEffect` se actualiza siempre, con o sin habilidades activas.
+- La textura `neon-ball`, el cuerpo fisico y la estela por defecto quedan intactos; no se hornea ningun aura extra en la textura.
+- La curvatura fisica del Spin Serve sigue aplicandose solo cuando la paleta amarilla esta activa y hay saque.
+
+### Clon de Synchro
+- El clon usa el mismo cuerpo blanco que la paleta real (`neon-paddle-p1`) y el mismo `PaddleKiAura` amarillo, con glow y chispas.
+- Se elimino la textura propia del clon con cuerpo amarillo y padding distinto; ahora comparte tamano, forma y aura con la paleta real.
+- El aura del clon se actualiza en `spawn` y en cada `follow` con el delta del frame; `clear` la oculta y `expire` la desvanece.
+- En cada inicio de contador (3,2,1), el clon vuelve a su posicion inicial central, igual que las paletas reales.
+
+## Spin Serve: activacion tras tocar pared (2026-12-02)
+
+### Cambio solicitado
+- El Spin Serve ya no empieza a curvar inmediatamente al golpear la paleta amarilla durante el saque.
+- El saque sale con su angulo oblicuo, pero la curva queda armada y solo se activa cuando la pelota toca una pared por primera vez.
+- Tras ese contacto, la bola genera la curva del Spin Serve en lugar de seguir su trayectoria normal sin efecto.
+
+### Implementacion
+- `src/game/logic/yellow-abilities.ts`: nuevo estado `spinArmed`; `armSpin()` arma la curva, `activateArmedSpin()` la activa al tocar pared, y `endSpin()` limpia ambos estados.
+- `src/game/scenes/game/yellow-controller.ts`: `beginSpinServe()` arma el spin en lugar de iniciarlo.
+- `src/game/scenes/game/ball-physics.ts`: `updateWalls()` activa el spin armado al rebotar en pared superior/inferior; cualquier golpe de paleta cancela spin activo o armado.
+
+### Verificacion
+- `npx tsc --noEmit` → ✅ sin errores.
+- `pnpm build-nolog` → ✅ build de produccion exitoso.
+
+### Archivos modificados
+- `src/game/effects/synchro-clone.ts`: cuerpo real + `PaddleKiAura('yellow')`; seguimiento con delta.
+- `src/game/effects/paddle-aura.ts`: `fadeOut()` y reinicio de alpha en `clear()`.
+- `src/game/scenes/game/yellow-controller.ts`: efecto visual de giro siempre activo y `follow(paddle, delta)`.
+
+### Verificacion
+- `npx tsc --noEmit` → ✅ sin errores.
+- `pnpm build-nolog` → ✅ build de produccion exitoso.
+- Capturas Playwright: sin tecla O la pelota muestra halo/estela/puntos como antes solo ocurria con O; el clon queda con el mismo cuerpo y aura que la paleta real → ✅.
+- Suite capture: 5/6 en concurrente por el timeout intermitente conocido de `match-modes`; reejecutado individualmente → ✅ 1/1.

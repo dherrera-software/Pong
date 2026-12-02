@@ -245,10 +245,25 @@ export class PaddleKiAura
         }
     }
 
+    /** Desvanece el aura completa (glow + chispas) y la oculta al terminar. */
+    public fadeOut (duration: number): void
+    {
+        this.scene.tweens.killTweensOf(this.container);
+        this.scene.tweens.add({
+            targets: this.container,
+            alpha: 0,
+            duration,
+            ease: 'Quad.In',
+            onComplete: () => this.clear()
+        });
+    }
+
     public clear (): void
     {
+        this.scene.tweens?.killTweensOf(this.container);
         this.sparksGraphics.clear();
         this.visible = false;
+        this.container.setAlpha(1);
         this.container.setVisible(false);
     }
 

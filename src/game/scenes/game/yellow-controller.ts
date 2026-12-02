@@ -1,15 +1,20 @@
 import { ABILITIES } from '../../config/abilities';
+import { MoonVolleyEffect } from '../../effects/moon-volley';
 import type { GameScene } from './scene-api';
 
 /**
- * Orquesta las dos habilidades de la paleta amarilla:
- * - Spin Serve: ángulo oblicuo + curvatura real de la bola.
+ * Orquesta las habilidades de la paleta amarilla:
+ * - Moon Volley: arco alto con estela amarilla en cada golpe real.
+ * - Spin Serve: curvatura real de la bola tras el primer rebote en pared.
  * - Synchro: clon físico presente desde el inicio de la partida.
  */
 export class YellowController
 {
+    private readonly moonVolley: MoonVolleyEffect;
+
     constructor (private readonly scene: GameScene)
     {
+        this.moonVolley = new MoonVolleyEffect(scene);
     }
 
     /**
@@ -51,14 +56,18 @@ export class YellowController
         {
             this.scene.spinServe.end();
             this.scene.synchroClone.clear();
+            this.moonVolley.clear();
             return;
         }
 
         this.ensureClone();
     }
 
-    /** Ángulo del saque oblicuo. Devuelve null si la habilidad no está activa. */
-    public getServeAngle (_relativeImpact: number): number | null
+    /**
+     * Ángulo de salida del arco alto. La dirección vertical sigue el lado
+     * al que se devuelve la bola, para que el arco tenga un aporte real.
+     */
+    public getMoonVolleyAngle (relativeImpact: number): number | null
     {
         if (!this.scene.yellowAbilities.isEnabled())
         {
@@ -66,15 +75,39 @@ export class YellowController
         }
 
         const {
-            SPIN_SERVE_MIN_ANGLE,
-            SPIN_SERVE_MAX_ANGLE
+            MOON_VOLLEY_MIN_ANGLE,
+            MOON_VOLLEY_MAX_ANGLE
         } = ABILITIES.YELLOW;
 
-        const magnitude = SPIN_SERVE_MIN_ANGLE
-            + Math.random() * (SPIN_SERVE_MAX_ANGLE - SPIN_SERVE_MIN_ANGLE);
+        const magnitude = MOON_VOLLEY_MIN_ANGLE
+            + Math.random() * (MOON_VOLLEY_MAX_ANGLE - MOON_VOLLEY_MIN_ANGLE);
 
-        // Sale hacia arriba y la curva del Spin Serve la empuja hacia abajo.
-        return -magnitude;
+        // La curva se traza hacia el lado de la devolución: arriba si el
+        // impacto es en la parte superior, abajo si es en la inferior.
+        // En impactos centrados se elige un lado aleatorio para mantener
+        // el arco impredecible.
+        let direction: 1 | -1;
+        if (Math.abs(relativeImpact) < 0.12)
+        {
+            direction = Math.random() < 0.5 ? -1 : 1;
+        }
+        else
+        {
+            direction = relativeImpact < 0 ? -1 : 1;
+        }
+
+        return magnitude * direction;
+    }
+
+    public beginMoonVolley (angle: number): void
+    {
+        this.scene.yellowAbilities.beginMoonVolley(angle);
+        this.moonVolley.begin(this.scene.ball.x, this.scene.ball.y);
+    }
+
+    public endMoonVolley (): void
+    {
+        this.scene.yellowAbilities.endMoonVolley();
     }
 
     public beginSpinServe (angle: number): void
@@ -83,7 +116,8 @@ export class YellowController
         // bola describa una curva visible sin llegar nunca a la vertical.
         const curveDirection: 1 | -1 = angle > 0 ? -1 : 1;
 
-        this.scene.yellowAbilities.beginSpin(curveDirection);
+        // El Spin Serve se arma en el golpe y se activa al primer contacto con pared.
+        this.scene.yellowAbilities.armSpin(curveDirection);
         this.scene.spinServe.begin(this.scene.ball.x, this.scene.ball.y);
     }
 
@@ -101,8 +135,30 @@ export class YellowController
 
     public updateEffects (delta: number): void
     {
+        this.updateMoonVolley(delta);
         this.updateSpin(delta);
         this.updateClone(delta);
+    }
+
+    private updateMoonVolley (delta: number): void
+    {
+        const manager = this.scene.yellowAbilities;
+
+        if (manager.isMoonVolleyActive())
+        {
+            const deltaAngle = manager.advanceMoonVolley(delta);
+            if (deltaAngle !== 0)
+            {
+                this.applyAngularCurve(deltaAngle, ABILITIES.YELLOW.SPIN_MAX_ABS_ANGLE);
+            }
+        }
+
+        this.moonVolley.update(
+            this.scene.ball.x,
+            this.scene.ball.y,
+            delta,
+            manager.isMoonVolleyActive()
+        );
     }
 
     private updateSpin (delta: number): void
@@ -118,17 +174,23 @@ export class YellowController
             }
         }
 
-        // Animación visual del spin siempre activa durante la partida;
-        // la curva física solo se aplica durante el Spin Serve.
+        // El aspecto visual del Spin Serve (halo, estela y puntos giratorios)
+        // es el estilo base de la pelota: se muestra siempre, con o sin
+        // habilidades activas. La curva física solo se aplica durante el saque.
         this.scene.spinServe.update(
             this.scene.ball.x,
             this.scene.ball.y,
             delta,
-            manager.isEnabled()
+            true
         );
     }
 
     private applySpinCurve (deltaAngle: number): void
+    {
+        this.applyAngularCurve(deltaAngle, ABILITIES.YELLOW.SPIN_MAX_ABS_ANGLE);
+    }
+
+    private applyAngularCurve (deltaAngle: number, maxAngle: number): void
     {
         const body = this.scene.ball.body as Phaser.Physics.Arcade.Body;
         const vx = body.velocity.x;
@@ -142,7 +204,6 @@ export class YellowController
         const speed = Math.hypot(vx, vy);
         const horizontalSign = vx < 0 ? -1 : 1;
         const relativeAngle = Math.atan2(vy, Math.abs(vx));
-        const maxAngle = ABILITIES.YELLOW.SPIN_MAX_ABS_ANGLE;
         const nextAngle = Math.max(
             -maxAngle,
             Math.min(maxAngle, relativeAngle + deltaAngle)
@@ -154,7 +215,7 @@ export class YellowController
         );
     }
 
-    private updateClone (_delta: number): void
+    private updateClone (delta: number): void
     {
         const manager = this.scene.yellowAbilities;
 
@@ -181,14 +242,30 @@ export class YellowController
             this.scene.synchroClone.spawn(owner, paddle);
         }
 
-        this.scene.synchroClone.follow(paddle);
+        this.scene.synchroClone.follow(paddle, delta);
     }
 
     public resetRound (): void
     {
         this.scene.yellowAbilities.resetRound();
         this.scene.spinServe.end();
+        this.moonVolley.clear();
         this.ensureClone();
+
+        const owner = this.scene.yellowAbilities.getYellowPlayer();
+        if (owner)
+        {
+            this.scene.synchroClone.resetToCenter(owner);
+        }
+    }
+
+    /** Limpia efectos sin regenerar el clon (Game Over, pausa o salida). */
+    public clearEffects (): void
+    {
+        this.scene.yellowAbilities.resetRound();
+        this.scene.spinServe.end();
+        this.scene.synchroClone.clear();
+        this.moonVolley.clear();
     }
 
     private ensureClone (): void
@@ -214,5 +291,6 @@ export class YellowController
     {
         this.scene.spinServe.destroy();
         this.scene.synchroClone.destroy();
+        this.moonVolley.destroy();
     }
 }

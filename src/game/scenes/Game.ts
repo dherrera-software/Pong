@@ -80,9 +80,9 @@ export class Game extends Scene
     private worldOfIce!: WorldOfIceEffect;
     private tannhauserServe!: TannhauserServeEffect;
 
-    private yellowAbilities!: YellowAbilitiesManager;
-    private spinServe!: SpinServeEffect;
-    private synchroClone!: SynchroCloneEffect;
+    public yellowAbilities!: YellowAbilitiesManager;
+    public spinServe!: SpinServeEffect;
+    public synchroClone!: SynchroCloneEffect;
     private yellow!: YellowController;
 
     private hud!: HudElements;
@@ -425,8 +425,7 @@ export class Game extends Scene
         this.tezukaCyclone?.destroy();
         this.worldOfIce.destroy();
         this.tannhauserServe.destroy();
-        this.spinServe.destroy();
-        this.synchroClone.destroy();
+        this.yellow.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
         this.scene.start('Game', this.currentSettings);
@@ -439,8 +438,7 @@ export class Game extends Scene
         this.tezukaCyclone?.destroy();
         this.worldOfIce.destroy();
         this.tannhauserServe.destroy();
-        this.spinServe.destroy();
-        this.synchroClone.destroy();
+        this.yellow.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
         this.scene.start('MainMenu');
@@ -460,9 +458,7 @@ export class Game extends Scene
         this.iceAbilities.resetRound();
         this.worldOfIce.clear();
         this.tannhauserServe.clear();
-        this.yellowAbilities.resetRound();
-        this.spinServe.end();
-        this.synchroClone.clear();
+        this.yellow.clearEffects();
         this.paddleKiAuraP1?.clear();
         this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();

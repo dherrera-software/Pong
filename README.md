@@ -75,15 +75,21 @@ https://pong.pages.dev/
   relative to the owner's paddle. It moves in the opposite vertical direction,
   returns the ball toward the rival, does not intercept serves, and stays active
   for the whole match.
-- In 1 Player vs CPU the yellow paddle and its abilities can be enabled with the
-  secret `O` shortcut, like the existing Tezuka zone and ice shortcuts.
+- In 1 Player vs CPU, secret shortcuts toggle P1 abilities: `T` Tezuka, `K` Ice,
+  `O` Yellow, `R` White random (mutually exclusive).
 
-### White paddle (2 Players local only)
+### White paddle (random hidden abilities)
 
-The white paddle keeps its original color and aura. Its active ability is hidden:
-there is no HUD label, no sound when it changes and no visual hint on the paddle.
+In 2 Players local, the white paddle gets hidden random abilities automatically.
+In 1 Player vs CPU, press **R** to toggle the same random mode for P1 (mutually
+exclusive with T/K/O). The paddle keeps its original white color and aura: no
+HUD label, no sound on change, no visual hint.
 
-- **Tannhäuser Serve**: only when the white paddle serves.
+- **Serve (random)**: when the white paddle serves, it gets **Tannhäuser Serve**
+  or **Spin Serve** (yellow serve: high Moon Volley arc + Spin Serve curve after
+  the first wall bounce).
+- **Rally bag (random, no consecutive repeat)**: Tezuka Zone, Tezuka Phantom,
+  World of Ice and Moon Volley.
 - **Tezuka Zone / Tezuka Phantom**: require the white paddle to have hit the ball
   at least once during the current point. If drawn earlier, the ability waits and
   activates on that first hit.
@@ -91,8 +97,8 @@ there is no HUD label, no sound when it changes and no visual hint on the paddle
   the rival returns the ball, all crystals shatter without freezing anyone and
   without respawning; they appear again only if World of Ice is activated again.
   If a cyan paddle is present, its permanent ice stays active instead.
-- The three rally abilities are drawn from a shuffled bag, so the same ability is
-  never repeated consecutively.
+- **Moon Volley**: while active, every real hit by the white paddle launches the
+  high arc toward the return side.
 - Freezing an opponent never cancels their active abilities.
 
 ## Controls

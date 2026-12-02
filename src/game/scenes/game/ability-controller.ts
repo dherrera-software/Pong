@@ -19,6 +19,7 @@ export class AbilityController
         s.tezukaPlayer = next ? 1 : null;
         if (next) {
             this.deactivateYellowPaddle();
+            this.disableWhiteRandom();
             s.paddleSkinP1 = 'green';
             s.paddleKiAuraP1.setSkin('green');
             // Si Tezuka se activa, desactivamos hielo para evitar conflicto de paleta
@@ -42,6 +43,7 @@ export class AbilityController
         s.icePlayer = next ? 1 : null;
         if (next) {
             this.deactivateYellowPaddle();
+            this.disableWhiteRandom();
             s.paddleSkinP1 = 'cyan';
             s.paddleKiAuraP1.setSkin('cyan');
             s.iceAbilities.ensureCrystals(
@@ -88,17 +90,76 @@ export class AbilityController
             s.paddleSkinP1 = 'yellow';
             s.paddleKiAuraP1.setSkin('yellow');
 
-            // La amarilla sustituye las habilidades de Tezuka/Hielo de P1.
+            // La amarilla sustituye las habilidades de Tezuka/Hielo/Blanca de P1.
             s.tezukaZone.setEnabled(1, false);
             s.tezukaPlayer = null;
             s.tezukaCyclone.clearZone();
             s.iceAbilities.setEnabled(false);
             s.icePlayer = null;
             s.worldOfIce.clear();
+            this.disableWhiteRandom();
         } else {
             s.paddleSkinP1 = 'white';
             s.paddleKiAuraP1.setSkin('white');
         }
+    }
+
+    /** Atajo R en 1 Jugador: alterna habilidades aleatorias de la paleta blanca para P1. */
+    public toggleEasterEggWhite (): void
+    {
+        const s = this.scene;
+        if (s.mode !== 'cpu' || s.isGameOver) return;
+
+        const next = !s.randomWhiteManager?.isEnabled();
+        if (next)
+        {
+            this.disableWhiteRandom();
+            s.randomWhiteManager?.setEnabled(true, 1);
+            s.paddleSkinP1 = 'white';
+            s.paddleKiAuraP1.setSkin('white');
+            s.whiteHasHit = false;
+            s.whitePendingAbility = null;
+
+            // Mutuamente excluyente con T/K/O.
+            s.tezukaZone.setEnabled(1, false);
+            s.tezukaPlayer = null;
+            s.tezukaCyclone.clearZone();
+            s.iceAbilities.setEnabled(false);
+            s.icePlayer = null;
+            s.worldOfIce.clear();
+            s.yellow.setEnabled(false, 1);
+
+            // Preparar habilidad para el punto actual.
+            const firstHitter: 1 | 2 = s.nextServeDirection === 1 ? 2 : 1;
+            const initial = s.randomWhiteManager?.prepareForServe(firstHitter) ?? 'none';
+            this.applyWhitePaddleAbility(initial);
+        }
+        else
+        {
+            this.disableWhiteRandom();
+            s.paddleSkinP1 = 'white';
+            s.paddleKiAuraP1.setSkin('white');
+        }
+    }
+
+    private disableWhiteRandom (): void
+    {
+        const s = this.scene;
+        if (!s.randomWhiteManager?.isEnabled()) return;
+
+        const before = s.randomWhiteManager.getCurrentAbility();
+        if (before === 'world_of_ice')
+        {
+            this.deactivateWhiteIce();
+        }
+        s.yellow.endSpin();
+        s.yellow.endMoonVolley();
+        s.tezukaZone.setEnabled(1, false);
+        s.tezukaCyclone?.clearZone();
+        s.tezukaPlayer = null;
+        s.whiteHasHit = false;
+        s.whitePendingAbility = null;
+        s.randomWhiteManager.setEnabled(false, 1);
     }
 
     /**
@@ -167,7 +228,9 @@ export class AbilityController
         switch (ability)
         {
             case 'tannhauser_serve':
-                // Habilidad de saque: no requiere estado persistente.
+            case 'spin_serve':
+            case 'moon_volley':
+                // Habilidades de golpe/saque: BallPhysics las aplica al golpear.
                 break;
 
             case 'tezuka_zone':

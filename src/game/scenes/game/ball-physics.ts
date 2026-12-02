@@ -158,9 +158,11 @@ export class BallPhysics
         const isWhiteHitter = s.randomWhiteManager?.isWhitePlayer(player) ?? false;
         const whiteAbility = s.randomWhiteManager?.getCurrentAbility() ?? 'none';
         const isYellowHitter = s.yellowAbilities.isYellowPlayer(player);
+        const hasMoonVolley = isYellowHitter || (isWhiteHitter && whiteAbility === 'moon_volley');
+        const hasSpinServe = isYellowHitter || (isWhiteHitter && whiteAbility === 'spin_serve');
 
         // Cualquier golpe de paleta cierra el Spin Serve y la Moon Volley
-        // anteriores. Si golpea la amarilla, se abrirán de nuevo justo después.
+        // anteriores. Si golpea quien puede usarlos, se abrirán de nuevo.
         if (s.yellowAbilities.isSpinActive() || s.yellowAbilities.isSpinArmed())
         {
             s.yellow.endSpin();
@@ -183,11 +185,12 @@ export class BallPhysics
             1
         );
 
-        // Cada golpe real de la amarilla sale en el arco alto de la Moon Volley.
-        // En el saque, además, se arma el Spin Serve para que su curvatura
-        // entre en juego tras el primer rebote en pared.
-        const isYellowServe = isServeHit && isYellowHitter;
-        const moonVolleyAngle = isYellowHitter
+        // Moon Volley: cada golpe real de la amarilla, o de la blanca mientras
+        // tenga moon_volley activo. Spin Serve: saque de la amarilla o de la blanca
+        // mientras tenga spin_serve activo (también aplica el arco alto).
+        const isYellowServe = isServeHit && (isYellowHitter || hasSpinServe);
+        const shouldMoonVolley = hasMoonVolley || isYellowServe;
+        const moonVolleyAngle = shouldMoonVolley
             ? s.yellow.getMoonVolleyAngle(relativeImpact)
             : null;
 
@@ -305,6 +308,7 @@ export class BallPhysics
         s.cameras.main.shake(45, 0.0015);
         playSfx(s, 'paddle_hit');
     }
+
 
     public registerBounce (): void
     {

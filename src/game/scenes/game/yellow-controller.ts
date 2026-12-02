@@ -48,6 +48,7 @@ export class YellowController
         );
     }
 
+
     public setEnabled (enabled: boolean, player: 1 | 2 = 1): void
     {
         this.scene.yellowAbilities.setEnabled(enabled, player);
@@ -69,10 +70,6 @@ export class YellowController
      */
     public getMoonVolleyAngle (relativeImpact: number): number | null
     {
-        if (!this.scene.yellowAbilities.isEnabled())
-        {
-            return null;
-        }
 
         const {
             MOON_VOLLEY_MIN_ANGLE,

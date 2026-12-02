@@ -1,5 +1,26 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta blanca: habilidades amarillas y atajo R (2026-12-02)
+
+### Cambios
+- La paleta blanca ahora puede usar habilidades amarillas en su pool aleatorio secreto, excepto Synchro.
+- **Saque (aleatorio):** `tannhauser_serve` o `spin_serve`. `spin_serve` aplica arco alto de Moon Volley y arma la curva de Spin Serve tras el primer rebote en pared.
+- **Peloteo (bolsa sin repetición consecutiva):** `tezuka_zone`, `tezuka_phantom`, `world_of_ice`, `moon_volley`.
+- **Moon Volley** (blanca): mientras está activa, cada golpe real de la blanca lanza el arco alto hacia el lado de la devolución.
+- **Atajo R (1P vs CPU):** alterna el modo de habilidades aleatorias secretas para P1. Mutuamente excluyente con T/K/O. Al activarse, prepara una habilidad para el punto actual.
+
+### Archivos
+- `src/game/logic/random-white-paddle.ts`: nuevos tipos `spin_serve`, `moon_volley`; bolsa de 4 habilidades de peloteo; saque aleatorio entre Tannhäuser y Spin Serve; `setEnabled()`.
+- `src/game/scenes/game/ability-controller.ts`: `toggleEasterEggWhite()`, `disableWhiteRandom()`, manejo de `spin_serve/moon_volley` en `applyWhitePaddleAbility`, exclusión mutua con T/K/O.
+- `src/game/scenes/game/ball-physics.ts`: Moon Volley/Spin Serve también se activan si la blanca tiene la habilidad correspondiente.
+- `src/game/scenes/game/yellow-controller.ts`: `getMoonVolleyAngle()` sin guard de enabled.
+- `src/game/scenes/Game.ts`: tecla R y wiring.
+
+### Verificación
+- `npx tsc --noEmit` ✅
+- `pnpm build-nolog` ✅
+- Playwright smoke (dev, 1P con R activo): `moon_volley` activa arco alto en golpe real; `spin_serve` en saque arma Moon Volley + Spin Serve; toggle R on/off ✅
+
 ## Paleta amarilla: Moon Volley (2026-12-02)
 
 ### Comportamiento

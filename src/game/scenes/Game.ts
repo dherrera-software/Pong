@@ -297,12 +297,13 @@ export class Game extends Scene
         {
             this.cpuAI = new PaddleAI(this.rightPaddle, AI_CONFIG[this.difficulty]);
 
-            // Easter egg: En modo 1 Player las teclas T, K y O permiten activar/alternar
-            // silenciosamente Tezuka Zone, habilidades de Hielo o la paleta amarilla
+            // Easter egg: En modo 1 Player las teclas T, K, O y R permiten activar/alternar
+            // silenciosamente Tezuka Zone, Hielo, paleta amarilla o paleta blanca aleatoria
             // (sin textos visibles en el HUD)
             this.input.keyboard!.addKey('T').on('down', () => this.toggleEasterEggTezuka());
             this.input.keyboard!.addKey('K').on('down', () => this.toggleEasterEggIce());
             this.input.keyboard!.addKey('O').on('down', () => this.toggleEasterEggYellow());
+            this.input.keyboard!.addKey('R').on('down', () => this.toggleEasterEggWhite());
         }
 
         bindFullscreenKey(this);
@@ -413,6 +414,7 @@ export class Game extends Scene
     private toggleEasterEggTezuka (): void { this.abilities.toggleEasterEggTezuka(); }
     private toggleEasterEggIce (): void { this.abilities.toggleEasterEggIce(); }
     private toggleEasterEggYellow (): void { this.abilities.toggleEasterEggYellow(); }
+    private toggleEasterEggWhite (): void { this.abilities.toggleEasterEggWhite(); }
     private updateCountdown (time: number): void { this.match.updateCountdown(time); }
     private updateClock (delta: number): void { this.match.updateClock(delta); }
     public scorePoint (scorer: 1 | 2): void { this.match.scorePoint(scorer); }

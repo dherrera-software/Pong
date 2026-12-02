@@ -3,22 +3,32 @@ import type { GameMode, PaddleSkin } from '../types';
 export type WhitePaddleAbility =
     | 'none'
     | 'tannhauser_serve'
+    | 'spin_serve'
     | 'tezuka_zone'
     | 'tezuka_phantom'
-    | 'world_of_ice';
+    | 'world_of_ice'
+    | 'moon_volley';
+
+const SERVE_ABILITIES: readonly WhitePaddleAbility[] = [
+    'tannhauser_serve',
+    'spin_serve'
+];
 
 const RALLY_ABILITIES: readonly WhitePaddleAbility[] = [
     'tezuka_zone',
     'tezuka_phantom',
-    'world_of_ice'
+    'world_of_ice',
+    'moon_volley'
 ];
 
 /**
- * Gestor del modo aleatorio para la paleta blanca en partidas 2 Jugadores (local).
- * Durante el saque, si sirve la paleta blanca, se activa Tannhäuser Serve.
- * Durante el peloteo, cada vez que el rival devuelve la bola (o en la recepción inicial),
- * la paleta blanca activa aleatoriamente Tezuka Zone, Tezuka Phantom o World of Ice,
- * sin repetir consecutivamente la misma habilidad.
+ * Gestor del modo aleatorio para la paleta blanca.
+ * En 2 Jugadores local se activa si alguna paleta es blanca.
+ * En 1 Jugador puede activarse con la tecla R (toggle para P1).
+ *
+ * Saque (si sirve la blanca): Tannhäuser Serve o Spin Serve, aleatorio.
+ * Peloteo: bolsa aleatoria con Tezuka Zone, Tezuka Phantom, World of Ice
+ * y Moon Volley, sin repetir consecutivamente la misma habilidad.
  * La habilidad activa es secreta: no se muestra en el HUD ni tiñe la paleta.
  */
 export class RandomWhitePaddleManager
@@ -53,6 +63,16 @@ export class RandomWhitePaddleManager
         }
     }
 
+    /** Alterna el modo aleatorio de la paleta blanca (atajo R en 1P). */
+    public setEnabled (enabled: boolean, player: 1 | 2 = 1): void
+    {
+        this.enabled = enabled;
+        this.whitePlayer = enabled ? player : null;
+        this.currentAbility = 'none';
+        this.lastAbility = 'none';
+        this.remainingAbilities = [];
+    }
+
     public isEnabled (): boolean
     {
         return this.enabled;
@@ -75,8 +95,8 @@ export class RandomWhitePaddleManager
 
     /**
      * Prepara la habilidad de la paleta blanca para un nuevo punto / saque.
-     * Si la paleta blanca es la que saca, activa 'tannhauser_serve'.
-     * Si el rival saca, la paleta blanca recibe y selecciona una habilidad aleatoria de peloteo.
+     * Si la paleta blanca es la que saca, activa Tannhäuser Serve o Spin Serve.
+     * Si el rival saca, la paleta blanca recibe una habilidad aleatoria de peloteo.
      */
     public prepareForServe (firstHitter: 1 | 2): WhitePaddleAbility
     {
@@ -88,13 +108,22 @@ export class RandomWhitePaddleManager
 
         if (firstHitter === this.whitePlayer)
         {
-            this.currentAbility = 'tannhauser_serve';
-            this.lastAbility = 'tannhauser_serve';
-            return 'tannhauser_serve';
+            return this.rollRandomServeAbility();
         }
 
         // El rival saca: la paleta blanca se prepara con una habilidad aleatoria
         return this.rollRandomRallyAbility();
+    }
+
+    private rollRandomServeAbility (): WhitePaddleAbility
+    {
+        const pool = SERVE_ABILITIES.filter((a) => a !== this.lastAbility);
+        const choices = pool.length > 0 ? pool : [...SERVE_ABILITIES];
+        const selected = choices[Math.floor(Math.random() * choices.length)];
+
+        this.currentAbility = selected;
+        this.lastAbility = selected;
+        return selected;
     }
 
     /**

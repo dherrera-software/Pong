@@ -2,7 +2,7 @@ export type GameMode = 'local' | 'cpu';
 
 export type MatchType = 'classic' | 'best_of_3' | 'tennis';
 
-export type PaddleSkin = 'white' | 'green' | 'cyan' | 'yellow';
+export type PaddleSkin = 'white' | 'green' | 'cyan' | 'yellow' | 'pink';
 
 export type Difficulty = 'noob' | 'medium' | 'hard' | 'inferno';
 

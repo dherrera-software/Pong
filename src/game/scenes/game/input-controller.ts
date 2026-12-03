@@ -11,6 +11,10 @@ export class InputController
     public updatePaddles (delta: number): void
     {
         const s = this.scene;
+        const wonderBoost = s.isPinkWonderCastleBoostActive();
+        const p1Boost = wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1;
+        const p2Boost = wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1;
+
         if (s.mode === 'cpu')
         {
             const p1 = combineInputs(
@@ -18,7 +22,7 @@ export class InputController
                 s.keys.DOWN.isDown || s.keys.S.isDown,
                 s.touchInput.p1
             );
-            updatePlayerPaddle(s.leftPaddle, p1.up, p1.down);
+            updatePlayerPaddle(s.leftPaddle, p1.up, p1.down, p1Boost);
             s.cpuAI?.update(delta, s.ball, s.currentBallSpeed);
         }
         else
@@ -38,8 +42,8 @@ export class InputController
             const p1Frozen = frozenPlayer === 1;
             const p2Frozen = frozenPlayer === 2;
 
-            updatePlayerPaddle(s.leftPaddle, p1Frozen ? false : p1.up, p1Frozen ? false : p1.down);
-            updatePlayerPaddle(s.rightPaddle, p2Frozen ? false : p2.up, p2Frozen ? false : p2.down);
+            updatePlayerPaddle(s.leftPaddle, p1Frozen ? false : p1.up, p1Frozen ? false : p1.down, p1Boost);
+            updatePlayerPaddle(s.rightPaddle, p2Frozen ? false : p2.up, p2Frozen ? false : p2.down, p2Boost);
         }
     }
 }

@@ -53,8 +53,8 @@ test.describe('2 Players Mode Submenu, Simultaneous Paddle Selection and Abiliti
     await page.waitForTimeout(1000);
     await page.screenshot({ path: 'test-screenshots/5-gameplay-tennis-match-with-ice-crystals.png' });
 
-    // Verificar que T y K no rompen ni activan cheats en modo 2P
-    await page.keyboard.press('KeyT');
+    // Verificar que N y K no rompen ni activan cheats en modo 2P
+    await page.keyboard.press('KeyN');
     await page.waitForTimeout(100);
     await page.keyboard.press('KeyK');
     await page.waitForTimeout(100);

@@ -59,6 +59,24 @@ export class Game extends Scene
     protected paddleHitFlashP2 = 0;
     private difficulty: Difficulty = 'medium';
 
+    // Estado de habilidades de la paleta rosa (activadas cuando skin es pink)
+    private pinkWonderCastleActive = false;
+    private pinkTightropeWalkingActive = false;
+    private pinkTemporalDifferenceHellActive = false;
+
+    // Getters/setters públicos para que los controladores accedan al estado rosa
+    public getPinkWonderCastleActive (): boolean { return this.pinkWonderCastleActive; }
+    public setPinkWonderCastleActive (v: boolean): void { this.pinkWonderCastleActive = v; }
+    public getPinkTightropeWalkingActive (): boolean { return this.pinkTightropeWalkingActive; }
+    public setPinkTightropeWalkingActive (v: boolean): void { this.pinkTightropeWalkingActive = v; }
+    public getPinkTemporalDifferenceHellActive (): boolean { return this.pinkTemporalDifferenceHellActive; }
+    public setPinkTemporalDifferenceHellActive (v: boolean): void { this.pinkTemporalDifferenceHellActive = v; }
+    public isPinkWonderCastleBoostActive (): boolean
+    {
+        const pinkActive = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
+        return pinkActive && this.pinkWonderCastleActive && !this.ballPhysics.getWallBounceSinceLastPaddleHit();
+    }
+
     private court!: CourtObjects;
     private leftPaddle!: Phaser.Physics.Arcade.Image;
     private rightPaddle!: Phaser.Physics.Arcade.Image;
@@ -206,6 +224,12 @@ export class Game extends Scene
         this.isPaused = false;
         this.isCountdown = false;
         this.cpuAI = undefined;
+
+        // Inicializar estado de habilidades rosa
+        const hasPink = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
+        this.pinkWonderCastleActive = hasPink;
+        this.pinkTightropeWalkingActive = hasPink;
+        this.pinkTemporalDifferenceHellActive = hasPink;
     }
 
     create (): void
@@ -235,6 +259,17 @@ export class Game extends Scene
         this.leftPaddle = this.court.leftPaddle;
         this.rightPaddle = this.court.rightPaddle;
         this.ball = this.court.ball;
+
+        // Zonas rojas de Tightrope Walking (visualización)
+        const zoneHalfW = BallPhysics.TIGHTROPE_ZONE_HALF_WIDTH;
+        const zoneW = zoneHalfW * 2;
+        const zoneH = 14;
+        const topZone = this.add.rectangle(BallPhysics.TIGHTROPE_ZONE_CENTER_X, zoneH / 2, zoneW, zoneH, 0xff2d55, 0.35);
+        const bottomZone = this.add.rectangle(BallPhysics.TIGHTROPE_ZONE_CENTER_X, GAME_HEIGHT - zoneH / 2, zoneW, zoneH, 0xff2d55, 0.35);
+        topZone.setDepth(2);
+        bottomZone.setDepth(2);
+        topZone.setStrokeStyle(1, 0xff6688, 0.8);
+        bottomZone.setStrokeStyle(1, 0xff6688, 0.8);
 
         this.paddleKiAuraP1 = new PaddleKiAura(this, this.paddleSkinP1);
         this.paddleKiAuraP2 = new PaddleKiAura(this, this.paddleSkinP2);
@@ -297,13 +332,14 @@ export class Game extends Scene
         {
             this.cpuAI = new PaddleAI(this.rightPaddle, AI_CONFIG[this.difficulty]);
 
-            // Easter egg: En modo 1 Player las teclas T, K, O y R permiten activar/alternar
-            // silenciosamente Tezuka Zone, Hielo, paleta amarilla o paleta blanca aleatoria
-            // (sin textos visibles en el HUD)
-            this.input.keyboard!.addKey('T').on('down', () => this.toggleEasterEggTezuka());
+            // Easter egg: En modo 1 Player las teclas N, K, O, R y M permiten activar/alternar
+            // silenciosamente Tezuka Zone, Hielo, paleta amarilla, paleta blanca aleatoria
+            // o paleta rosa (sin textos visibles en el HUD)
+            this.input.keyboard!.addKey('N').on('down', () => this.toggleEasterEggTezuka());
             this.input.keyboard!.addKey('K').on('down', () => this.toggleEasterEggIce());
             this.input.keyboard!.addKey('O').on('down', () => this.toggleEasterEggYellow());
             this.input.keyboard!.addKey('R').on('down', () => this.toggleEasterEggWhite());
+            this.input.keyboard!.addKey('M').on('down', () => this.toggleEasterEggPink());
         }
 
         bindFullscreenKey(this);
@@ -415,6 +451,7 @@ export class Game extends Scene
     private toggleEasterEggIce (): void { this.abilities.toggleEasterEggIce(); }
     private toggleEasterEggYellow (): void { this.abilities.toggleEasterEggYellow(); }
     private toggleEasterEggWhite (): void { this.abilities.toggleEasterEggWhite(); }
+    public toggleEasterEggPink (): void { this.abilities.toggleEasterEggPink(); }
     private updateCountdown (time: number): void { this.match.updateCountdown(time); }
     private updateClock (delta: number): void { this.match.updateClock(delta); }
     public scorePoint (scorer: 1 | 2): void { this.match.scorePoint(scorer); }

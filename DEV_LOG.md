@@ -1,5 +1,26 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Atajo Tezuka N y paleta rosa (estructura inicial) (2026-12-03)
+
+### Cambios
+- **Tezuka 1P:** el atajo secreto para activar/desactivar Tezuka Zone en 1 Jugador vs CPU pasa de `T` a `N`.
+- **Paleta rosa:** se añade el skin `pink` al modelo (`PaddleSkin`), selección simultánea 2P, aura neón rosa, y atajo secreto `M` en 1P vs CPU.
+- **Exclusión mutua 1P:** `M` alterna la paleta rosa y desactiva Tezuka/Hielo/Amarilla/Blanca aleatoria; los otros atajos (`N/K/O/R`) sobrescriben la rosa como cualquier otro skin de atajo.
+- **Habilidades rosa:** pendientes de especificación por el usuario. No se inventó lógica de habilidad; solo está la estructura/selección/toggle.
+
+### Archivos
+- `src/game/types.ts`: añade `pink` a `PaddleSkin`.
+- `src/game/scenes/mainMenu/menuState.ts`: añade `pink` a `PADDLE_SKINS` y `PADDLE_SKIN_LABELS`.
+- `src/game/effects/paddle-aura.ts`: añade colores de aura/chispas para `pink`.
+- `src/game/scenes/mainMenu/PaddleSelectView.ts`: ajusta layout para 5 paletas.
+- `src/game/scenes/game/ability-controller.ts`: `toggleEasterEggPink()` y comentarios de exclusión mutua actualizados.
+- `src/game/scenes/Game.ts`: keybind `N` para Tezuka, `M` para rosa, delegado `toggleEasterEggPink()`.
+- `tests/tezuka-zone.spec.ts`, `tests/match-modes.spec.ts`: actualizados a `KeyN`.
+- `README.md`: documenta 5 paletas y atajos secretos `N/K/O/R/M`.
+
+### Verificación
+- Pendiente: `npx tsc --noEmit`, build y smoke Playwright tras cerrar la especificación de habilidades rosa.
+
 ## Paleta blanca: habilidades amarillas y atajo R (2026-12-02)
 
 ### Cambios

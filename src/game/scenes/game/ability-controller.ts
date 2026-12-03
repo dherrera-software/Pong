@@ -1,6 +1,6 @@
+import { getCyanIcePlayer } from './ice-ownership';
 import type { GameScene } from './scene-api';
 import type { WhitePaddleAbility } from '../../logic/random-white-paddle';
-import { getCyanIcePlayer } from './ice-ownership';
 
 /** Habilidades de la paleta blanca y atajos secretos del modo 1 Player. */
 export class AbilityController
@@ -120,7 +120,7 @@ export class AbilityController
             s.whiteHasHit = false;
             s.whitePendingAbility = null;
 
-            // Mutuamente excluyente con T/K/O.
+            // Mutuamente excluyente con N/K/O/M.
             s.tezukaZone.setEnabled(1, false);
             s.tezukaPlayer = null;
             s.tezukaCyclone.clearZone();
@@ -142,14 +142,45 @@ export class AbilityController
         }
     }
 
+    /** Atajo M en 1 Jugador: alterna la paleta rosa para P1 con sus 3 habilidades. */
+    public toggleEasterEggPink (): void
+    {
+        const s = this.scene;
+        if (s.mode !== 'cpu' || s.isGameOver) return;
+
+        const isPink = s.paddleSkinP1 === 'pink';
+        if (!isPink) {
+            this.disableWhiteRandom();
+            s.yellow.setEnabled(false, 1);
+            s.tezukaZone.setEnabled(1, false);
+            s.tezukaPlayer = null;
+            s.tezukaCyclone.clearZone();
+            s.iceAbilities.setEnabled(false);
+            s.icePlayer = null;
+            s.worldOfIce.clear();
+
+            s.paddleSkinP1 = 'pink';
+            s.paddleKiAuraP1.setSkin('pink');
+            s.setPinkWonderCastleActive(true);
+            s.setPinkTightropeWalkingActive(true);
+            s.setPinkTemporalDifferenceHellActive(true);
+        }
+        else {
+            s.paddleSkinP1 = 'white';
+            s.paddleKiAuraP1.setSkin('white');
+            s.setPinkWonderCastleActive(false);
+            s.setPinkTightropeWalkingActive(false);
+            s.setPinkTemporalDifferenceHellActive(false);
+        }
+    }
+
     private disableWhiteRandom (): void
     {
         const s = this.scene;
         if (!s.randomWhiteManager?.isEnabled()) return;
 
         const before = s.randomWhiteManager.getCurrentAbility();
-        if (before === 'world_of_ice')
-        {
+        if (before === 'world_of_ice') {
             this.deactivateWhiteIce();
         }
         s.yellow.endSpin();
@@ -162,8 +193,7 @@ export class AbilityController
         s.randomWhiteManager.setEnabled(false, 1);
     }
 
-    /**
-     * La habilidad oculta World of Ice termina cuando la paleta blanca recibe
+    /** La habilidad oculta World of Ice termina cuando la paleta blanca recibe
      * una nueva habilidad. Sin rival celeste, los cristales estallan sin
      * congelar y sin reaparición; con rival celeste, el hielo vuelve a él.
      */
@@ -172,8 +202,7 @@ export class AbilityController
         const s = this.scene;
         const cyanPlayer = getCyanIcePlayer(s);
 
-        if (cyanPlayer !== null)
-        {
+        if (cyanPlayer !== null) {
             s.icePlayer = cyanPlayer;
             s.iceAbilities.setEnabled(true);
             return;
@@ -181,8 +210,7 @@ export class AbilityController
 
         const broken = s.iceAbilities.shatterAllWithoutRespawn();
         s.worldOfIce.clear();
-        for (const crystal of broken)
-        {
+        for (const crystal of broken) {
             s.worldOfIce.playShatter(crystal.x, crystal.y);
         }
         s.icePlayer = null;
@@ -199,8 +227,7 @@ export class AbilityController
 
         // El rival acaba de devolver la bola y la habilidad oculta cambia:
         // World of Ice termina antes de aplicar la nueva habilidad.
-        if (before === 'world_of_ice' && ability !== 'world_of_ice')
-        {
+        if (before === 'world_of_ice' && ability !== 'world_of_ice') {
             this.deactivateWhiteIce();
         }
 
@@ -220,13 +247,11 @@ export class AbilityController
         // blanca haya golpeado la pelota al menos una vez en el punto actual.
         const isTezukaAbility = ability === 'tezuka_zone' || ability === 'tezuka_phantom';
         s.whitePendingAbility = isTezukaAbility && !s.whiteHasHit ? ability : null;
-        if (s.whitePendingAbility)
-        {
+        if (s.whitePendingAbility) {
             return;
         }
 
-        switch (ability)
-        {
+        switch (ability) {
             case 'tannhauser_serve':
             case 'spin_serve':
             case 'moon_volley':
@@ -264,16 +289,13 @@ export class AbilityController
         // Si la nueva habilidad no es World of Ice, el hielo sigue perteneciendo
         // a la paleta celeste. La habilidad blanca nunca le quita el hielo: solo
         // lo presta mientras su propia habilidad oculta está activa.
-        if (ability !== 'world_of_ice' && before !== 'world_of_ice')
-        {
+        if (ability !== 'world_of_ice' && before !== 'world_of_ice') {
             const cyanPlayer = getCyanIcePlayer(s);
-            if (cyanPlayer !== null)
-            {
+            if (cyanPlayer !== null) {
                 s.icePlayer = cyanPlayer;
                 s.iceAbilities.setEnabled(true);
             }
-            else
-            {
+            else {
                 s.icePlayer = null;
                 s.iceAbilities.setEnabled(false);
                 s.worldOfIce.clear();
@@ -293,22 +315,18 @@ export class AbilityController
         s.whiteHasHit = true;
 
         // Efecto visual de la Phantom en cada devolución de la paleta blanca.
-        if (whiteAbility === 'tezuka_phantom')
-        {
+        if (whiteAbility === 'tezuka_phantom') {
             s.tezukaCyclone.triggerPhantomBurst(paddle.x, paddle.y);
             s.tezukaZone.setPhantomActive(player, true);
         }
 
         // Si Tezuka se eligió antes del primer golpe, se activa aquí.
-        if (s.whitePendingAbility)
-        {
-            if (s.whitePendingAbility === 'tezuka_zone')
-            {
+        if (s.whitePendingAbility) {
+            if (s.whitePendingAbility === 'tezuka_zone') {
                 s.tezukaPlayer = player;
                 s.tezukaZone.setZoneActive(player, true);
             }
-            else if (s.whitePendingAbility === 'tezuka_phantom')
-            {
+            else if (s.whitePendingAbility === 'tezuka_phantom') {
                 s.tezukaZone.setPhantomActive(player, true);
             }
 
@@ -320,8 +338,7 @@ export class AbilityController
     public onRivalPaddleHit (): void
     {
         const s = this.scene;
-        if (s.randomWhiteManager?.isEnabled())
-        {
+        if (s.randomWhiteManager?.isEnabled()) {
             const previousAbility = s.randomWhiteManager.getCurrentAbility();
             const nextAbility = s.randomWhiteManager.onRivalHit();
             this.applyWhitePaddleAbility(nextAbility, previousAbility);

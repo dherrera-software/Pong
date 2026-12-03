@@ -30,8 +30,8 @@ test.describe('TEZUKA ZONE — Física y Ciclón Anime', () => {
     // Esperar a que termine el countdown (3s) y empiece el juego
     await page.waitForTimeout(3500);
 
-    // Activar habilidad de Tezuka Zone con tecla 'T'
-    await page.keyboard.press('KeyT');
+    // Activar habilidad de Tezuka Zone con tecla 'N'
+    await page.keyboard.press('KeyN');
     await page.waitForTimeout(300);
 
     // Dejar correr la bola dentro del radio de influencia

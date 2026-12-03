@@ -21,11 +21,12 @@ https://pong.pages.dev/
   (deuce / advantage scoring).
 - **Simultaneous paddle selection** for local matches. Both players must choose
   different styles.
-- **Four paddle styles** with their own abilities:
+- **Five paddle styles** with their own abilities:
   - **WHITE**: pure retro look; in 2P local it secretly activates random abilities.
   - **GREEN**: Tezuka Zone and Tezuka Phantom.
   - **CYAN**: Tannhäuser Serve and World of Ice.
   - **YELLOW**: Moon Volley, Spin Serve and Synchro.
+  - **PINK**: selectable in 2P and toggleable with `M` in 1P vs CPU. Abilities are pending specification.
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
@@ -75,14 +76,14 @@ https://pong.pages.dev/
   relative to the owner's paddle. It moves in the opposite vertical direction,
   returns the ball toward the rival, does not intercept serves, and stays active
   for the whole match.
-- In 1 Player vs CPU, secret shortcuts toggle P1 abilities: `T` Tezuka, `K` Ice,
-  `O` Yellow, `R` White random (mutually exclusive).
+- In 1 Player vs CPU, secret shortcuts toggle P1 abilities: `N` Tezuka, `K` Ice,
+  `O` Yellow, `R` White random, `M` Pink (mutually exclusive).
 
 ### White paddle (random hidden abilities)
 
 In 2 Players local, the white paddle gets hidden random abilities automatically.
 In 1 Player vs CPU, press **R** to toggle the same random mode for P1 (mutually
-exclusive with T/K/O). The paddle keeps its original white color and aura: no
+exclusive with N/K/O/M). The paddle keeps its original white color and aura: no
 HUD label, no sound on change, no visual hint.
 
 - **Serve (random)**: when the white paddle serves, it gets **Tannhäuser Serve**
@@ -154,7 +155,7 @@ Each difficulty changes the CPU reaction time, aiming error and maximum speed.
 ### Paddle selection
 
 Both players confirm independently. The available styles are `WHITE`, `GREEN`,
-`CYAN` and `YELLOW`. Selecting the same style as the opponent is rejected with a sound and a
+`CYAN`, `YELLOW` and `PINK`. Selecting the same style as the opponent is rejected with a sound and a
 visual shake until one of the players changes it.
 
 ### Settings

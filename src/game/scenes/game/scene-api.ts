@@ -58,6 +58,15 @@ export interface GameScene extends Phaser.Scene
     whiteHasHit: boolean;
     whitePendingAbility: WhitePaddleAbility | null;
 
+    // Estado de habilidades rosa
+    getPinkWonderCastleActive(): boolean;
+    setPinkWonderCastleActive(v: boolean): void;
+    getPinkTightropeWalkingActive(): boolean;
+    setPinkTightropeWalkingActive(v: boolean): void;
+    getPinkTemporalDifferenceHellActive(): boolean;
+    setPinkTemporalDifferenceHellActive(v: boolean): void;
+    isPinkWonderCastleBoostActive(): boolean;
+
     hud: HudElements;
     pauseMenu: PauseMenu;
     ballTrail: BallTrail;

@@ -15,13 +15,14 @@ export function createPlayerControls (scene: Phaser.Scene): GameKeys
 export function updatePlayerPaddle (
     paddle: Phaser.Physics.Arcade.Image,
     up: boolean,
-    down: boolean
+    down: boolean,
+    speedMultiplier = 1
 ): void
 {
     const body = paddle.body as Phaser.Physics.Arcade.Body;
     const direction = Number(down) - Number(up);
 
-    body.setVelocityY(direction * PLAYER_SPEED);
+    body.setVelocityY(direction * PLAYER_SPEED * speedMultiplier);
 }
 
 /**

@@ -56,7 +56,7 @@ export class PaddleSelectView {
         container.add(this.p1ReadyText);
 
         // Cursor P1
-        this.p1CursorArrow = scene.add.text(145, 305, '\u25B6', {
+        this.p1CursorArrow = scene.add.text(145, 285, '\u25B6', {
             fontFamily: RETRO_FONT,
             fontSize: 14,
             color: '#00ffff'
@@ -65,8 +65,8 @@ export class PaddleSelectView {
 
         // Opciones P1
         const skinNames = PADDLE_SKINS.map((skin) => PADDLE_SKIN_LABELS[skin]);
-        const startY = 305;
-        const spacingY = 36;
+        const startY = 285;
+        const spacingY = 35;
 
         skinNames.forEach((name, i) => {
             const opt = scene.add.text(230, startY + i * spacingY, name, {
@@ -102,7 +102,7 @@ export class PaddleSelectView {
         container.add(this.p2ReadyText);
 
         // Cursor P2
-        this.p2CursorArrow = scene.add.text(485, 305, '\u25B6', {
+        this.p2CursorArrow = scene.add.text(485, 295, '\u25B6', {
             fontFamily: RETRO_FONT,
             fontSize: 14,
             color: '#ff0055'

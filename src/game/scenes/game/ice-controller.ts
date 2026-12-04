@@ -18,16 +18,12 @@ export class IceController
         {
             s.iceAbilities.tick(
                 delta,
-                s.ball.x,
-                s.ball.y,
-                s.leftPaddle.x,
-                s.leftPaddle.y,
-                s.rightPaddle.x,
-                s.rightPaddle.y
+                s.ball.x, s.ball.y,
+                s.leftPaddle.x, s.leftPaddle.y,
+                s.rightPaddle.x, s.rightPaddle.y
             );
             s.worldOfIce.renderCrystals(s.iceAbilities.getCrystals(), delta);
-            s.tannhauserServe.update(delta);
-            s.tannhauserServe.renderRail(s.ball.x, s.ball.y);
+            // Tannhäuser: sin efecto visual de carril/flash.
 
             // Congelar únicamente al jugador fijado al romper los cristales.
             // El objetivo no cambia aunque la bola toque después otra paleta.
@@ -54,7 +50,7 @@ export class IceController
 
                 if (ownerHit && crystalHitter !== null)
                 {
-                    // El usuario de la habilidad golpeó: se rompen TODOS los cristales y se regeneran tras el delay
+                    // Golpe del dueño: rompe todos los cristales, congela y regenera como antes.
                     const brokenCrystals = s.iceAbilities.shatterAllAndScheduleRespawn();
                     for (const bc of brokenCrystals)
                     {
@@ -62,15 +58,11 @@ export class IceController
                     }
 
                     playSfx(s, 'ice_crush');
-
-                    // Congela al rival del dueño que golpeó (únicamente su movimiento,
-                    // sin desactivar sus habilidades). El objetivo queda fijo.
-                    // Sin mensajes en el HUD: el bloque de hielo comunica el efecto.
                     s.iceAbilities.freezeOpponent(crystalHitter, ABILITIES.ICE.FREEZE_DURATION_MS);
                 }
                 else
                 {
-                    // La paleta enemiga dio el golpe (o saque inicial): se rompe solo el cristal que toca la trayectoria y NO se regenera
+                    // Golpe del rival: rompe solo el cristal tocado, sin regeneración automática.
                     const broken = s.iceAbilities.shatterSingleWithoutRespawn(hitIndex);
                     if (broken)
                     {

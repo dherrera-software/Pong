@@ -33,9 +33,12 @@ export class MenuView {
     readonly subtitleText: Phaser.GameObjects.Text;
     readonly menuItems: Phaser.GameObjects.Text[] = [];
     readonly difficultyItems: Phaser.GameObjects.Text[] = [];
+    readonly difficultyHighlights: Phaser.GameObjects.Rectangle[] = [];
     readonly matchTypeItems: Phaser.GameObjects.Text[] = [];
+    readonly matchTypeHighlights: Phaser.GameObjects.Rectangle[] = [];
     readonly settingsItems: Phaser.GameObjects.Text[] = [];
     matchTypeHintText!: Phaser.GameObjects.Text;
+    matchTypeSubtitleText!: Phaser.GameObjects.Text;
     blinkText!: Phaser.GameObjects.Text;
 
     constructor(private scene: Phaser.Scene, private callbacks: MenuViewCallbacks) {
@@ -97,6 +100,34 @@ export class MenuView {
         text.on('pointerdown', () => this.callbacks.onItemClick(index));
     }
 
+    private addPanel(container: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number): Phaser.GameObjects.Graphics {
+        const g = this.scene.add.graphics();
+        g.fillStyle(0x060a0e, 0.58);
+        g.fillRoundedRect(x, y, w, h, 18);
+        g.lineStyle(2, 0x2f4650, 0.9);
+        g.strokeRoundedRect(x, y, w, h, 18);
+        g.lineStyle(1, 0xffffff, 0.04);
+        g.strokeRoundedRect(x + 6, y + 6, w - 12, h - 12, 14);
+        g.lineStyle(2, 0xc8ff00, 0.28);
+        g.lineBetween(x + 12, y + 12, x + 34, y + 12);
+        g.lineBetween(x + 12, y + 12, x + 12, y + 34);
+        g.lineBetween(x + w - 12, y + 12, x + w - 34, y + 12);
+        g.lineBetween(x + w - 12, y + 12, x + w - 12, y + 34);
+        container.add(g);
+        return g;
+    }
+
+    private addPanelHeader(container: Phaser.GameObjects.Container, title: string, subtitle: string, _panel: Phaser.GameObjects.Graphics): void {
+        const centerX = GAME_WIDTH / 2;
+        const titleY = 232;
+        container.add(this.scene.add.text(centerX, titleY, title, {
+            fontFamily: RETRO_FONT, fontSize: 14, color: '#c8ff00', letterSpacing: 3
+        }).setOrigin(0.5));
+        container.add(this.scene.add.text(centerX, titleY + 24, subtitle, {
+            fontFamily: RETRO_FONT, fontSize: 8, color: '#888888', letterSpacing: 1
+        }).setOrigin(0.5));
+    }
+
     private buildMainMenu(): void {
         const menuLabels = ['1 PLAYER', '2 PLAYERS', 'SETTINGS', 'CREDITS'];
         const startY = 250;
@@ -119,79 +150,69 @@ export class MenuView {
     }
 
     private buildDifficultyMenu(): void {
-        const title = this.scene.add.text(GAME_WIDTH / 2, 230, 'SELECT DIFFICULTY', {
-            fontFamily: RETRO_FONT,
-            fontSize: 13,
-            color: '#c8ff00',
-            letterSpacing: 3
-        }).setOrigin(0.5);
-
-        this.difficultyContainer.add(title);
+        const panel = this.addPanel(this.difficultyContainer, 170, 198, 460, 320);
+        this.addPanelHeader(this.difficultyContainer, 'SELECT DIFFICULTY', '1 PLAYER SETUP', panel);
 
         const diffOptions = [...DIFFICULTIES, 'BACK'];
-        const startY = 275;
-        const spacingY = 42;
-
+        const startY = 292;
+        const spacingY = 46;
         this.difficultyItems.length = 0;
+        this.difficultyHighlights.length = 0;
 
         diffOptions.forEach((opt, index) => {
             const isBack = opt === 'BACK';
+            const y = startY + index * spacingY;
+            const highlight = this.scene.add.rectangle(GAME_WIDTH / 2, y, 320, 34, 0xc8ff00, 0).setOrigin(0.5);
+            highlight.setStrokeStyle(1, 0xc8ff00, 0);
+            this.difficultyHighlights.push(highlight);
+            this.difficultyContainer.add(highlight);
+
             const label = isBack ? 'BACK' : AI_CONFIG[opt as Difficulty].label;
-            const text = this.scene.add.text(GAME_WIDTH / 2, startY + index * spacingY, label, {
+            const text = this.scene.add.text(GAME_WIDTH / 2, y, label, {
                 fontFamily: RETRO_FONT,
                 fontSize: 18,
                 color: isBack ? '#888888' : '#ffffff'
             }).setOrigin(0.5);
-
             this.bindItem(text, index);
-
             this.difficultyItems.push(text);
             this.difficultyContainer.add(text);
         });
     }
 
     private buildMatchTypeMenu(): void {
-        const title = this.scene.add.text(GAME_WIDTH / 2, 220, 'SELECT GAME MODE', {
-            fontFamily: RETRO_FONT,
-            fontSize: 13,
-            color: '#c8ff00',
-            letterSpacing: 3
-        }).setOrigin(0.5);
+        const panel = this.addPanel(this.matchTypeContainer, 150, 198, 500, 320);
+        this.addPanelHeader(this.matchTypeContainer, 'SELECT GAME MODE', 'CHOOSE YOUR MATCH RULES', panel);
 
-        this.matchTypeContainer.add(title);
-
-        const options = [
-            'CLASSIC (1 MIN)',
-            'BEST OF 3',
-            'TENNIS (FIRST TO 6)',
-            'BACK'
-        ];
-        const startY = 265;
-        const spacingY = 44;
-
+        const options = ['CLASSIC (1 MIN)', 'BEST OF 3', 'TENNIS (FIRST TO 6)', 'BACK'];
+        const startY = 292;
+        const spacingY = 46;
         this.matchTypeItems.length = 0;
+        this.matchTypeHighlights.length = 0;
 
         options.forEach((label, index) => {
             const isBack = label === 'BACK';
-            const text = this.scene.add.text(GAME_WIDTH / 2, startY + index * spacingY, label, {
+            const y = startY + index * spacingY;
+            const highlight = this.scene.add.rectangle(GAME_WIDTH / 2, y, 360, 34, 0xc8ff00, 0).setOrigin(0.5);
+            highlight.setStrokeStyle(1, 0xc8ff00, 0);
+            this.matchTypeHighlights.push(highlight);
+            this.matchTypeContainer.add(highlight);
+
+            const text = this.scene.add.text(GAME_WIDTH / 2, y, label, {
                 fontFamily: RETRO_FONT,
                 fontSize: 16,
                 color: isBack ? '#888888' : '#ffffff'
             }).setOrigin(0.5);
-
             this.bindItem(text, index);
-
             this.matchTypeItems.push(text);
             this.matchTypeContainer.add(text);
         });
 
-        this.matchTypeHintText = this.scene.add.text(GAME_WIDTH / 2, 455, '', {
+        this.matchTypeHintText = this.scene.add.text(GAME_WIDTH / 2, 492, '', {
             fontFamily: RETRO_FONT,
             fontSize: 9,
             color: '#888888',
             letterSpacing: 1
         }).setOrigin(0.5);
-
         this.matchTypeContainer.add(this.matchTypeHintText);
     }
 

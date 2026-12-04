@@ -74,7 +74,7 @@ export class Game extends Scene
     public isPinkWonderCastleBoostActive (): boolean
     {
         const pinkActive = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
-        return pinkActive && this.pinkWonderCastleActive && !this.ballPhysics.getWallBounceSinceLastPaddleHit();
+        return pinkActive && this.pinkWonderCastleActive && !this.ballPhysics.isOpponentWallBounceActive();
     }
 
     private court!: CourtObjects;
@@ -260,17 +260,6 @@ export class Game extends Scene
         this.rightPaddle = this.court.rightPaddle;
         this.ball = this.court.ball;
 
-        // Zonas rojas de Tightrope Walking (visualización)
-        const zoneHalfW = BallPhysics.TIGHTROPE_ZONE_HALF_WIDTH;
-        const zoneW = zoneHalfW * 2;
-        const zoneH = 14;
-        const topZone = this.add.rectangle(BallPhysics.TIGHTROPE_ZONE_CENTER_X, zoneH / 2, zoneW, zoneH, 0xff2d55, 0.35);
-        const bottomZone = this.add.rectangle(BallPhysics.TIGHTROPE_ZONE_CENTER_X, GAME_HEIGHT - zoneH / 2, zoneW, zoneH, 0xff2d55, 0.35);
-        topZone.setDepth(2);
-        bottomZone.setDepth(2);
-        topZone.setStrokeStyle(1, 0xff6688, 0.8);
-        bottomZone.setStrokeStyle(1, 0xff6688, 0.8);
-
         this.paddleKiAuraP1 = new PaddleKiAura(this, this.paddleSkinP1);
         this.paddleKiAuraP2 = new PaddleKiAura(this, this.paddleSkinP2);
 
@@ -427,6 +416,10 @@ export class Game extends Scene
 
         // ── Spin Serve y Synchro (paleta amarilla) ──
         this.yellow.updateEffects(delta);
+
+        // Curva/paseo de las habilidades de la paleta rosa
+        // (Tightrope Walking y Temporal Difference Hell)
+        this.ballPhysics.updatePinkTrajectory(delta);
 
         this.ballPhysics.updateWalls();
         this.ballPhysics.checkForGoal();

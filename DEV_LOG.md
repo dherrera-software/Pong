@@ -1,5 +1,93 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Menú y World of Ice: ajustes de flujo/cristales (2026-12-04)
+
+### Menú
+- **1 JUGADOR:** ahora el flujo es `1 PLAYER -> dificultad -> modo de juego -> partida`. Al elegir modo se inicia directo con la dificultad seleccionada (sin selección de paletas en 1P; los skins secretos siguen en partida).
+- **2 JUGADORES:** conserva `2 PLAYERS -> modo de juego -> selección de paletas`.
+- **Volver atrás:** desde modo de juego en 1P, `ESC/back` regresa a dificultad; la dificultad y el modo recuerdan la última selección.
+- **UI:** dificultad, modo de juego y selección de paletas usan paneles de cristal con resaltado de opción seleccionada para que el contenido se sienta más agrupado y legible.
+
+### World of Ice
+- **Cristales:** pasan de 5 a **7**, cada uno con variante visual distinta.
+- **Tamaño:** radio de colisión `23.4 -> 20` (~15% menor) y escala visual reducida ~15%.
+- **Ruptura por rival:** rompe **solo el cristal tocado**; no se regenera automáticamente (queda roto hasta reactivación/ronda).
+- **Ruptura por dueño:** rompe **todos los cristales**, congela al rival y programa regeneración tras `RESPAWN_DELAY_MS` (comportamiento anterior restaurado).
+- **Tannhäuser Serve:** se elimina el efecto visual de carril/flash; al golpear una pared mientras el saque Tannhäuser está activo, la bola recibe un boost de velocidad del **15%** (capado al máximo de velocidad).
+
+### Verificación
+- `npx tsc --noEmit` ✅.
+- Probe Playwright (lógica hielo): 7 cristales iniciales; rival rompe 1 → quedan 6; dueño rompe todos → congela y se programa respawn ✅.
+- Probe Playwright (menú 1P): dificultad seleccionada se conserva y la partida inicia con `cpu/medium/tennis` ✅.
+
+## Paleta rosa: Wonder Castle, exclusión Tightrope/TD Hell y curva menor (2026-12-04)
+
+### Cambios
+- **Wonder Castle:** ahora solo se desactiva cuando el **rival** provoca un rebote de la bola contra la pared. Si el rebote lo provoca la propia bola del jugador rosa, el boost sigue activo. Se vuelve a activar con cada golpe de la paleta rosa.
+  - `BallPhysics` cambia `wallBounceSinceLastPaddleHit` por `opponentWallBounce`; solo se marca si el último en golpear no es rosa (`lastHitter !== null && !lastHitterIsPink`).
+  - `Game.isPinkWonderCastleBoostActive()` usa `ballPhysics.isOpponentWallBounceActive()`.
+- **Exclusión Tightrope → TD Hell:** mientras dura el tiro especial de Tightrope Walking (paseo sobre la red + arco posterior), Temporal Difference Hell **no aplica su efecto**. Se marca `tightropeShotActive` al iniciar el paseo y se limpia con el siguiente golpe de paleta, saque o bola detenida.
+- **Curva de Temporal Difference Hell más pequeña:** constantes propias `HELL_LAUNCH_ANGLE = 0.92 rad (~53°)` y `HELL_END_ANGLE = 0.22 rad (~13°)`; Tightrope conserva `1.15 → 0.28 rad (~66° → ~16°)`.
+- **Zonas rojas:** se elimina su visualización (rectángulos rojos) de `Game.create()`. La detección de la zona sigue activa con `ZONE_HALF_WIDTH = 67.5`.
+
+### Verificación (Playwright + Chromium)
+- Wonder Castle:
+  - Rebote de la bola rosa: `opponentBounce=false`, `boost=true` ✅
+  - Rebote provocado por el rival: `opponentBounce=true`, `boost=false` ✅
+  - Nuevo golpe rosa: `opponentBounce=false`, `boost=true` ✅
+- TD Hell suprimido tras Tightrope: rebote normal a `61.9°` (conserva la dirección de entrada), frente a `52.7°` cuando TD Hell sí aplica. ✅
+- Captura `no_red_zones.png`: sin rectángulos rojos en las paredes. ✅
+- `npx tsc --noEmit` ✅.
+
+## Paleta rosa: TD Hell en cada pared y Tightrope caminando la red (2026-12-03)
+
+### Cambios de diseño (sustituyen al bloque anterior de Tightrope)
+- **Temporal Difference Hell (activo):** usa la **misma curva progresiva** que Tightrope Walking (~66° → ~16°), pero se aplica en **cada rebote de pared superior/inferior** mientras la última en golpear sea la paleta rosa. Se rearma en cada golpe rosa y se desactiva solo si el rival es el último en golpear (no afecta a la bola del rival).
+- **Tightrope Walking:** al tocar una zona roja, la bola **pega a la red (x=400)** y "camina" en vertical durante ~900 ms (velocidad fija de 300 px/s) y después sale en arco hacia el rival con la velocidad que traía. La zona roja sigue siendo el disparador especial (una vez por golpe rosa).
+- La curva y el paseo se cancelan al golpe de paleta, al saque, al detener la bola y al terminar (o al llegar a la pared opuesta).
+- **Zonas rojas +50%** se mantiene: `ZONE_HALF_WIDTH = 67.5` (135 px de ancho).
+
+### Arquitectura
+- Nuevo `src/game/scenes/game/pink-trajectory.ts` (203 líneas) con `PinkTrajectory`: zonas, constantes de arco, paseo sobre la red y curva progresiva. `ball-physics.ts` queda en 451 líneas (<500).
+- `BallPhysics` delega: `startWalk`, `startHellBounce`, `updatePinkTrajectory(delta)`; `resolveWallBounce` ya no tiene la lógica de ±15° aleatoria.
+- `Game.ts` y `ability-controller.ts` vuelven a poner `pinkTemporalDifferenceHellActive = true` con la paleta rosa.
+
+### Verificación (Playwright + Chromium)
+- `npx tsc --noEmit` ✅.
+- **TD Hell** (pared superior, fuera de zona): `(120,-300)` → `(174.6, 271.9)` (~57°) → `(310.5, 89.3)` (~16°) ↗. Pared inferior y rosa P2: sale hacia el rival (izquierda) y se aplana. ✅
+- **Sin TD Hell** (último en golpear no es rosa): rebote normal `(150, 280)` → `(150, -280)`. ✅
+- **Tightrope**: entra a la zona inferior en `(363,575)`, se clava en `x=400`, camina `y 545 → 350` con `vx=0`, y sale en arco `(218.6,-214.1)` → `(289.9,-97.7)` hacia el rival. Captura `tightrope_walk.png` con la estela vertical sobre la red. ✅
+
+## Paleta rosa: Tightrope Walking curvo y Temporal Difference Hell inactivo (2026-12-03)
+
+### Problema detectado (reproducido con Playwright)
+- La implementación anterior de Tightrope Walking apuntaba la bola al **punto rojo opuesto** (misma X central). Como la bola entra cerca del centro, `dx` era casi 0 y la velocidad salía casi vertical (`vx≈9`, `vy≈-230`).
+- Resultado: la bola rebotaba entre las paredes superior/inferior pegada a la línea central, derivando lentamente ("se cruza alrededor de sí misma") hasta salir disparada al azar. Es el bug reportado.
+
+### Nuevo comportamiento de Tightrope Walking
+- Al tocar una zona roja (pared superior o inferior), la bola **rebota y describe un arco hacia el rival**, como en el dibujo de referencia: sale con un ángulo pronunciado (~66°) y gira progresivamente hacia la horizontal (~16°).
+- Se conserva siempre el sentido horizontal de llegada, así que la bola se dirige al lado contrario de la cancha y **nunca** se queda rebotando en vertical.
+- La curva se cancela al golpe de paleta, al siguiente rebote de pared, en el saque y al detener la bola.
+- El golpe de la paleta rosa rearma Tightrope Walking para el siguiente toque en zona.
+- **Zonas rojas +50%:** `TIGHTROPE_ZONE_HALF_WIDTH` pasa de `45` a `67.5` (ancho 90 → 135 px). La visualización usa la misma constante, así que crece sola.
+
+### Temporal Difference Hell
+- **Desactivado de momento** (no se activa en `handlePaddleHit`, ni al activar la paleta rosa con `M`, ni en `init`). Se conserva su código de curva ±15° por si se retoma después.
+
+### Archivos
+- `src/game/scenes/game/ball-physics.ts`: nuevas constantes y lógica de curva (`beginTightropeCurve`, `updateTightropeCurve`, `endTightropeCurve`); se elimina la lógica vieja `tightropeInFlight`/`savedVx`; `resolveWallBounce` ya no apunta al punto opuesto.
+- `src/game/scenes/Game.ts`: `updateTightropeCurve(delta)` en el loop; estado inicial rosa con temporal en `false`.
+- `src/game/scenes/game/ability-controller.ts`: al activar rosa, tightrope `true` y temporal `false`.
+- `src/main.ts`: en DEV se expone `window.__PONG_GAME__` para pruebas automatizadas (mismo patrón que `__PONG_DEBUG__`).
+
+### Verificación (Playwright + Chromium)
+- `npx tsc --noEmit` ✅ sin errores.
+- Trayectoria frame a frame:
+  - Zona inferior, hacia la derecha: `(105,-234)` → `(246,-71)` (arco arriba-derecha que se aplana).
+  - Zona superior, hacia la derecha: `(105,234)` → `(246,71)` (arco abajo-derecha).
+  - Zona inferior, hacia la izquierda: `(-122,-226)` → `(-246,-71)` (arco arriba-izquierda).
+- End-to-end: golpe real de paleta rosa → `lastHitter=1`, `tightrope=true`, `temporal=false`; la bola entra en zona y curva hacia el rival sin quedarse vertical. ✅
+
 ## Atajo Tezuka N y paleta rosa (estructura inicial) (2026-12-03)
 
 ### Cambios

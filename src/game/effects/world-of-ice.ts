@@ -15,8 +15,9 @@ export interface ShatterInstance {
     }>;
 }
 
-const CRYSTAL_TEX_SIZE = 84;
+const CRYSTAL_TEX_SIZE = 72;
 const CRYSTAL_TEX_CENTER = CRYSTAL_TEX_SIZE / 2;
+const CRYSTAL_VARIANTS = 7;
 
 /**
  * Renderizado optimizado de cristales de hielo estilo racimo / aguja pixel-art
@@ -36,7 +37,7 @@ export class WorldOfIceEffect {
         this.ensureCrystalTextures(scene);
 
         for (let i = 0; i < ABILITIES.ICE.CRYSTAL_COUNT; i++) {
-            const img = scene.add.image(0, 0, `ice-crystal-${i % 4}`);
+            const img = scene.add.image(0, 0, `ice-crystal-${i % CRYSTAL_VARIANTS}`);
             img.setDepth(3);
             img.setVisible(false);
             this.crystalSprites.push(img);
@@ -50,11 +51,10 @@ export class WorldOfIceEffect {
     }
 
     /**
-     * Pre-renderiza las 4 variantes de cristales de hielo una sola vez en textura
-     * para evitar triangular decenas de polígonos cada frame.
+     * Pre-renderiza 7 variantes distintas de cristales de hielo una sola vez.
      */
     private ensureCrystalTextures(scene: Phaser.Scene): void {
-        for (let variant = 0; variant < 4; variant++) {
+        for (let variant = 0; variant < CRYSTAL_VARIANTS; variant++) {
             const key = `ice-crystal-${variant}`;
             if (scene.textures.exists(key)) continue;
 
@@ -71,161 +71,88 @@ export class WorldOfIceEffect {
         cy: number,
         variant: number
     ): void {
-        // Escala general aumentada un 30% respecto a la anterior
-        const baseScale = [0.936, 0.845, 0.910, 0.884][variant];
-        const tiltAngles = [0.06, -0.08, 0.02, -0.05];
-        const tilt = tiltAngles[variant];
-
-        const cos = Math.cos(tilt);
-        const sin = Math.sin(tilt);
+        // 15% más pequeño que el tamaño anterior.
+        const configs = [
+            { scale: 0.80, tilt: 0.06, tipY: -35, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
+            { scale: 0.72, tilt: -0.08, tipY: -32, tipX: -1, leftSpike: false, rightSpike: true, base: 'narrow' },
+            { scale: 0.77, tilt: 0.02, tipY: -38, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
+            { scale: 0.75, tilt: -0.05, tipY: -34, tipX: 1, leftSpike: false, rightSpike: true, base: 'mid' },
+            { scale: 0.70, tilt: 0.10, tipY: -31, tipX: -2, leftSpike: true, rightSpike: true, base: 'split' },
+            { scale: 0.78, tilt: -0.03, tipY: -36, tipX: 2, leftSpike: false, rightSpike: false, base: 'tall' },
+            { scale: 0.74, tilt: 0.00, tipY: -33, tipX: 0, leftSpike: true, rightSpike: true, base: 'low' },
+        ] as const;
+        const cfg = configs[variant % configs.length];
+        const cos = Math.cos(cfg.tilt);
+        const sin = Math.sin(cfg.tilt);
 
         const pt = (lx: number, ly: number): [number, number] => {
-            const slx = lx * baseScale;
-            const sly = ly * baseScale;
-            return [
-                cx + (slx * cos - sly * sin),
-                cy + (slx * sin + sly * cos)
-            ];
+            const slx = lx * cfg.scale;
+            const sly = ly * cfg.scale;
+            return [cx + (slx * cos - sly * sin), cy + (slx * sin + sly * cos)];
         };
 
-        // --- A. Base de esquirlas inferiores ---
-        if (variant !== 1) {
+        // Base inferior: distinta por variante.
+        if (cfg.base !== 'narrow') {
             this.drawShard(g, pt(-16, 16), pt(-8, 10), pt(-12, 22), pt(-20, 20), 0x00337a, 0x008cd6, 0xa3f0ff);
         }
-        this.drawShard(g, pt(10, 16), pt(19, 18), pt(16, 23), pt(7, 21), 0x00337a, 0x008cd6, 0xa3f0ff);
+        if (cfg.base !== 'tall') {
+            this.drawShard(g, pt(10, 16), pt(19, 18), pt(16, 23), pt(7, 21), 0x00337a, 0x008cd6, 0xa3f0ff);
+        }
         this.drawShard(g, pt(-9, 10), pt(-4, -2), pt(0, 17), pt(-7, 19), 0x00337a, 0x42cbff, 0xa3f0ff);
         this.drawShard(g, pt(3, 14), pt(12, 1), pt(16, 16), pt(7, 19), 0x00337a, 0x008cd6, 0x42cbff);
-
-        // --- B. Agujas laterales secundarias ---
-        if (variant === 0 || variant === 2) {
-            const pL1 = pt(-14, 12);
-            const pL2 = pt(-14, -10);
-            const pL3 = pt(-12, -22);
-            const pL4 = pt(-7, -8);
-            const pL5 = pt(-6, 14);
-
-            g.lineStyle(1.8, 0x00337a, 1);
-            g.fillStyle(0x008cd6, 1);
-            g.beginPath();
-            g.moveTo(pL1[0], pL1[1]);
-            g.lineTo(pL2[0], pL2[1]);
-            g.lineTo(pL3[0], pL3[1]);
-            g.lineTo(pL4[0], pL4[1]);
-            g.lineTo(pL5[0], pL5[1]);
-            g.closePath();
-            g.fillPath();
-            g.strokePath();
-
-            g.fillStyle(0xa3f0ff, 1);
-            g.beginPath();
-            g.moveTo(pL1[0], pL1[1]);
-            g.lineTo(pL2[0], pL2[1]);
-            g.lineTo(pL3[0], pL3[1]);
-            g.closePath();
-            g.fillPath();
+        if (cfg.base === 'split' || cfg.base === 'low') {
+            this.drawShard(g, pt(-2, 18), pt(4, 12), pt(7, 22), pt(0, 24), 0x00337a, 0x42cbff, 0xe0f7ff);
         }
 
-        if (variant === 1 || variant === 3) {
-            const pR1 = pt(4, 14);
-            const pR2 = pt(11, -12);
-            const pR3 = pt(12, -24);
-            const pR4 = pt(16, -10);
-            const pR5 = pt(15, 16);
-
+        // Agujas laterales secundarias.
+        if (cfg.leftSpike) {
+            const p = [pt(-14, 12), pt(-14, -10), pt(-12, -22), pt(-7, -8), pt(-6, 14)] as const;
             g.lineStyle(1.8, 0x00337a, 1);
             g.fillStyle(0x008cd6, 1);
-            g.beginPath();
-            g.moveTo(pR1[0], pR1[1]);
-            g.lineTo(pR2[0], pR2[1]);
-            g.lineTo(pR3[0], pR3[1]);
-            g.lineTo(pR4[0], pR4[1]);
-            g.lineTo(pR5[0], pR5[1]);
-            g.closePath();
-            g.fillPath();
-            g.strokePath();
-
-            g.fillStyle(0x42cbff, 1);
-            g.beginPath();
-            g.moveTo(pR1[0], pR1[1]);
-            g.lineTo(pR2[0], pR2[1]);
-            g.lineTo(pR3[0], pR3[1]);
-            g.closePath();
-            g.fillPath();
+            g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); g.fillPath(); g.strokePath();
+            g.fillStyle(0xa3f0ff, 1); g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.lineTo(p[2][0], p[2][1]); g.closePath(); g.fillPath();
+        }
+        if (cfg.rightSpike) {
+            const p = [pt(4, 14), pt(11, -12), pt(12, -24), pt(16, -10), pt(15, 16)] as const;
+            g.lineStyle(1.8, 0x00337a, 1);
+            g.fillStyle(0x008cd6, 1);
+            g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); g.fillPath(); g.strokePath();
+            g.fillStyle(0x42cbff, 1); g.beginPath(); g.moveTo(p[0][0], p[0][1]); g.lineTo(p[1][0], p[1][1]); g.lineTo(p[2][0], p[2][1]); g.closePath(); g.fillPath();
         }
 
-        // --- C. Aguja principal dominante ---
-        const tipY = variant === 2 ? -38 : (variant === 1 ? -33 : -35);
-        const tipX = variant === 1 ? -1 : (variant === 3 ? 1 : 0);
-
-        const tip = pt(tipX, tipY);
-        const apexL = pt(-9, tipY + 16);
-        const apexR = pt(9, tipY + 18);
-        const ridge = pt(tipX, tipY + 26);
+        // Aguja principal dominante.
+        const tip = pt(cfg.tipX, cfg.tipY);
+        const apexL = pt(-9 + (variant % 2), cfg.tipY + 16);
+        const apexR = pt(9 - (variant % 3 === 0 ? 1 : 0), cfg.tipY + 18);
+        const ridge = pt(cfg.tipX, cfg.tipY + 26);
         const midL = pt(-8, 17);
         const midR = pt(8, 17);
-        const midCenter = pt(tipX, 19);
+        const midCenter = pt(cfg.tipX, 19);
 
         g.lineStyle(2, 0x002c77, 1);
-        g.beginPath();
-        g.moveTo(midL[0], midL[1]);
-        g.lineTo(apexL[0], apexL[1]);
-        g.lineTo(tip[0], tip[1]);
-        g.lineTo(apexR[0], apexR[1]);
-        g.lineTo(midR[0], midR[1]);
-        g.closePath();
-        g.strokePath();
+        g.beginPath(); g.moveTo(midL[0], midL[1]); g.lineTo(apexL[0], apexL[1]); g.lineTo(tip[0], tip[1]); g.lineTo(apexR[0], apexR[1]); g.lineTo(midR[0], midR[1]); g.closePath(); g.strokePath();
 
         g.fillStyle(0x008cd6, 0.98);
-        g.beginPath();
-        g.moveTo(tip[0], tip[1]);
-        g.lineTo(apexR[0], apexR[1]);
-        g.lineTo(midR[0], midR[1]);
-        g.lineTo(midCenter[0], midCenter[1]);
-        g.lineTo(ridge[0], ridge[1]);
-        g.closePath();
-        g.fillPath();
+        g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(apexR[0], apexR[1]); g.lineTo(midR[0], midR[1]); g.lineTo(midCenter[0], midCenter[1]); g.lineTo(ridge[0], ridge[1]); g.closePath(); g.fillPath();
 
         g.fillStyle(0x42cbff, 0.98);
-        g.beginPath();
-        g.moveTo(tip[0], tip[1]);
-        g.lineTo(ridge[0], ridge[1]);
-        g.lineTo(midCenter[0], midCenter[1]);
-        g.lineTo(midL[0], midL[1]);
-        g.lineTo(apexL[0], apexL[1]);
-        g.closePath();
-        g.fillPath();
+        g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(ridge[0], ridge[1]); g.lineTo(midCenter[0], midCenter[1]); g.lineTo(midL[0], midL[1]); g.lineTo(apexL[0], apexL[1]); g.closePath(); g.fillPath();
 
         g.fillStyle(0xa3f0ff, 1);
-        g.beginPath();
-        g.moveTo(tip[0], tip[1]);
-        g.lineTo(ridge[0], ridge[1]);
-        g.lineTo(apexL[0], apexL[1]);
-        g.closePath();
-        g.fillPath();
+        g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(ridge[0], ridge[1]); g.lineTo(apexL[0], apexL[1]); g.closePath(); g.fillPath();
 
         g.lineStyle(1.4, 0xffffff, 0.92);
-        g.beginPath();
-        g.moveTo(tip[0], tip[1]);
-        g.lineTo(ridge[0], ridge[1]);
-        g.lineTo(midCenter[0], midCenter[1]);
-        g.strokePath();
-
+        g.beginPath(); g.moveTo(tip[0], tip[1]); g.lineTo(ridge[0], ridge[1]); g.lineTo(midCenter[0], midCenter[1]); g.strokePath();
         g.lineStyle(1.0, 0xffffff, 0.75);
-        g.beginPath();
-        g.moveTo(apexL[0], apexL[1]);
-        g.lineTo(ridge[0], ridge[1]);
-        g.lineTo(apexR[0], apexR[1]);
-        g.strokePath();
+        g.beginPath(); g.moveTo(apexL[0], apexL[1]); g.lineTo(ridge[0], ridge[1]); g.lineTo(apexR[0], apexR[1]); g.strokePath();
 
         g.fillStyle(0xffffff, 0.95);
-        g.fillCircle(tip[0], tip[1], 1.5);
+        g.fillCircle(tip[0], tip[1], 1.4);
 
-        const sparks = [pt(-13, -16), pt(12, -20), pt(-7, -28), pt(10, 4)];
+        const sparks = [pt(-13, -16), pt(12, -20), pt(-7, -28), pt(10, 4), pt(0, -24)];
         g.fillStyle(0xe0f7ff, 0.75);
         sparks.forEach((sp, sIdx) => {
-            if ((sIdx + variant) % 2 === 0) {
-                g.fillRect(sp[0], sp[1], 1.5, 1.5);
-            }
+            if ((sIdx + variant) % 3 !== 0) g.fillRect(sp[0], sp[1], 1.4, 1.4);
         });
     }
 

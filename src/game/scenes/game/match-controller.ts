@@ -60,7 +60,7 @@ export class MatchController
             this.abilities.applyWhitePaddleAbility(initialAbility);
         }
 
-        // Si K estaba activo, regenerar los 3 cristales para la nueva ronda
+        // Si World of Ice estaba activo, regenerar todos los cristales para la nueva ronda
         if (s.iceAbilities.isEnabled())
         {
             s.iceAbilities.ensureCrystals(

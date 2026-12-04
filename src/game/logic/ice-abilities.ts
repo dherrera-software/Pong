@@ -158,38 +158,47 @@ export class IceAbilitiesManager {
         } = ABILITIES.ICE;
 
         // Zona central del campo: lejos de las paletas (bordes izquierdo/derecho)
-        const minX = Math.ceil(CRYSTAL_ZONE_X_MIN + CRYSTAL_RADIUS);
-        const maxX = Math.floor(CRYSTAL_ZONE_X_MAX - CRYSTAL_RADIUS);
-        const minY = Math.ceil(CRYSTAL_ZONE_Y_MIN + CRYSTAL_RADIUS);
-        const maxY = Math.floor(CRYSTAL_ZONE_Y_MAX - CRYSTAL_RADIUS);
+        const baseMinX = Math.ceil(CRYSTAL_ZONE_X_MIN + CRYSTAL_RADIUS);
+        const baseMaxX = Math.floor(CRYSTAL_ZONE_X_MAX - CRYSTAL_RADIUS);
+        const baseMinY = Math.ceil(CRYSTAL_ZONE_Y_MIN + CRYSTAL_RADIUS);
+        const baseMaxY = Math.floor(CRYSTAL_ZONE_Y_MAX - CRYSTAL_RADIUS);
+        // Límites seguros absolutos dentro de la cancha.
+        const safeMinX = Math.ceil(ABILITIES.ICE.CRYSTAL_MIN_DIST_WALLS + CRYSTAL_RADIUS);
+        const safeMaxX = Math.floor(800 - ABILITIES.ICE.CRYSTAL_MIN_DIST_WALLS - CRYSTAL_RADIUS);
+        const safeMinY = Math.ceil(ABILITIES.ICE.CRYSTAL_MIN_DIST_WALLS + CRYSTAL_RADIUS);
+        const safeMaxY = Math.floor(600 - ABILITIES.ICE.CRYSTAL_MIN_DIST_WALLS - CRYSTAL_RADIUS);
 
         let attempts = 0;
         while (this.crystals.length < CRYSTAL_COUNT) {
             attempts++;
+
+            // Si la zona base se satura, se amplía gradualmente sin romper la distancia mínima entre cristales.
+            const expand = attempts > 1200 ? Math.min(180, Math.floor((attempts - 1200) / 20)) : 0;
+            const minX = Math.max(safeMinX, baseMinX - expand);
+            const maxX = Math.min(safeMaxX, baseMaxX + expand);
+            const minY = Math.max(safeMinY, baseMinY - expand);
+            const maxY = Math.min(safeMaxY, baseMaxY + expand);
+
             const x = PhaserMath.Between(minX, maxX);
             const y = PhaserMath.Between(minY, maxY);
 
-            // Relajar restricciones progresivamente si la zona está saturada para garantizar siempre CRYSTAL_COUNT (5)
-            const distBallReq = attempts <= 900 ? CRYSTAL_MIN_DIST_BALL : 60;
-            const distPaddleReq = attempts <= 900 ? CRYSTAL_MIN_DIST_PADDLES : 60;
-            const distBetweenReq = attempts <= 300
-                ? CRYSTAL_MIN_DIST_BETWEEN
-                : (attempts <= 600 ? 60 : (attempts <= 900 ? 35 : 0));
+            const distBallReq = attempts <= 1500 ? CRYSTAL_MIN_DIST_BALL : 60;
+            const distPaddleReq = attempts <= 1500 ? CRYSTAL_MIN_DIST_PADDLES : 60;
+            // Regla estricta: distancia mínima entre cristales desde cualquier ángulo.
+            const distBetweenReq = CRYSTAL_MIN_DIST_BETWEEN;
 
             const distToBall = Math.hypot(x - ballX, y - ballY);
-            if (attempts <= 1100 && distToBall < distBallReq) continue;
+            if (attempts <= 2500 && distToBall < distBallReq) continue;
 
             const distToP1 = Math.hypot(x - leftPaddleX, y - leftPaddleY);
             const distToP2 = Math.hypot(x - rightPaddleX, y - rightPaddleY);
-            if (attempts <= 1100 && (distToP1 < distPaddleReq || distToP2 < distPaddleReq)) continue;
+            if (attempts <= 2500 && (distToP1 < distPaddleReq || distToP2 < distPaddleReq)) continue;
 
             let tooClose = false;
-            if (distBetweenReq > 0) {
-                for (const c of this.crystals) {
-                    if (Math.hypot(x - c.x, y - c.y) < distBetweenReq) {
-                        tooClose = true;
-                        break;
-                    }
+            for (const c of this.crystals) {
+                if (Math.hypot(x - c.x, y - c.y) < distBetweenReq) {
+                    tooClose = true;
+                    break;
                 }
             }
             if (tooClose) continue;
@@ -200,6 +209,32 @@ export class IceAbilitiesManager {
                 rotation: Math.random() * Math.PI * 2,
                 pulse: Math.random() * Math.PI * 2,
             });
+
+            // Seguridad ante casos patológicos: no bloquear el juego.
+            if (attempts > 6000) {
+                break;
+            }
+        }
+
+        // Fallback determinista: rellena en rejilla manteniendo la distancia mínima estricta.
+        if (this.crystals.length < CRYSTAL_COUNT) {
+            const step = CRYSTAL_MIN_DIST_BETWEEN;
+            for (let y = safeMinY; y <= safeMaxY && this.crystals.length < CRYSTAL_COUNT; y += step) {
+                for (let x = safeMinX; x <= safeMaxX && this.crystals.length < CRYSTAL_COUNT; x += step) {
+                    if (Math.hypot(x - ballX, y - ballY) < 60) continue;
+                    if (Math.hypot(x - leftPaddleX, y - leftPaddleY) < 60) continue;
+                    if (Math.hypot(x - rightPaddleX, y - rightPaddleY) < 60) continue;
+                    let tooClose = false;
+                    for (const c of this.crystals) {
+                        if (Math.hypot(x - c.x, y - c.y) < CRYSTAL_MIN_DIST_BETWEEN) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (tooClose) continue;
+                    this.crystals.push({ x, y, rotation: Math.random() * Math.PI * 2, pulse: Math.random() * Math.PI * 2 });
+                }
+            }
         }
     }
 
@@ -218,9 +253,7 @@ export class IceAbilitiesManager {
     }
 
     /**
-     * Rompe TODOS los cristales simultáneamente al ser impactado uno de ellos.
-     * Inicia un temporizador de 2 segundos (RESPAWN_DELAY_MS) antes de generar nuevos.
-     * Retorna las coordenadas de todos los cristales destruidos para reproducir las animaciones de shatter.
+     * Rompe TODOS los cristales y programa su regeneración tras el retraso configurado.
      */
     public shatterAllAndScheduleRespawn(): { x: number; y: number }[] {
         const brokenPositions = this.crystals.map(c => ({ x: c.x, y: c.y }));
@@ -230,9 +263,8 @@ export class IceAbilitiesManager {
     }
 
     /**
-     * Rompe TODOS los cristales sin congelar y sin programar reaparición.
-     * Se usa cuando la habilidad oculta World of Ice de la paleta blanca se
-     * sustituye por otra; si vuelve a activarse, `ensureCrystals` los recrea.
+     * Rompe TODOS los cristales sin programar reaparición.
+     * Se usa al desactivar la habilidad oculta de la blanca.
      */
     public shatterAllWithoutRespawn(): { x: number; y: number }[] {
         const brokenPositions = this.crystals.map(c => ({ x: c.x, y: c.y }));
@@ -242,8 +274,7 @@ export class IceAbilitiesManager {
     }
 
     /**
-     * Rompe únicamente el cristal en el índice indicado (sin regeneración automática).
-     * Se usa cuando la pelota fue golpeada por el rival.
+     * Rompe únicamente el cristal indicado. No se regenera automáticamente.
      */
     public shatterSingleWithoutRespawn(index: number): { x: number; y: number } | null {
         if (index < 0 || index >= this.crystals.length) {
@@ -251,19 +282,6 @@ export class IceAbilitiesManager {
         }
         const [removed] = this.crystals.splice(index, 1);
         return { x: removed.x, y: removed.y };
-    }
-
-    public shatterAndRespawn(
-        index: number,
-        ballX: number,
-        ballY: number,
-        leftPaddleX: number,
-        leftPaddleY: number,
-        rightPaddleX: number,
-        rightPaddleY: number
-    ): void {
-        this.crystals.splice(index, 1);
-        this.ensureCrystals(ballX, ballY, leftPaddleX, leftPaddleY, rightPaddleX, rightPaddleY);
     }
 
     public tick(
@@ -282,18 +300,14 @@ export class IceAbilitiesManager {
             }
         }
 
-        // Manejo del temporizador de reaparición (2 segundos tras romperse todos)
         if (this.state.respawnTimerMs > 0) {
             this.state.respawnTimerMs = Math.max(0, this.state.respawnTimerMs - delta);
             if (
                 this.state.respawnTimerMs === 0 &&
                 this.state.enabled &&
-                ballX !== undefined &&
-                ballY !== undefined &&
-                leftPaddleX !== undefined &&
-                leftPaddleY !== undefined &&
-                rightPaddleX !== undefined &&
-                rightPaddleY !== undefined
+                ballX !== undefined && ballY !== undefined &&
+                leftPaddleX !== undefined && leftPaddleY !== undefined &&
+                rightPaddleX !== undefined && rightPaddleY !== undefined
             ) {
                 this.ensureCrystals(ballX, ballY, leftPaddleX, leftPaddleY, rightPaddleX, rightPaddleY);
             }

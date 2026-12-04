@@ -22,6 +22,8 @@ export class MainMenu extends Scene {
         selectedIndex: 0,
         starting: false,
         selectedMatchType: 'classic',
+        pendingMode: 'cpu',
+        selectedDifficulty: 'medium',
         p1SkinIndex: 1, // Default: VERDE
         p2SkinIndex: 2, // Default: CELESTE
         p1Confirmed: false,
@@ -141,7 +143,7 @@ export class MainMenu extends Scene {
             this.paddle.handleBack();
         } else if (this.store.menuState !== 'main') {
             if (withClick) playSfx(this, 'button_click');
-            this.navigation.switchToMainMenu();
+            this.navigation.goBack();
         }
     }
 

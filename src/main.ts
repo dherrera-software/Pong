@@ -31,10 +31,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (warning && continueButton && isMobileOrTabletDevice())
     {
         warning.hidden = true;
-        StartGame('game-container');
+        const game = StartGame('game-container');
+        if (import.meta.env.DEV) (window as any).__PONG_GAME__ = game;
         return;
     }
 
-    StartGame('game-container');
+    const game = StartGame('game-container');
+    if (import.meta.env.DEV) (window as any).__PONG_GAME__ = game;
 
 });

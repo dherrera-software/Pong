@@ -119,9 +119,15 @@ export class PaddleSelectController {
                 text.setColor('#888888');
             }
         });
-        const p1SelectedText = this.view.p1OptionTexts[this.store.p1SkinIndex];
-        if (p1SelectedText && this.view.p1CursorArrow) {
-            this.view.p1CursorArrow.setPosition(p1SelectedText.x - (p1SelectedText.width / 2) - 18, p1SelectedText.y);
+        this.view.p1OptionHighlights.forEach((highlight, i) => {
+            const isSelected = this.store.p1SkinIndex === i;
+            const color = this.store.p1Confirmed && isSelected ? 0x00ff88 : 0x00ffff;
+            highlight.setFillStyle(color, isSelected ? 0.12 : 0);
+            highlight.setStrokeStyle(1, color, isSelected ? 0.45 : 0);
+        });
+        const p1Highlight = this.view.p1OptionHighlights[this.store.p1SkinIndex];
+        if (p1Highlight && this.view.p1CursorArrow) {
+            this.view.p1CursorArrow.setPosition(p1Highlight.x - (p1Highlight.width / 2) - 14, p1Highlight.y);
             this.view.p1CursorArrow.setColor(this.store.p1Confirmed ? '#00ff88' : '#00ffff');
         }
         if (this.view.p1ReadyText) {
@@ -140,9 +146,15 @@ export class PaddleSelectController {
                 text.setColor('#888888');
             }
         });
-        const p2SelectedText = this.view.p2OptionTexts[this.store.p2SkinIndex];
-        if (p2SelectedText && this.view.p2CursorArrow) {
-            this.view.p2CursorArrow.setPosition(p2SelectedText.x - (p2SelectedText.width / 2) - 18, p2SelectedText.y);
+        this.view.p2OptionHighlights.forEach((highlight, i) => {
+            const isSelected = this.store.p2SkinIndex === i;
+            const color = this.store.p2Confirmed && isSelected ? 0x00ff88 : 0xff0055;
+            highlight.setFillStyle(color, isSelected ? 0.12 : 0);
+            highlight.setStrokeStyle(1, color, isSelected ? 0.45 : 0);
+        });
+        const p2Highlight = this.view.p2OptionHighlights[this.store.p2SkinIndex];
+        if (p2Highlight && this.view.p2CursorArrow) {
+            this.view.p2CursorArrow.setPosition(p2Highlight.x - (p2Highlight.width / 2) - 14, p2Highlight.y);
             this.view.p2CursorArrow.setColor(this.store.p2Confirmed ? '#00ff88' : '#ff0055');
         }
         if (this.view.p2ReadyText) {

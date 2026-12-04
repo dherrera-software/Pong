@@ -19,15 +19,18 @@ import {
 import { resetPaddles } from '../../logic/court';
 import { emitSparks } from '../../particles';
 import { playSfx } from '../../audio/sound';
+import { PinkTrajectory } from './pink-trajectory';
 
 /** F├¡sica de paletas, paredes, saque y progresi├│n de velocidad de la bola. */
 export class BallPhysics
 {
-    private tightropeInFlight = false;
-    private wallBounceSinceLastPaddleHit = false;
-    private tightropeSavedVx = 0;
-    private tightropeSavedVy = 0;
-    private tightropeTravelDirY: 1 | -1 = 1;
+    // Wonder Castle: se activa al golpear la paleta rosa y se desactiva cuando
+    // el rival provoca un rebote de la bola contra la pared.
+    private opponentWallBounce = false;
+
+    // Curva/paseo de las habilidades de la paleta rosa
+    // (Tightrope Walking y Temporal Difference Hell).
+    private readonly pinkTrajectory = new PinkTrajectory();
 
     constructor (
         private readonly scene: GameScene,
@@ -42,30 +45,11 @@ export class BallPhysics
         resetPaddles(s.leftPaddle, s.rightPaddle);
     }
 
-    // Zonas de Tightrope Walking: 2 zonas medianas en el centro horizontal,
-    // una en la pared superior y otra en la inferior. Ajustar estos valores
-    // para mover/agrandar las zonas rojas de detección.
-    public static readonly TIGHTROPE_ZONE_HALF_WIDTH = 45; // tamaño mediano reducido a la mitad (ancho total 90px)
-    public static readonly TIGHTROPE_ZONE_CENTER_X = GAME_WIDTH / 2;
-
     public updateWalls (): void
     {
         const s = this.scene;
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
-        let velocityY = body.velocity.y;
-
-        // Tightrope Walking: al pasar la línea central, recuperar dirección inicial.
-        if (this.tightropeInFlight)
-        {
-            const crossed = (this.tightropeTravelDirY === 1 && s.ball.y >= GAME_HEIGHT / 2)
-                || (this.tightropeTravelDirY === -1 && s.ball.y <= GAME_HEIGHT / 2);
-            if (crossed)
-            {
-                body.setVelocity(this.tightropeSavedVx, this.tightropeSavedVy);
-                this.tightropeInFlight = false;
-                velocityY = body.velocity.y;
-            }
-        }
+        const velocityY = body.velocity.y;
 
         // Tannhäuser elimina el rebote vertical: al tocar una pared, la pelota
         // queda dentro del campo y continúa horizontalmente hacia la otra paleta.
@@ -85,25 +69,34 @@ export class BallPhysics
         }
 
         const isPinkActive = this.isPinkAbilityActive();
-        const temporalActive = isPinkActive && s.getPinkTemporalDifferenceHellActive();
         const lastHitter = s.iceAbilities.getLastBallHitter();
         const lastHitterIsPink = lastHitter !== null
             && (lastHitter === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'pink';
+        // Temporal Difference Hell no actúa mientras el tiro especial de
+        // Tightrope Walking (paseo + arco) siga en curso.
+        const temporalActive = isPinkActive && lastHitterIsPink
+            && !this.pinkTrajectory.isTightropeShotActive()
+            && s.getPinkTemporalDifferenceHellActive();
         const tightropeArmed = isPinkActive && lastHitterIsPink && s.getPinkTightropeWalkingActive();
 
         if (s.ball.y - BALL_RADIUS <= 0 && velocityY < 0)
         {
             s.ball.setY(BALL_RADIUS);
-            const inZone = this.isInTightropeZone(s.ball.x);
+            const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const tightropeTrigger = tightropeArmed && inZone;
-            this.resolveWallBounce(body, 1, temporalActive, tightropeTrigger, 1);
+            this.resolveWallBounce(body, 1, temporalActive, tightropeTrigger);
             if (tightropeTrigger)
             {
-                // Se activa una vez: desarmar para que no haga bucle en la pared opuesta.
+                // Se activa una vez: desarmar para el siguiente golpe de paleta.
                 s.setPinkTightropeWalkingActive(false);
             }
-            this.wallBounceSinceLastPaddleHit = true;
+            // Solo el rebote provocado por el rival desactiva Wonder Castle.
+            if (lastHitter !== null && !lastHitterIsPink)
+            {
+                this.opponentWallBounce = true;
+            }
             this.registerBounce();
+            this.applyTannhauserWallBoost();
             s.tezukaZone.registerWallHit();
             s.yellow.endMoonVolley();
             s.yellowAbilities.activateArmedSpin();
@@ -112,15 +105,21 @@ export class BallPhysics
         if (s.ball.y + BALL_RADIUS >= GAME_HEIGHT && velocityY > 0)
         {
             s.ball.setY(GAME_HEIGHT - BALL_RADIUS);
-            const inZone = this.isInTightropeZone(s.ball.x);
+            const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const tightropeTrigger = tightropeArmed && inZone;
-            this.resolveWallBounce(body, -1, temporalActive, tightropeTrigger, -1);
+            this.resolveWallBounce(body, -1, temporalActive, tightropeTrigger);
             if (tightropeTrigger)
             {
+                // Se activa una vez: desarmar para el siguiente golpe de paleta.
                 s.setPinkTightropeWalkingActive(false);
             }
-            this.wallBounceSinceLastPaddleHit = true;
+            // Solo el rebote provocado por el rival desactiva Wonder Castle.
+            if (lastHitter !== null && !lastHitterIsPink)
+            {
+                this.opponentWallBounce = true;
+            }
             this.registerBounce();
+            this.applyTannhauserWallBoost();
             s.tezukaZone.registerWallHit();
             s.yellow.endMoonVolley();
             s.yellowAbilities.activateArmedSpin();
@@ -133,68 +132,67 @@ export class BallPhysics
         return s.paddleSkinP1 === 'pink' || s.paddleSkinP2 === 'pink';
     }
 
-    /** Zona roja en el centro horizontal de la pared (arriba o abajo). */
-    private isInTightropeZone (ballX: number): boolean
+    /**
+     * Sentido horizontal hacia el rival del último jugador que golpeó. Si no
+     * hay registro, se conserva el sentido actual de la bola.
+     */
+    private getHorizontalSignTowardRival (): 1 | -1
     {
-        return Math.abs(ballX - BallPhysics.TIGHTROPE_ZONE_CENTER_X) <= BallPhysics.TIGHTROPE_ZONE_HALF_WIDTH;
+        const s = this.scene;
+        const lastHitter = s.iceAbilities.getLastBallHitter();
+        if (lastHitter === 1)
+        {
+            return 1;
+        }
+        if (lastHitter === 2)
+        {
+            return -1;
+        }
+        const body = s.ball.body as Phaser.Physics.Arcade.Body;
+        return body.velocity.x >= 0 ? 1 : -1;
     }
 
-    public getWallBounceSinceLastPaddleHit (): boolean
+    /** ¿El rival provocó un rebote de pared desde el último golpe rosa? */
+    public isOpponentWallBounceActive (): boolean
     {
-        return this.wallBounceSinceLastPaddleHit;
+        return this.opponentWallBounce;
     }
 
     /**
      * Refleja la pelota contra una pared.
-     * - Tightrope Walking: si se activa en zona roja, apunta al punto rojo opuesto.
-     * - Temporal Difference Hell: aplica +/-15° en rebotes de pared (si no hay Tightrope activo).
+     * - Tightrope Walking: si se activa en zona roja, la bola camina sobre la
+     *   red y luego sale en arco hacia el rival.
+     * - Temporal Difference Hell: en cualquier rebote de pared, arco progresivo
+     *   hacia el rival (misma curva que Tightrope Walking).
      * - Tezuka Phantom: conserva su comportamiento existente.
      */
     public resolveWallBounce (
         body: Phaser.Physics.Arcade.Body,
         direction: 1 | -1,
         temporalDiffHellActive = false,
-        tightropeTrigger = false,
-        wallDirection: 1 | -1 = direction
+        tightropeTrigger = false
     ): void
     {
         const s = this.scene;
         const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
+        const horizontalSign = this.getHorizontalSignTowardRival();
 
-        // Tightrope Walking: desde zona roja de una pared hacia la zona roja opuesta.
-        // Guarda la dirección previa para restaurarla al pasar la línea central.
+        // Tightrope Walking: caso especial de la zona roja. La bola se pega a
+        // la red y "camina" por ella antes de salir hacia el rival.
         if (tightropeTrigger)
         {
-            this.tightropeSavedVx = body.velocity.x;
-            this.tightropeSavedVy = body.velocity.y;
-            this.tightropeTravelDirY = wallDirection;
-
-            const targetX = BallPhysics.TIGHTROPE_ZONE_CENTER_X;
-            const targetY = wallDirection === 1 ? (GAME_HEIGHT - BALL_RADIUS) : BALL_RADIUS;
-            const dx = targetX - s.ball.x;
-            const dy = targetY - s.ball.y;
-            const dist = Math.max(1, Math.hypot(dx, dy));
-            body.setVelocity((dx / dist) * speed, (dy / dist) * speed);
-            this.tightropeInFlight = true;
+            this.pinkTrajectory.startWalk(s.ball, body, direction, horizontalSign);
             return;
         }
 
-        // Si venimos de un Tightrope en vuelo y llegamos a la pared opuesta,
-        // restauramos la dirección original previa al Tightrope.
-        if (this.tightropeInFlight)
-        {
-            body.setVelocity(this.tightropeSavedVx, this.tightropeSavedVy);
-            this.tightropeInFlight = false;
-            return;
-        }
+        // Cualquier otro rebote de pared termina la curva en curso.
+        this.pinkTrajectory.endCurve();
 
-        // Temporal Difference Hell: +/-15° fijo en rebote de pared.
+        // Temporal Difference Hell: la misma curva de Tightrope Walking pero en
+        // cada rebote de pared, mientras la última en golpear sea la rosa.
         if (temporalDiffHellActive && !s.tezukaZone.shouldApplyPhantomBounce())
         {
-            const baseAngle = Math.atan2(direction * Math.abs(body.velocity.y), body.velocity.x);
-            const delta = PhaserMath.DEG_TO_RAD * 15 * (Math.random() < 0.5 ? -1 : 1);
-            const nextAngle = baseAngle + delta;
-            body.setVelocity(Math.cos(nextAngle) * speed, Math.sin(nextAngle) * speed);
+            this.pinkTrajectory.startHellBounce(body, direction, horizontalSign);
             return;
         }
 
@@ -209,6 +207,15 @@ export class BallPhysics
         const newVx = body.velocity.x < 0 ? -newVxMag : newVxMag;
 
         body.setVelocity(newVx, direction * newVy);
+    }
+
+    /**
+     * Avanza el paseo sobre la red o la curva progresiva de la paleta rosa.
+     * Se llama una vez por frame desde Game.update, antes de updateWalls.
+     */
+    public updatePinkTrajectory (deltaMs: number): void
+    {
+        this.pinkTrajectory.update(deltaMs, this.scene.ball);
     }
 
     public checkForGoal (): void
@@ -255,21 +262,26 @@ export class BallPhysics
         s.iceAbilities.setLastBallHitter(player);
 
         // Pink abilities state
-        this.wallBounceSinceLastPaddleHit = false;
-        this.tightropeInFlight = false;
+        // Un nuevo golpe de paleta cancela cualquier curva o paseo en curso.
+        this.pinkTrajectory.cancel();
         const hitterIsPink = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'pink';
+        // Wonder Castle vuelve a estar disponible con cada golpe de la paleta
+        // rosa; los rebotes provocados por el rival lo desactivan.
+        if (hitterIsPink)
+        {
+            this.opponentWallBounce = false;
+        }
         if (this.isPinkAbilityActive())
         {
-            // Temporal Difference Hell: se cancela solo cuando el oponente toca la pelota
             if (hitterIsPink)
             {
-                s.setPinkTemporalDifferenceHellActive(true);
+                // Cada golpe de la paleta rosa rearma Tightrope Walking para el
+                // siguiente toque en zona roja.
                 s.setPinkTightropeWalkingActive(true);
             }
-            else
-            {
-                s.setPinkTemporalDifferenceHellActive(false);
-            }
+            // Temporal Difference Hell: curva en cada rebote de pared mientras
+            // la última en golpear haya sido la paleta rosa.
+            s.setPinkTemporalDifferenceHellActive(true);
             // Wonder Castle permanece activo mientras la paleta rosa esté activa;
             // el boost se aplica en InputController según rebotes de pared.
             s.setPinkWonderCastleActive(true);
@@ -344,7 +356,7 @@ export class BallPhysics
         if (isTannhauserServe)
         {
             s.iceAbilities.beginServe();
-            s.tannhauserServe.beginServe(s.ball.x, s.ball.y, angle);
+            // Efecto visual de Tannhäuser desactivado; se conserva solo la mecánica.
         }
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
@@ -512,8 +524,31 @@ export class BallPhysics
 
         s.serveInFlight = true;
         s.isServing = false;
-        this.tightropeInFlight = false;
-        this.wallBounceSinceLastPaddleHit = false;
+        this.pinkTrajectory.cancel();
+        this.opponentWallBounce = false;
+    }
+
+    /** Tannhäuser: boost de velocidad al golpear pared, sin efecto visual. */
+    private applyTannhauserWallBoost (): void
+    {
+        const s = this.scene;
+        if (!s.iceAbilities.isTannhauserServeActive())
+        {
+            return;
+        }
+
+        const body = s.ball.body as Phaser.Physics.Arcade.Body;
+        const speed = Math.hypot(body.velocity.x, body.velocity.y);
+        if (speed <= 0)
+        {
+            return;
+        }
+
+        const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        const boosted = Math.min(speed * 1.15, maxSpeed);
+        const scale = boosted / speed;
+        body.setVelocity(body.velocity.x * scale, body.velocity.y * scale);
+        s.currentBallSpeed = boosted;
     }
 
     public stopBall (): void
@@ -521,7 +556,7 @@ export class BallPhysics
         const s = this.scene;
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
         body.setVelocity(0, 0);
-        this.tightropeInFlight = false;
-        this.wallBounceSinceLastPaddleHit = false;
+        this.pinkTrajectory.cancel();
+        this.opponentWallBounce = false;
     }
 }

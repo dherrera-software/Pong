@@ -135,6 +135,14 @@ export class NavigationController {
             this.view.cursorArrow.setVisible(false);
         }
 
+        if (this.store.menuState === 'difficulty') {
+            this.view.difficultyHighlights.forEach((h, i) => {
+                const selected = i === this.store.selectedIndex;
+                h.setFillStyle(0xc8ff00, selected ? 0.10 : 0);
+                h.setStrokeStyle(1, 0xc8ff00, selected ? 0.35 : 0);
+            });
+        }
+
         if (this.store.menuState === 'matchType') {
             const hints = [
                 '1 MINUTE TIMED MATCH - HIGHEST SCORE WINS',
@@ -143,6 +151,11 @@ export class NavigationController {
                 'RETURN TO MAIN MENU'
             ];
             this.view.matchTypeHintText?.setText(hints[this.store.selectedIndex] ?? '');
+            this.view.matchTypeHighlights.forEach((h, i) => {
+                const selected = i === this.store.selectedIndex;
+                h.setFillStyle(0xc8ff00, selected ? 0.10 : 0);
+                h.setStrokeStyle(1, 0xc8ff00, selected ? 0.35 : 0);
+            });
         }
     }
 
@@ -173,13 +186,28 @@ export class NavigationController {
     }
 
     switchToDifficultyMenu(): void {
-        this.store.selectedIndex = 1; // Selecciona 'MEDIUM' por defecto
+        // Al volver atrás se conserva la dificultad ya elegida (MEDIUM por defecto).
+        const index = DIFFICULTIES.indexOf(this.store.selectedDifficulty);
+        this.store.selectedIndex = index >= 0 ? index : 1;
         this.showMenu('difficulty');
     }
 
     switchToMatchTypeMenu(): void {
-        this.store.selectedIndex = 0;
+        // Igual que en dificultad: el cursor recuerda el último modo elegido.
+        const index = MATCH_TYPES.indexOf(this.store.selectedMatchType);
+        this.store.selectedIndex = index >= 0 ? index : 0;
         this.showMenu('matchType');
+    }
+
+    /** ESC / botón atrás: retrocede un paso según el flujo actual. */
+    goBack(): void {
+        // En 1 jugador el modo de juego viene después de la dificultad.
+        if (this.store.menuState === 'matchType' && this.store.pendingMode === 'cpu') {
+            this.switchToDifficultyMenu();
+            return;
+        }
+
+        this.switchToMainMenu();
     }
 
     switchToPaddleSelectMenu(): void {
@@ -209,9 +237,11 @@ export class NavigationController {
 
         switch (index) {
             case 0: // 1 PLAYER
+                this.store.pendingMode = 'cpu';
                 this.switchToDifficultyMenu();
                 break;
             case 1: // 2 PLAYERS
+                this.store.pendingMode = 'local';
                 this.switchToMatchTypeMenu();
                 break;
             case 2: // SETTINGS
@@ -230,11 +260,24 @@ export class NavigationController {
 
         if (index === 3) // 'BACK'
         {
-            this.switchToMainMenu();
+            this.goBack();
             return;
         }
 
         this.store.selectedMatchType = MATCH_TYPES[index];
+
+        // En 1 jugador se empieza directamente: no hay selección de paletas
+        // (los skins se activan con los atajos secretos en partida).
+        if (this.store.pendingMode === 'cpu')
+        {
+            this.host.startGame({
+                mode: 'cpu',
+                matchType: this.store.selectedMatchType,
+                difficulty: this.store.selectedDifficulty
+            });
+            return;
+        }
+
         this.switchToPaddleSelectMenu();
     }
 
@@ -249,8 +292,8 @@ export class NavigationController {
             return;
         }
 
-        const chosenDifficulty = DIFFICULTIES[index];
-        this.host.startGame({ mode: 'cpu', difficulty: chosenDifficulty });
+        this.store.selectedDifficulty = DIFFICULTIES[index];
+        this.switchToMatchTypeMenu();
     }
 
     private selectSettingsItem(index: number): void {

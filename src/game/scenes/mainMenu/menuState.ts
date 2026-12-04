@@ -1,4 +1,4 @@
-import type { MatchType, PaddleSkin } from '../../types';
+import type { Difficulty, GameMode, MatchType, PaddleSkin } from '../../types';
 
 export type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | 'settings' | 'credits';
 
@@ -25,6 +25,9 @@ export interface MenuStateStore {
     selectedIndex: number;
     starting: boolean;
     selectedMatchType: MatchType;
+    /** Modo pendiente mientras se navega por dificultad/modo de juego. */
+    pendingMode: GameMode;
+    selectedDifficulty: Difficulty;
     p1SkinIndex: number;
     p2SkinIndex: number;
     p1Confirmed: boolean;

@@ -1,9 +1,9 @@
 export const ABILITIES = {
     ICE: {
         /** Número de cristales siempre activos en cancha */
-        CRYSTAL_COUNT: 5,
-        /** Radio de colisión del cristal (px) - aumentado un 30% */
-        CRYSTAL_RADIUS: 23.4,
+        CRYSTAL_COUNT: 7,
+        /** Radio de colisión del cristal (px) - 15% más pequeño que el tamaño anterior */
+        CRYSTAL_RADIUS: 20,
         /** Tiempo que el rival permanece congelado (ms) */
         FREEZE_DURATION_MS: 1000,
         /** Tiempo de retraso para regenerar los cristales tras romperse todos (ms) */
@@ -14,8 +14,8 @@ export const ABILITIES = {
         CRYSTAL_MIN_DIST_PADDLES: 100,
         /** Distancia mínima respecto a los bordes del campo */
         CRYSTAL_MIN_DIST_WALLS: 60,
-        /** Distancia mínima entre cristales */
-        CRYSTAL_MIN_DIST_BETWEEN: 90,
+        /** Distancia mínima entre cristales (centro a centro, en cualquier dirección) */
+        CRYSTAL_MIN_DIST_BETWEEN: 110,
         /** Zona central del campo donde se generan los cristales (mín X) */
         CRYSTAL_ZONE_X_MIN: 260,
         /** Zona central del campo donde se generan los cristales (máx X) */

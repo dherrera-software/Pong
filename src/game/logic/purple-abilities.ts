@@ -1,5 +1,3 @@
-import { ABILITIES } from '../config/abilities';
-
 export interface PurpleAbilitiesState {
     enabled: boolean;
     purplePlayer: 1 | 2 | null;
@@ -120,8 +118,8 @@ export class PurpleAbilitiesManager {
         this.state.habuPhase = 0;
     }
     public getShotOwner(): 1 | 2 | null { return this.state.shotOwner; }
-    public addHabuPhase(delta: number): number {
-        this.state.habuPhase += delta * ABILITIES.PURPLE.HABU_FREQUENCY;
+    public addHabuPhase(radians: number): number {
+        this.state.habuPhase += radians;
         return this.state.habuPhase;
     }
     public setHabuBase(vx: number, vy: number): void {

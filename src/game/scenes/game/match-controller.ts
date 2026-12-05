@@ -49,6 +49,7 @@ export class MatchController
         s.randomWhiteManager?.resetRound();
         s.yellow.resetRound();
         s.redAbilities.resetRound();
+        s.purpleAbilities.resetRound();
         s.red.clearBloodshotVisual();
         s.whiteHasHit = false;
         s.whitePendingAbility = null;
@@ -221,6 +222,7 @@ export class MatchController
         // El clon de Synchro no debe sobrevivir al final del punto.
         s.yellow.resetRound();
         s.redAbilities.onPointScored(scorer);
+        s.purpleAbilities.onPointScored();
         s.red.clearBloodshotVisual();
 
         if (s.isSuddenDeath)

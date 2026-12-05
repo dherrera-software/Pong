@@ -104,9 +104,22 @@ export const ABILITIES = {
         BLOODSHOT_PERM_MAX_STACKS: 3
     },
     PURPLE: {
-        HABU_AMPLITUDE: 900,
-        HABU_FREQUENCY: 0.035,
+        /** Radio (px) del bucle que dibuja el Habu. */
+        HABU_LOOP_RADIUS: 62,
+        /** Fuerza del bucle (>1 genera lazos; 2.0 da bucles amplios y redondos). */
+        HABU_LOOP_STRENGTH: 2.0,
+        /** Incremento de velocidad media al activar Habu. */
         HABU_SPEED_BOOST: 0.20,
+        /** Velocidad media máxima hacia el rival mientras Habu está activo. */
+        HABU_MAX_FORWARD_SPEED: 480,
+        /** Velocidad máxima permitida mientras Habu está activo. */
+        HABU_MAX_VELOCITY: 1600,
+        /** Puntos máximos de la estela dorada. */
+        HABU_TRAIL_POINTS: 120,
+        /** Color de la estela dorada del Habu. */
+        HABU_TRAIL_COLOR: 0xffc23d,
+        /** Color del núcleo brillante de la estela. */
+        HABU_TRAIL_CORE_COLOR: 0xfff3b0,
         SHUKUCHIHO_SPEED_BOOST: 0.30,
         BIG_BANG_RETURN_SLOW: 0.20
     }

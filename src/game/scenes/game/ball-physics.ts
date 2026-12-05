@@ -108,7 +108,7 @@ export class BallPhysics
             this.applyTannhauserWallBoost();
             this.applyKnuckleServeWallBounce(body);
             this.handleRedWallBounce();
-            s.purpleAbilities.endHabu();
+            this.cancelHabuOnWall(body, true);
             s.tezukaZone.registerWallHit();
             s.yellow.endMoonVolley();
             s.yellowAbilities.activateArmedSpin();
@@ -137,11 +137,35 @@ export class BallPhysics
             this.applyTannhauserWallBoost();
             this.applyKnuckleServeWallBounce(body);
             this.handleRedWallBounce();
-            s.purpleAbilities.endHabu();
+            this.cancelHabuOnWall(body, false);
             s.tezukaZone.registerWallHit();
             s.yellow.endMoonVolley();
             s.yellowAbilities.activateArmedSpin();
         }
+    }
+
+    /**
+     * El Habu pierde su efecto al tocar una pared. La bola vuelve a una
+     * trayectoria normal (dirección original del golpe) para que no quede
+     * rebotando en vertical ni salga del campo.
+     */
+    private cancelHabuOnWall (body: Phaser.Physics.Arcade.Body, top: boolean): void
+    {
+        const s = this.scene;
+        const hadHabu = s.purpleAbilities.isHabuActive() || s.purpleAbilities.isHabuArmed();
+        const base = s.purpleAbilities.getHabuBase();
+        s.purpleAbilities.endHabu();
+        if (!hadHabu || base.speed <= 0) return;
+
+        const speed = Math.min(base.speed, BALL_MAX_SPEED);
+        const dx = base.vx / base.speed;
+        let dy = base.vy / base.speed;
+        // Rebote vertical alejándose de la pared tocada.
+        if (top ? dy < 0 : dy > 0) {
+            dy = -dy;
+        }
+        body.setVelocity(dx * speed, dy * speed);
+        s.currentBallSpeed = speed;
     }
 
     private isPinkAbilityActive (): boolean

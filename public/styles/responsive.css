@@ -229,6 +229,7 @@
    ========================================================================== */
 body.is-desktop-device .touch-zone,
 body.is-desktop-device .touch-nav-overlay,
+body.is-desktop-device .touch-paddle-select-overlay,
 body.is-desktop-device .pause-btn-mobile,
 body.is-desktop-device .fullscreen-btn-mobile,
 body.is-desktop-device .orientation-lock {
@@ -240,6 +241,7 @@ body.is-desktop-device .orientation-lock {
 @media (hover: hover) and (pointer: fine) and (not (pointer: coarse)) {
     .touch-zone,
     .touch-nav-overlay,
+    .touch-paddle-select-overlay,
     .pause-btn-mobile,
     .fullscreen-btn-mobile,
     .orientation-lock {

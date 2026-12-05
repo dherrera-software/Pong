@@ -1,5 +1,25 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Selector móvil D-Pad + Habu con bucles dorados (2026-12-04)
+
+### Selector de paletas en móvil
+- **D-Pad 3×3 en los laterales:** los controles de P1/P2 pasan de una columna vertical con la fila `izquierda / READY / derecha` desbordada a una cuadrícula compacta `▲ / ◀ READY ▶ / ▼`. El botón `READY` ocupa el centro.
+- **Sin estilos inline:** se eliminó `style="display:flex..."` de `.touch-paddle-middle-row` en `index.html`; ahora `display: contents` deja que sus botones entren en la cuadrícula.
+- **Sin tapar el roster:** botones de `clamp(34px, 11vh, 52px)`, anclados a los laterales y centrados verticalmente. Verificado en `844×390`: P1 termina en x≈143 y el primer slot del roster empieza en x≈293; P2 simétrico. Las flechas izquierda/derecha ya no se recortan y la segunda fila del roster queda visible.
+- **Desktop:** `.touch-paddle-select-overlay` añadido a las reglas que ocultan controles táctiles.
+
+### Habu (paleta morada)
+- **Trayectoria de bucles reales:** se sustituye la oscilación sinusoidal por una **cicloide prolata**. La componente longitudinal llega a invertirse y genera lazos; la perpendicular dibuja el bucle. Parámetros en `ABILITIES.PURPLE`: `HABU_LOOP_RADIUS = 62`, `HABU_LOOP_STRENGTH = 2.0`, `HABU_MAX_FORWARD_SPEED = 480`, `HABU_MAX_VELOCITY = 1600`.
+- **Estela dorada persistente:** `PurpleController` dibuja un `Graphics` con dos pasadas (halo ancho + núcleo brillante) y un halo alrededor de la bola, con degradado hacia la cabeza. Colores `0xffc23d` / `0xfff3b0`, hasta 120 puntos.
+- **Velocidad máxima temporal:** al activarse el Habu se sube `body.setMaxVelocity` a `HABU_MAX_VELOCITY`; al terminar se restaura a `BALL_MAX_SPEED * 1.2`.
+- **Fin del Habu en pared:** `cancelHabuOnWall()` refleja la dirección base del golpe y normaliza la velocidad, evitando que la bola quede rebotando en vertical o salga del campo.
+- **Bola que “desaparecía”:** causa raíz corregida. El estado morado no se reiniciaba al anotar; un Habu activo se heredaba en el saque siguiente. Ahora `MatchController` llama a `purpleAbilities.resetRound()` en `startCountdown` y `purpleAbilities.onPointScored()` en `scorePoint`, y `updateHabu` cancela cualquier Habu durante `serveInFlight`.
+
+### Verificación
+- `npx tsc --noEmit` ✅.
+- Captura móvil `844×390`: D-Pads laterales sin solapar roster; ambas filas visibles; `READY` legible ✅.
+- Probe Playwright de Habu: activación al cruzar el centro, 2 bucles dorados visibles, fin en pared/paleta, `maxVelocity` restaurado y saque posterior limpio y visible ✅.
+
 ## Selector táctil de paletas en 1 Player (solo móvil) (2026-12-04)
 
 ### Cambios

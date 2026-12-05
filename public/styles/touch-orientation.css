@@ -85,20 +85,26 @@
     display: none !important;
 }
 
+/* D-Pad compacto (3x3) anclado en la zona lateral. El botón READY ocupa
+   el centro, de modo que los cuatro cursores y la confirmación caben en una
+   cuadrícula pequeña que nunca tapa el roster central. */
 .touch-paddle-p1-controls,
 .touch-paddle-p2-controls {
+    --pad-btn: clamp(34px, 11vh, 52px);
     position: fixed;
     top: 0;
     bottom: 0;
-    width: var(--black-zone-w);
-    display: flex;
-    flex-direction: column;
+    width: auto;
+    display: grid;
+    grid-template-columns: repeat(3, var(--pad-btn));
+    grid-template-rows: repeat(3, var(--pad-btn));
+    gap: 4px;
+    align-content: center;
     justify-content: center;
-    align-items: center;
-    gap: 16px;
-    padding: 24px 8px;
+    padding: 0 6px;
     box-sizing: border-box;
     pointer-events: none;
+    touch-action: none;
 }
 
 .touch-paddle-p1-controls {
@@ -107,6 +113,73 @@
 
 .touch-paddle-p2-controls {
     right: 0;
+}
+
+/* La fila central se disuelve en la cuadrícula: izquierda / READY / derecha
+   pasan a ser celdas directas del D-Pad. */
+.touch-paddle-middle-row {
+    display: contents;
+}
+
+.touch-paddle-p1-controls .touch-arrow-btn--up,
+.touch-paddle-p2-controls .touch-arrow-btn--up {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.touch-paddle-p1-controls .touch-arrow-btn--left,
+.touch-paddle-p2-controls .touch-arrow-btn--left {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.touch-paddle-p1-controls .touch-arrow-btn--right,
+.touch-paddle-p2-controls .touch-arrow-btn--right {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.touch-paddle-p1-controls .touch-arrow-btn--down,
+.touch-paddle-p2-controls .touch-arrow-btn--down {
+    grid-column: 2;
+    grid-row: 3;
+}
+
+.touch-paddle-p1-controls .touch-paddle-confirm-btn,
+.touch-paddle-p2-controls .touch-paddle-confirm-btn {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+/* Botones del selector: tamaño compacto y sin desbordar la columna lateral. */
+.touch-paddle-select-overlay .touch-arrow-btn {
+    width: var(--pad-btn);
+    height: var(--pad-btn);
+    min-width: 0;
+    max-width: none;
+    border-width: 2px;
+    border-radius: 8px;
+    background: rgba(12, 16, 24, 0.78);
+}
+
+.touch-paddle-select-overlay .touch-arrow-btn svg {
+    width: 58%;
+    height: 58%;
+}
+
+.touch-paddle-select-overlay .touch-paddle-confirm-btn {
+    width: var(--pad-btn);
+    height: var(--pad-btn);
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border-width: 2px;
+    border-radius: 8px;
+    font-size: clamp(5px, 1.6vh, 9px);
+    letter-spacing: 0;
+    line-height: 1.1;
+    white-space: nowrap;
+    background: rgba(12, 16, 24, 0.85);
 }
 
 .touch-paddle-confirm-btn {

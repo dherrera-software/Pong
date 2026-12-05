@@ -91,9 +91,21 @@
                         <polygon points="32,14 54,50 10,50" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
                     </svg>
                 </button>
-                <button type="button" id="paddle-btn-p1-confirm" class="touch-paddle-confirm-btn touch-paddle-confirm-btn--p1" aria-label="Jugador 1 Confirmar Paleta">
+                <div class="touch-paddle-middle-row" style="display:flex;gap:8px;align-items:center;justify-content:center;">
+                    <button type="button" id="paddle-btn-p1-left" class="touch-arrow-btn touch-arrow-btn--left" aria-label="Jugador 1 izquierda">
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            <polygon points="14,32 50,10 50,54" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <button type="button" id="paddle-btn-p1-confirm" class="touch-paddle-confirm-btn touch-paddle-confirm-btn--p1" aria-label="Jugador 1 Confirmar Paleta">
                     <span class="touch-paddle-confirm-text">READY</span>
                 </button>
+                    <button type="button" id="paddle-btn-p1-right" class="touch-arrow-btn touch-arrow-btn--right" aria-label="Jugador 1 derecha">
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            <polygon points="50,32 14,10 14,54" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
                 <button type="button" id="paddle-btn-p1-down" class="touch-arrow-btn touch-arrow-btn--down" aria-label="Jugador 1 Paleta Siguiente">
                     <svg viewBox="0 0 64 64" aria-hidden="true">
                         <polygon points="32,50 54,14 10,14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -108,9 +120,21 @@
                         <polygon points="32,14 54,50 10,50" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
                     </svg>
                 </button>
-                <button type="button" id="paddle-btn-p2-confirm" class="touch-paddle-confirm-btn touch-paddle-confirm-btn--p2" aria-label="Jugador 2 Confirmar Paleta">
+                <div class="touch-paddle-middle-row" style="display:flex;gap:8px;align-items:center;justify-content:center;">
+                    <button type="button" id="paddle-btn-p2-left" class="touch-arrow-btn touch-arrow-btn--left" aria-label="Jugador 2 izquierda">
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            <polygon points="14,32 50,10 50,54" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <button type="button" id="paddle-btn-p2-confirm" class="touch-paddle-confirm-btn touch-paddle-confirm-btn--p2" aria-label="Jugador 2 Confirmar Paleta">
                     <span class="touch-paddle-confirm-text">READY</span>
                 </button>
+                    <button type="button" id="paddle-btn-p2-right" class="touch-arrow-btn touch-arrow-btn--right" aria-label="Jugador 2 derecha">
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            <polygon points="50,32 14,10 14,54" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
                 <button type="button" id="paddle-btn-p2-down" class="touch-arrow-btn touch-arrow-btn--down" aria-label="Jugador 2 Paleta Siguiente">
                     <svg viewBox="0 0 64 64" aria-hidden="true">
                         <polygon points="32,50 54,14 10,14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -147,6 +171,7 @@
                     <polygon points="32,14 54,50 10,50" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
                 </svg>
             </button>
+            <div id="touch-right-paddle-label" class="touch-paddle-badge" aria-live="polite" hidden>NULL</div>
             <button type="button" id="game-btn-p2-down" class="touch-arrow-btn touch-arrow-btn--down" aria-label="Jugador 2 Abajo">
                 <svg viewBox="0 0 64 64" aria-hidden="true">
                     <polygon points="32,50 54,14 10,14" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>

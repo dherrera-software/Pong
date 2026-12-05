@@ -3,6 +3,10 @@
  * Extraído de touch-controls.ts para cumplir el límite de 500 líneas por archivo.
  */
 
+import type { CpuPaddleChoice } from '../types';
+
+export type RightTouchZoneMode = 'player2' | 'paddle-selector';
+
 export interface TouchControlCallbacks {
     /** Se llama cuando se debe pausar el juego (overlay vertical o botón pausa). */
     onPause: () => void;
@@ -10,6 +14,12 @@ export interface TouchControlCallbacks {
     onResume: () => void;
     /** Se llama cuando cambia el estado de entrada táctil de un jugador. */
     onTouchInput: (player: 1 | 2, up: boolean, down: boolean) => void;
+    /** Modo de la zona derecha en-game: controles P2 (2P) o selector de paleta (1P). */
+    rightZoneMode?: RightTouchZoneMode;
+    /** Paleta inicial mostrada en el selector móvil (modo 1P). */
+    initialCpuPaddle?: CpuPaddleChoice;
+    /** Se llama al pulsar arriba/abajo en el selector de paleta móvil (modo 1P). */
+    onPaddleCycle?: (direction: -1 | 1) => void;
 }
 
 export type NavDirection = 'up' | 'down' | 'left' | 'right';
@@ -21,9 +31,9 @@ export interface NavigationCallbacks {
 }
 
 export interface PaddleSelectCallbacks {
-    onP1Navigate: (direction: 1 | -1) => void;
+    onP1Navigate: (dx: -1 | 0 | 1, dy: -1 | 0 | 1) => void;
     onP1Confirm: () => void;
-    onP2Navigate: (direction: 1 | -1) => void;
+    onP2Navigate: (dx: -1 | 0 | 1, dy: -1 | 0 | 1) => void;
     onP2Confirm: () => void;
     onBack: () => void;
 }
@@ -41,6 +51,8 @@ export const touchUiState = {
     navInitialized: false,
     paddleSelectInitialized: false,
     touchArmedForFullscreen: false,
+    rightZoneMode: 'player2' as RightTouchZoneMode,
+    cpuPaddle: 'null' as CpuPaddleChoice,
     touchState: {
         p1: { up: false, down: false },
         p2: { up: false, down: false },

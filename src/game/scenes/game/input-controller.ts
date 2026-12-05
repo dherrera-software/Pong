@@ -1,19 +1,52 @@
 import type { GameScene } from './scene-api';
 import { combineInputs, updatePlayerPaddle } from '../../ui/player-controls';
+import { ABILITIES } from '../../config/abilities';
 
-/** Traducción de teclado + táctil a movimiento de paletas (incluye congelación). */
+/** Traducción de teclado + táctil a movimiento de paletas (incluye congelación/buffs/stun). */
 export class InputController
 {
     constructor (private readonly scene: GameScene)
     {
     }
 
+    private getShukuchihoBoost(player: 1 | 2, dir: -1 | 0 | 1): number {
+        const s = this.scene;
+        const purplePlayer = s.purpleAbilities.getPurplePlayer();
+        if (!s.purpleAbilities.isEnabled() || purplePlayer !== player) return 1;
+        if (!s.purpleAbilities.isShukuchihoReady()) {
+            // si no está lista, reset dir cuando suelta
+            if (dir === 0) s.purpleAbilities.setShukuchihoDir(0);
+            return 1;
+        }
+
+        const prev = s.purpleAbilities.getShukuchihoDir();
+        if (dir === 0) {
+            // soltar no cancela, pero no da boost
+            return 1;
+        }
+        if (prev === 0) {
+            s.purpleAbilities.setShukuchihoDir(dir);
+            return 1 + ABILITIES.PURPLE.SHUKUCHIHO_SPEED_BOOST;
+        }
+        if (prev === dir) {
+            return 1 + ABILITIES.PURPLE.SHUKUCHIHO_SPEED_BOOST;
+        }
+        // Cambió dirección mientras mantenía => cancela hasta próximo retorno del adversario.
+        s.purpleAbilities.cancelShukuchiho();
+        return 1;
+    }
+
     public updatePaddles (delta: number): void
     {
         const s = this.scene;
+        const now = s.time.now;
+        s.redAbilities.clearExpiredStun(now);
+
         const wonderBoost = s.isPinkWonderCastleBoostActive();
-        const p1Boost = wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1;
-        const p2Boost = wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1;
+        const redBoostP1 = s.paddleSkinP1 === 'red' && s.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1;
+        const redBoostP2 = s.paddleSkinP2 === 'red' && s.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1;
+        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * s.redAbilities.getOpponentSlowMultiplier(1);
+        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * s.redAbilities.getOpponentSlowMultiplier(2);
 
         if (s.mode === 'cpu')
         {
@@ -22,8 +55,19 @@ export class InputController
                 s.keys.DOWN.isDown || s.keys.S.isDown,
                 s.touchInput.p1
             );
-            updatePlayerPaddle(s.leftPaddle, p1.up, p1.down, p1Boost);
-            s.cpuAI?.update(delta, s.ball, s.currentBallSpeed);
+            const p1Dir = (p1.down ? 1 : 0) + (p1.up ? -1 : 0) as -1 | 0 | 1;
+            const shukuP1 = this.getShukuchihoBoost(1, p1Dir);
+            const p1Stunned = s.redAbilities.isStunned(1, now);
+            updatePlayerPaddle(s.leftPaddle, p1Stunned ? false : p1.up, p1Stunned ? false : p1.down, p1BoostBase * shukuP1);
+
+            const p2Stunned = s.redAbilities.isStunned(2, now);
+            s.cpuAI?.setSpeedMultiplier(s.redAbilities.getOpponentSlowMultiplier(2));
+            if (p2Stunned) {
+                const body = s.rightPaddle.body as Phaser.Physics.Arcade.Body;
+                body.setVelocityY(0);
+            } else {
+                s.cpuAI?.update(delta, s.ball, s.currentBallSpeed);
+            }
         }
         else
         {
@@ -39,11 +83,16 @@ export class InputController
             );
 
             const frozenPlayer = s.iceAbilities.isFrozen() ? s.iceAbilities.getFrozenPlayer() : null;
-            const p1Frozen = frozenPlayer === 1;
-            const p2Frozen = frozenPlayer === 2;
+            const p1Blocked = frozenPlayer === 1 || s.redAbilities.isStunned(1, now);
+            const p2Blocked = frozenPlayer === 2 || s.redAbilities.isStunned(2, now);
 
-            updatePlayerPaddle(s.leftPaddle, p1Frozen ? false : p1.up, p1Frozen ? false : p1.down, p1Boost);
-            updatePlayerPaddle(s.rightPaddle, p2Frozen ? false : p2.up, p2Frozen ? false : p2.down, p2Boost);
+            const p1Dir = (p1.down ? 1 : 0) + (p1.up ? -1 : 0) as -1 | 0 | 1;
+            const p2Dir = (p2.down ? 1 : 0) + (p2.up ? -1 : 0) as -1 | 0 | 1;
+            const shukuP1 = this.getShukuchihoBoost(1, p1Blocked ? 0 : p1Dir);
+            const shukuP2 = this.getShukuchihoBoost(2, p2Blocked ? 0 : p2Dir);
+
+            updatePlayerPaddle(s.leftPaddle, p1Blocked ? false : p1.up, p1Blocked ? false : p1.down, p1BoostBase * shukuP1);
+            updatePlayerPaddle(s.rightPaddle, p2Blocked ? false : p2.up, p2Blocked ? false : p2.down, p2BoostBase * shukuP2);
         }
     }
 }

@@ -48,6 +48,8 @@ export class MatchController
         s.tannhauserServe.endServe();
         s.randomWhiteManager?.resetRound();
         s.yellow.resetRound();
+        s.redAbilities.resetRound();
+        s.red.clearBloodshotVisual();
         s.whiteHasHit = false;
         s.whitePendingAbility = null;
         this.tezuka.updatePaddleVisuals();
@@ -218,6 +220,8 @@ export class MatchController
 
         // El clon de Synchro no debe sobrevivir al final del punto.
         s.yellow.resetRound();
+        s.redAbilities.onPointScored(scorer);
+        s.red.clearBloodshotVisual();
 
         if (s.isSuddenDeath)
         {

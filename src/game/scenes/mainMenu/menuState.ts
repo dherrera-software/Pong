@@ -5,14 +5,17 @@ export type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | '
 export const MATCH_TYPES: MatchType[] = ['classic', 'best_of_3', 'tennis'];
 
 /** Orden de las paletas en la pantalla de selección. */
-export const PADDLE_SKINS: PaddleSkin[] = ['white', 'green', 'cyan', 'yellow', 'pink'];
+export const PADDLE_SKINS: PaddleSkin[] = ['white', 'green', 'cyan', 'yellow', 'pink', 'purple', 'orange', 'red'];
 
 export const PADDLE_SKIN_LABELS: Record<PaddleSkin, string> = {
     white: 'WHITE',
     green: 'GREEN',
     cyan: 'CYAN',
     yellow: 'YELLOW',
-    pink: 'PINK'
+    pink: 'PINK',
+    purple: 'PURPLE',
+    orange: 'ORANGE',
+    red: 'RED'
 };
 
 export const SETTINGS_MUSIC = 0;

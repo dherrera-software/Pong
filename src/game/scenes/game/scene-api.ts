@@ -2,6 +2,8 @@ import type { TezukaZoneManager } from '../../logic/tezuka-zone';
 import type { IceAbilitiesManager } from '../../logic/ice-abilities';
 import type { RandomWhitePaddleManager, WhitePaddleAbility } from '../../logic/random-white-paddle';
 import type { YellowAbilitiesManager } from '../../logic/yellow-abilities';
+import type { RedAbilitiesManager } from '../../logic/red-abilities';
+import type { PurpleAbilitiesManager } from '../../logic/purple-abilities';
 import type { PaddleKiAura } from '../../effects/paddle-aura';
 import type { TezukaCycloneEffect } from '../../effects/tezuka-cyclone';
 import type { WorldOfIceEffect } from '../../effects/world-of-ice';
@@ -15,6 +17,8 @@ import type { GameMode, MatchType, PaddleSkin } from '../../types';
 import type { PaddleAI } from '../../ai/PaddleAI';
 import type { createPlayerControls } from '../../ui/player-controls';
 import type { YellowController } from './yellow-controller';
+import type { RedController } from './red-controller';
+import type { PurpleController } from './purple-controller';
 
 /**
  * Superficie mínima de la escena `Game` que consumen los controladores extraídos.
@@ -53,6 +57,12 @@ export interface GameScene extends Phaser.Scene
     spinServe: SpinServeEffect;
     synchroClone: SynchroCloneEffect;
     yellow: YellowController;
+
+    redAbilities: RedAbilitiesManager;
+    red: RedController;
+
+    purpleAbilities: PurpleAbilitiesManager;
+    purple: PurpleController;
 
     randomWhiteManager: RandomWhitePaddleManager;
     whiteHasHit: boolean;

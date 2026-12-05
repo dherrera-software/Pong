@@ -1,3 +1,6 @@
+import { CPU_PADDLE_CHOICES } from '../../config/abilities';
+import type { CpuPaddleChoice } from '../../types';
+import { updateRightTouchPaddleLabel } from '../../ui/touch-controls';
 import { getCyanIcePlayer } from './ice-ownership';
 import type { GameScene } from './scene-api';
 import type { WhitePaddleAbility } from '../../logic/random-white-paddle';
@@ -9,60 +12,145 @@ export class AbilityController
     {
     }
 
-    public toggleEasterEggTezuka (): void
+    /** Devuelve la paleta activa actualmente para P1 en modo 1 Player. */
+    public getCurrentCpuPaddle (): CpuPaddleChoice
+    {
+        const s = this.scene;
+        if (s.randomWhiteManager?.isEnabled()) return 'white';
+        if (s.tezukaZone.isEnabled(1) || s.paddleSkinP1 === 'green') return 'green';
+        if (s.iceAbilities.isEnabled() || s.paddleSkinP1 === 'cyan') return 'cyan';
+        if (s.yellowAbilities.isEnabled() || s.paddleSkinP1 === 'yellow') return 'yellow';
+        if (s.paddleSkinP1 === 'pink') return 'pink';
+        if (s.paddleSkinP1 === 'purple') return 'purple';
+        if (s.paddleSkinP1 === 'orange') return 'orange';
+        if (s.paddleSkinP1 === 'red') return 'red';
+        return 'null';
+    }
+
+    /** Cicla entre las paletas disponibles en modo 1 Player (móvil). */
+    public cycleCpuPaddle (direction: -1 | 1): CpuPaddleChoice
+    {
+        const current = this.getCurrentCpuPaddle();
+        const index = CPU_PADDLE_CHOICES.indexOf(current);
+        const nextIndex = (index + direction + CPU_PADDLE_CHOICES.length) % CPU_PADDLE_CHOICES.length;
+        const next = CPU_PADDLE_CHOICES[nextIndex];
+        this.selectCpuPaddle(next);
+        return next;
+    }
+
+    /** Activa una paleta específica para P1 en modo 1 Player, limpiando la anterior. */
+    public selectCpuPaddle (choice: CpuPaddleChoice): void
     {
         const s = this.scene;
         if (s.mode !== 'cpu' || s.isGameOver) return;
-        const current = s.tezukaZone.isEnabled(1);
-        const next = !current;
-        s.tezukaZone.setEnabled(1, next);
-        s.tezukaPlayer = next ? 1 : null;
-        if (next) {
-            this.deactivateYellowPaddle();
-            this.disableWhiteRandom();
-            s.paddleSkinP1 = 'green';
-            s.paddleKiAuraP1.setSkin('green');
-            // Si Tezuka se activa, desactivamos hielo para evitar conflicto de paleta
-            s.iceAbilities.setEnabled(false);
-            s.icePlayer = null;
-            s.worldOfIce.clear();
-        } else {
-            s.paddleSkinP1 = 'white';
-            s.paddleKiAuraP1.setSkin('white');
-            s.tezukaCyclone.clearZone();
+
+        this.clearAllP1Abilities();
+
+        switch (choice)
+        {
+            case 'white':
+            {
+                s.randomWhiteManager?.setEnabled(true, 1);
+                s.paddleSkinP1 = 'white';
+                s.paddleKiAuraP1.setSkin('white');
+                s.whiteHasHit = false;
+                s.whitePendingAbility = null;
+                const firstHitter: 1 | 2 = s.nextServeDirection === 1 ? 2 : 1;
+                const initial = s.randomWhiteManager?.prepareForServe(firstHitter) ?? 'none';
+                this.applyWhitePaddleAbility(initial);
+                break;
+            }
+            case 'green':
+                s.tezukaZone.setEnabled(1, true);
+                s.tezukaPlayer = 1;
+                s.paddleSkinP1 = 'green';
+                s.paddleKiAuraP1.setSkin('green');
+                break;
+            case 'cyan':
+                s.iceAbilities.setEnabled(true);
+                s.icePlayer = 1;
+                s.paddleSkinP1 = 'cyan';
+                s.paddleKiAuraP1.setSkin('cyan');
+                s.iceAbilities.ensureCrystals(
+                    s.ball.x,
+                    s.ball.y,
+                    s.leftPaddle.x,
+                    s.leftPaddle.y,
+                    s.rightPaddle.x,
+                    s.rightPaddle.y
+                );
+                break;
+            case 'yellow':
+                s.yellow.setEnabled(true, 1);
+                s.paddleSkinP1 = 'yellow';
+                s.paddleKiAuraP1.setSkin('yellow');
+                break;
+            case 'pink':
+                s.paddleSkinP1 = 'pink';
+                s.paddleKiAuraP1.setSkin('pink');
+                s.setPinkWonderCastleActive(true);
+                s.setPinkTightropeWalkingActive(true);
+                s.setPinkTemporalDifferenceHellActive(true);
+                break;
+            case 'purple':
+                s.paddleSkinP1 = 'purple';
+                s.paddleKiAuraP1.setSkin('purple');
+                s.purpleAbilities.setEnabled(true, 1);
+                break;
+            case 'orange':
+                s.paddleSkinP1 = 'orange';
+                s.paddleKiAuraP1.setSkin('orange');
+                break;
+            case 'red':
+                s.paddleSkinP1 = 'red';
+                s.paddleKiAuraP1.setSkin('red');
+                s.redAbilities.setEnabled(true, 1);
+                break;
+            case 'null':
+            default:
+                s.paddleSkinP1 = 'white';
+                s.paddleKiAuraP1.setSkin('white');
+                break;
         }
+
+        updateRightTouchPaddleLabel(choice);
+    }
+
+    private toggleCpuPaddle (target: CpuPaddleChoice): void
+    {
+        if (this.scene.mode !== 'cpu' || this.scene.isGameOver) return;
+        const current = this.getCurrentCpuPaddle();
+        this.selectCpuPaddle(current === target ? 'null' : target);
+    }
+
+    private clearAllP1Abilities (): void
+    {
+        const s = this.scene;
+        this.disableWhiteRandom();
+        this.deactivateYellowPaddle();
+        s.tezukaZone.setEnabled(1, false);
+        s.tezukaPlayer = null;
+        s.tezukaCyclone.clearZone();
+        s.iceAbilities.setEnabled(false);
+        s.icePlayer = null;
+        s.worldOfIce.clear();
+        s.tannhauserServe.clear();
+        s.setPinkWonderCastleActive(false);
+        s.setPinkTightropeWalkingActive(false);
+        s.setPinkTemporalDifferenceHellActive(false);
+        s.redAbilities.resetStates();
+        s.red.clearBloodshotVisual();
+        s.purpleAbilities.resetStates();
+    }
+
+    public toggleEasterEggTezuka (): void
+    {
+        this.toggleCpuPaddle('green');
     }
 
     public toggleEasterEggIce (): void
     {
-        const s = this.scene;
-        if (s.mode !== 'cpu' || s.isGameOver) return;
-        const current = s.iceAbilities.isEnabled();
-        const next = !current;
-        s.iceAbilities.setEnabled(next);
-        s.icePlayer = next ? 1 : null;
-        if (next) {
-            this.deactivateYellowPaddle();
-            this.disableWhiteRandom();
-            s.paddleSkinP1 = 'cyan';
-            s.paddleKiAuraP1.setSkin('cyan');
-            s.iceAbilities.ensureCrystals(
-                s.ball.x,
-                s.ball.y,
-                s.leftPaddle.x,
-                s.leftPaddle.y,
-                s.rightPaddle.x,
-                s.rightPaddle.y
-            );
-            // Si Hielo se activa, desactivamos Tezuka para P1
-            s.tezukaZone.setEnabled(1, false);
-            s.tezukaPlayer = null;
-            s.tezukaCyclone.clearZone();
-        } else {
-            s.paddleSkinP1 = 'white';
-            s.paddleKiAuraP1.setSkin('white');
-            s.worldOfIce.clear();
-        }
+        this.toggleCpuPaddle('cyan');
     }
 
     /** Desactiva la paleta amarilla si estaba activa (atajos T/K en 1P). */
@@ -80,98 +168,37 @@ export class AbilityController
      */
     public toggleEasterEggYellow (): void
     {
-        const s = this.scene;
-        if (s.mode !== 'cpu' || s.isGameOver) return;
-
-        const next = !s.yellowAbilities.isEnabled();
-        s.yellow.setEnabled(next, 1);
-
-        if (next) {
-            s.paddleSkinP1 = 'yellow';
-            s.paddleKiAuraP1.setSkin('yellow');
-
-            // La amarilla sustituye las habilidades de Tezuka/Hielo/Blanca de P1.
-            s.tezukaZone.setEnabled(1, false);
-            s.tezukaPlayer = null;
-            s.tezukaCyclone.clearZone();
-            s.iceAbilities.setEnabled(false);
-            s.icePlayer = null;
-            s.worldOfIce.clear();
-            this.disableWhiteRandom();
-        } else {
-            s.paddleSkinP1 = 'white';
-            s.paddleKiAuraP1.setSkin('white');
-        }
+        this.toggleCpuPaddle('yellow');
     }
 
     /** Atajo R en 1 Jugador: alterna habilidades aleatorias de la paleta blanca para P1. */
     public toggleEasterEggWhite (): void
     {
-        const s = this.scene;
-        if (s.mode !== 'cpu' || s.isGameOver) return;
-
-        const next = !s.randomWhiteManager?.isEnabled();
-        if (next)
-        {
-            this.disableWhiteRandom();
-            s.randomWhiteManager?.setEnabled(true, 1);
-            s.paddleSkinP1 = 'white';
-            s.paddleKiAuraP1.setSkin('white');
-            s.whiteHasHit = false;
-            s.whitePendingAbility = null;
-
-            // Mutuamente excluyente con N/K/O/M.
-            s.tezukaZone.setEnabled(1, false);
-            s.tezukaPlayer = null;
-            s.tezukaCyclone.clearZone();
-            s.iceAbilities.setEnabled(false);
-            s.icePlayer = null;
-            s.worldOfIce.clear();
-            s.yellow.setEnabled(false, 1);
-
-            // Preparar habilidad para el punto actual.
-            const firstHitter: 1 | 2 = s.nextServeDirection === 1 ? 2 : 1;
-            const initial = s.randomWhiteManager?.prepareForServe(firstHitter) ?? 'none';
-            this.applyWhitePaddleAbility(initial);
-        }
-        else
-        {
-            this.disableWhiteRandom();
-            s.paddleSkinP1 = 'white';
-            s.paddleKiAuraP1.setSkin('white');
-        }
+        this.toggleCpuPaddle('white');
     }
 
     /** Atajo M en 1 Jugador: alterna la paleta rosa para P1 con sus 3 habilidades. */
     public toggleEasterEggPink (): void
     {
-        const s = this.scene;
-        if (s.mode !== 'cpu' || s.isGameOver) return;
+        this.toggleCpuPaddle('pink');
+    }
 
-        const isPink = s.paddleSkinP1 === 'pink';
-        if (!isPink) {
-            this.disableWhiteRandom();
-            s.yellow.setEnabled(false, 1);
-            s.tezukaZone.setEnabled(1, false);
-            s.tezukaPlayer = null;
-            s.tezukaCyclone.clearZone();
-            s.iceAbilities.setEnabled(false);
-            s.icePlayer = null;
-            s.worldOfIce.clear();
+    /** Atajo H en 1 Jugador: alterna la paleta morada para P1. */
+    public toggleEasterEggPurple (): void
+    {
+        this.toggleCpuPaddle('purple');
+    }
 
-            s.paddleSkinP1 = 'pink';
-            s.paddleKiAuraP1.setSkin('pink');
-            s.setPinkWonderCastleActive(true);
-            s.setPinkTightropeWalkingActive(true);
-            s.setPinkTemporalDifferenceHellActive(true);
-        }
-        else {
-            s.paddleSkinP1 = 'white';
-            s.paddleKiAuraP1.setSkin('white');
-            s.setPinkWonderCastleActive(false);
-            s.setPinkTightropeWalkingActive(false);
-            s.setPinkTemporalDifferenceHellActive(false);
-        }
+    /** Atajo I en 1 Jugador: alterna la paleta naranja para P1. */
+    public toggleEasterEggOrange (): void
+    {
+        this.toggleCpuPaddle('orange');
+    }
+
+    /** Atajo B en 1 Jugador: alterna la paleta roja para P1. */
+    public toggleEasterEggRed (): void
+    {
+        this.toggleCpuPaddle('red');
     }
 
     private disableWhiteRandom (): void
@@ -240,33 +267,24 @@ export class AbilityController
         // Limpiar la habilidad temporal de Tezuka del jugador blanco antes de
         // aplicar la nueva. El estado del rival nunca se toca.
         s.tezukaZone.setEnabled(whitePlayer, false);
+        s.tezukaZone.setPhantomBounceEnabled(whitePlayer, true);
         s.tezukaCyclone?.clearZone();
         s.tezukaPlayer = rivalSkin === 'green' ? rivalPlayer : null;
 
-        // Tezuka Zone/Phantom solo pueden activarse después de que la paleta
-        // blanca haya golpeado la pelota al menos una vez en el punto actual.
-        const isTezukaAbility = ability === 'tezuka_zone' || ability === 'tezuka_phantom';
+        // Tezuka Zone solo puede activarse después de que la paleta blanca
+        // haya golpeado la pelota al menos una vez en el punto actual.
+        const isTezukaAbility = ability === 'tezuka_zone';
         s.whitePendingAbility = isTezukaAbility && !s.whiteHasHit ? ability : null;
         if (s.whitePendingAbility) {
             return;
         }
 
         switch (ability) {
-            case 'tannhauser_serve':
-            case 'spin_serve':
-            case 'moon_volley':
-                // Habilidades de golpe/saque: BallPhysics las aplica al golpear.
-                break;
-
             case 'tezuka_zone':
                 s.tezukaPlayer = whitePlayer;
+                s.tezukaZone.setPhantomBounceEnabled(whitePlayer, false);
                 // La blanca está recibiendo: no pisar el golpe anterior de la verde.
                 s.tezukaZone.setZoneActive(whitePlayer, true, false);
-                break;
-
-            case 'tezuka_phantom':
-                s.tezukaPlayer = whitePlayer;
-                s.tezukaZone.setPhantomActive(whitePlayer, true, false);
                 break;
 
             case 'world_of_ice':
@@ -306,30 +324,21 @@ export class AbilityController
     /** Bloque de la paleta blanca dentro de `handlePaddleHit`. */
     public onWhitePaddleHit (
         player: 1 | 2,
-        paddle: Phaser.Physics.Arcade.Image,
-        whiteAbility: WhitePaddleAbility | 'none'
+        _paddle: Phaser.Physics.Arcade.Image,
+        _whiteAbility: WhitePaddleAbility | 'none'
     ): void
     {
         const s = this.scene;
         // La paleta blanca ya golpeó la pelota en este punto.
         s.whiteHasHit = true;
 
-        // Efecto visual de la Phantom en cada devolución de la paleta blanca.
-        if (whiteAbility === 'tezuka_phantom') {
-            s.tezukaCyclone.triggerPhantomBurst(paddle.x, paddle.y);
-            s.tezukaZone.setPhantomActive(player, true);
-        }
-
-        // Si Tezuka se eligió antes del primer golpe, se activa aquí.
+        // Si Tezuka Zone se eligió antes del primer golpe, se activa aquí.
         if (s.whitePendingAbility) {
             if (s.whitePendingAbility === 'tezuka_zone') {
                 s.tezukaPlayer = player;
+                s.tezukaZone.setPhantomBounceEnabled(player, false);
                 s.tezukaZone.setZoneActive(player, true);
             }
-            else if (s.whitePendingAbility === 'tezuka_phantom') {
-                s.tezukaZone.setPhantomActive(player, true);
-            }
-
             s.whitePendingAbility = null;
         }
     }

@@ -86,12 +86,16 @@ export function initPaddleSelectControls(): void {
     if (touchUiState.paddleSelectInitialized) return;
     touchUiState.paddleSelectInitialized = true;
 
-    bindNavButton('paddle-btn-p1-up', () => touchUiState.paddleSelectCallbacks?.onP1Navigate(-1));
-    bindNavButton('paddle-btn-p1-down', () => touchUiState.paddleSelectCallbacks?.onP1Navigate(1));
+    bindNavButton('paddle-btn-p1-up', () => touchUiState.paddleSelectCallbacks?.onP1Navigate(0, -1));
+    bindNavButton('paddle-btn-p1-down', () => touchUiState.paddleSelectCallbacks?.onP1Navigate(0, 1));
+    bindNavButton('paddle-btn-p1-left', () => touchUiState.paddleSelectCallbacks?.onP1Navigate(-1, 0));
+    bindNavButton('paddle-btn-p1-right', () => touchUiState.paddleSelectCallbacks?.onP1Navigate(1, 0));
     bindNavButton('paddle-btn-p1-confirm', () => touchUiState.paddleSelectCallbacks?.onP1Confirm());
 
-    bindNavButton('paddle-btn-p2-up', () => touchUiState.paddleSelectCallbacks?.onP2Navigate(-1));
-    bindNavButton('paddle-btn-p2-down', () => touchUiState.paddleSelectCallbacks?.onP2Navigate(1));
+    bindNavButton('paddle-btn-p2-up', () => touchUiState.paddleSelectCallbacks?.onP2Navigate(0, -1));
+    bindNavButton('paddle-btn-p2-down', () => touchUiState.paddleSelectCallbacks?.onP2Navigate(0, 1));
+    bindNavButton('paddle-btn-p2-left', () => touchUiState.paddleSelectCallbacks?.onP2Navigate(-1, 0));
+    bindNavButton('paddle-btn-p2-right', () => touchUiState.paddleSelectCallbacks?.onP2Navigate(1, 0));
     bindNavButton('paddle-btn-p2-confirm', () => touchUiState.paddleSelectCallbacks?.onP2Confirm());
 
     bindNavButton('paddle-btn-back', () => touchUiState.paddleSelectCallbacks?.onBack());

@@ -18,6 +18,7 @@ export class SpinServeEffect
     private readonly trail: TrailPoint[] = [];
     private active = false;
     private markerAngle = 0;
+    private color = ABILITIES.YELLOW.SPIN_COLOR;
 
     private static readonly MAX_TRAIL_POINTS = 16;
 
@@ -27,10 +28,11 @@ export class SpinServeEffect
         this.graphics.setDepth(7);
     }
 
-    public begin (x: number, y: number): void
+    public begin (x: number, y: number, color: number = ABILITIES.YELLOW.SPIN_COLOR): void
     {
         this.active = true;
         this.markerAngle = 0;
+        this.color = color;
         this.trail.length = 0;
         this.trail.push({ x, y });
         this.graphics.clear();
@@ -83,7 +85,7 @@ export class SpinServeEffect
     private draw (x: number, y: number): void
     {
         const g = this.graphics;
-        const color = ABILITIES.YELLOW.SPIN_COLOR;
+        const color = this.color;
 
         g.clear();
 

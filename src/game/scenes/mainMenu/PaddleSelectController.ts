@@ -8,6 +8,9 @@ import type { MenuDecorations } from './MenuDecorations';
 import type { PaddleSelectView } from './PaddleSelectView';
 
 const SKINS: PaddleSkin[] = PADDLE_SKINS;
+const COLS = 7;
+const ROWS = 2;
+const SLOT_COUNT = 14;
 
 export class PaddleSelectController {
     constructor(
@@ -19,17 +22,46 @@ export class PaddleSelectController {
         private onStartGame: (settings: GameSettings) => void
     ) {}
 
-    navigateP1(dir: number): void {
+    private moveIndex(current: number, dx: number, dy: number): number {
+        const row = Math.floor(current / COLS);
+        const col = current % COLS;
+        let nextRow = row + dy;
+        let nextCol = col + dx;
+        if (nextRow < 0) nextRow = ROWS - 1;
+        if (nextRow >= ROWS) nextRow = 0;
+        if (nextCol < 0) nextCol = COLS - 1;
+        if (nextCol >= COLS) nextCol = 0;
+        const next = nextRow * COLS + nextCol;
+        return next < SLOT_COUNT ? next : current;
+    }
+
+    private isSelectable(index: number): boolean {
+        return index >= 0 && index < SKINS.length;
+    }
+
+    navigateP1(dx: number, dy: number = 0): void {
         if (this.store.p1Confirmed) return;
+        let next = this.store.p1SkinIndex;
+        for (let i = 0; i < SLOT_COUNT; i++) {
+            next = this.moveIndex(next, dx, dy);
+            if (this.isSelectable(next)) break;
+        }
+        if (!this.isSelectable(next) || next === this.store.p1SkinIndex) return;
         playSfx(this.scene, 'button_hover');
-        this.store.p1SkinIndex = (this.store.p1SkinIndex + dir + SKINS.length) % SKINS.length;
+        this.store.p1SkinIndex = next;
         this.updateUI();
     }
 
-    navigateP2(dir: number): void {
+    navigateP2(dx: number, dy: number = 0): void {
         if (this.store.p2Confirmed) return;
+        let next = this.store.p2SkinIndex;
+        for (let i = 0; i < SLOT_COUNT; i++) {
+            next = this.moveIndex(next, dx, dy);
+            if (this.isSelectable(next)) break;
+        }
+        if (!this.isSelectable(next) || next === this.store.p2SkinIndex) return;
         playSfx(this.scene, 'button_hover');
-        this.store.p2SkinIndex = (this.store.p2SkinIndex + dir + SKINS.length) % SKINS.length;
+        this.store.p2SkinIndex = next;
         this.updateUI();
     }
 
@@ -108,7 +140,6 @@ export class PaddleSelectController {
 
         this.decorations.setAuraSkins(p1Skin, p2Skin);
 
-        // Actualizar textos y cursor P1
         this.view.p1OptionTexts.forEach((text, i) => {
             const isSelected = this.store.p1SkinIndex === i;
             if (this.store.p1Confirmed && isSelected) {
@@ -131,11 +162,10 @@ export class PaddleSelectController {
             this.view.p1CursorArrow.setColor(this.store.p1Confirmed ? '#00ff88' : '#00ffff');
         }
         if (this.view.p1ReadyText) {
-            this.view.p1ReadyText.setText(this.store.p1Confirmed ? 'CONFIRMED!' : 'READY: D / SPACE');
+            this.view.p1ReadyText.setText(this.store.p1Confirmed ? 'CONFIRMED!' : 'READY: SPACE');
             this.view.p1ReadyText.setColor(this.store.p1Confirmed ? '#00ff88' : '#888888');
         }
 
-        // Actualizar textos y cursor P2
         this.view.p2OptionTexts.forEach((text, i) => {
             const isSelected = this.store.p2SkinIndex === i;
             if (this.store.p2Confirmed && isSelected) {
@@ -162,7 +192,6 @@ export class PaddleSelectController {
             this.view.p2ReadyText.setColor(this.store.p2Confirmed ? '#00ff88' : '#888888');
         }
 
-        // Mensaje inferior o alerta de conflicto
         if (this.store.p1SkinIndex === this.store.p2SkinIndex) {
             this.view.simultaneousBottomPrompt?.setText('CANNOT CHOOSE THE SAME PADDLE STYLE!');
             this.view.simultaneousBottomPrompt?.setColor('#ff4d00');
@@ -187,7 +216,6 @@ export class PaddleSelectController {
     private checkBothPlayersReady(): void {
         if (this.store.p1Confirmed && this.store.p2Confirmed) {
             if (this.store.p1SkinIndex === this.store.p2SkinIndex) {
-                // Conflicto de elección idéntica
                 playSfx(this.scene, 'wall_bounce');
                 this.scene.cameras.main.shake(150, 0.008);
                 this.store.p2Confirmed = false;

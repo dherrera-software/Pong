@@ -3,6 +3,8 @@
  * Extraído de touch-controls.ts para cumplir el límite de 500 líneas por archivo.
  */
 
+import { CPU_PADDLE_LABELS } from '../config/abilities';
+import type { CpuPaddleChoice } from '../types';
 import { el, isTouchDevice, syncDeviceBodyClass, touchUiState, type TouchControlCallbacks } from './touch-shared';
 import { ensureMobileFullscreen, toggleFullscreen } from './touch-fullscreen';
 
@@ -15,6 +17,8 @@ function setupPlayerTouchZone(
     const upBtn = el(upBtnId);
     const downBtn = el(downBtnId);
     if (!upBtn || !downBtn) return;
+
+    let lastTouchTriggerAt = 0;
 
     const updateVisuals = (up: boolean, down: boolean) => {
         if (up) upBtn.classList.add('is-active');
@@ -42,12 +46,29 @@ function setupPlayerTouchZone(
             e.preventDefault();
             e.stopPropagation();
             ensureMobileFullscreen();
+
+            if (player === 2 && touchUiState.rightZoneMode === 'paddle-selector') {
+                const now = Date.now();
+                if (e.type === 'touchstart') {
+                    lastTouchTriggerAt = now;
+                } else if (e.type === 'mousedown' && now - lastTouchTriggerAt < 500) {
+                    return;
+                }
+                btn.classList.add('is-active');
+                touchUiState.gameCallbacks?.onPaddleCycle?.(isUp ? -1 : 1);
+                return;
+            }
+
             applyState(isUp, !isUp);
         };
 
         const stop = (e: Event) => {
             e.preventDefault();
             e.stopPropagation();
+            if (player === 2 && touchUiState.rightZoneMode === 'paddle-selector') {
+                btn.classList.remove('is-active');
+                return;
+            }
             applyState(false, false);
         };
 
@@ -64,9 +85,58 @@ function setupPlayerTouchZone(
     bindButton(downBtn, false);
 }
 
+/**
+ * Actualiza el indicador y color del selector móvil derecho en modo 1 Player.
+ */
+export function updateRightTouchPaddleLabel(choice: CpuPaddleChoice): void {
+    touchUiState.cpuPaddle = choice;
+    const rightZone = el('touch-zone-right');
+    const badge = el('touch-right-paddle-label');
+
+    if (rightZone && touchUiState.rightZoneMode === 'paddle-selector') {
+        rightZone.setAttribute('data-paddle', choice);
+    }
+    if (badge) {
+        badge.textContent = CPU_PADDLE_LABELS[choice];
+    }
+}
+
+function syncRightTouchZoneMode(): void {
+    const rightZone = el('touch-zone-right');
+    const upBtn = el('game-btn-p2-up');
+    const downBtn = el('game-btn-p2-down');
+    const badge = el('touch-right-paddle-label');
+
+    const isSelector = touchUiState.rightZoneMode === 'paddle-selector';
+    if (rightZone) {
+        rightZone.classList.toggle('touch-zone--selector', isSelector);
+        rightZone.setAttribute('aria-label', isSelector ? 'Selector de paleta' : 'Controles jugador 2');
+        if (isSelector) {
+            rightZone.setAttribute('data-paddle', touchUiState.cpuPaddle);
+        } else {
+            rightZone.removeAttribute('data-paddle');
+        }
+    }
+    if (upBtn) {
+        upBtn.setAttribute('aria-label', isSelector ? 'Paleta anterior' : 'Jugador 2 Arriba');
+    }
+    if (downBtn) {
+        downBtn.setAttribute('aria-label', isSelector ? 'Paleta siguiente' : 'Jugador 2 Abajo');
+    }
+    if (badge) {
+        badge.hidden = !isSelector;
+        if (isSelector) {
+            badge.textContent = CPU_PADDLE_LABELS[touchUiState.cpuPaddle];
+        }
+    }
+}
+
 export function initTouchControls(cb: TouchControlCallbacks): void {
     syncDeviceBodyClass();
     touchUiState.gameCallbacks = cb;
+    touchUiState.rightZoneMode = cb.rightZoneMode ?? 'player2';
+    touchUiState.cpuPaddle = cb.initialCpuPaddle ?? 'null';
+    syncRightTouchZoneMode();
 
     if (!isTouchDevice()) {
         hideTouchControls();
@@ -152,6 +222,7 @@ export function showTouchControls(): void {
     }
 
     initFullscreenButton();
+    syncRightTouchZoneMode();
     el('touch-zone-left')?.classList.add('is-visible');
     el('touch-zone-right')?.classList.add('is-visible');
     el('pause-btn-mobile')?.classList.add('is-visible');

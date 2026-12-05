@@ -12,6 +12,7 @@ export class PaddleAI
 {
     private targetY = GAME_HEIGHT / 2;
     private reactionTimer = 0;
+    private speedMultiplier = 1;
 
     constructor (
         private readonly paddle: Phaser.Physics.Arcade.Image,
@@ -79,14 +80,18 @@ export class PaddleAI
         return PhaserMath.Clamp(top + mirroredY, top, bottom);
     }
 
+    public setSpeedMultiplier(multiplier: number): void {
+        this.speedMultiplier = multiplier;
+    }
+
     private getMaxSpeed (ballSpeed: number): number
     {
         if (!this.config.speedFactor)
         {
-            return this.config.maxSpeed;
+            return this.config.maxSpeed * this.speedMultiplier;
         }
 
-        return Math.max(ballSpeed, BALL_BASE_SPEED) * this.config.speedFactor;
+        return Math.max(ballSpeed, BALL_BASE_SPEED) * this.config.speedFactor * this.speedMultiplier;
     }
 
     private moveTowards (targetY: number, maxSpeed: number): void

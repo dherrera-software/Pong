@@ -3,6 +3,8 @@ import { PaddleAI } from '../ai/PaddleAI';
 import { TezukaZoneManager } from '../logic/tezuka-zone';
 import { IceAbilitiesManager } from '../logic/ice-abilities';
 import { YellowAbilitiesManager } from '../logic/yellow-abilities';
+import { RedAbilitiesManager } from '../logic/red-abilities';
+import { PurpleAbilitiesManager } from '../logic/purple-abilities';
 import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { WorldOfIceEffect } from '../effects/world-of-ice';
@@ -21,7 +23,7 @@ import {
     GAME_WIDTH,
     RETRO_FONT
 } from '../config/gameplay';
-import type { Difficulty, GameMode, GameResult, GameSettings, MatchType, PaddleSkin } from '../types';
+import type { CpuPaddleChoice, Difficulty, GameMode, GameResult, GameSettings, MatchType, PaddleSkin } from '../types';
 import { bindFullscreenKey, createGameTextures, drawNeonGrid } from '../ui/neon';
 import { createHud, type HudElements } from '../ui/hud';
 import { createPauseMenu, type PauseMenu } from '../ui/pause-menu';
@@ -46,6 +48,8 @@ import { BallPhysics } from './game/ball-physics';
 import { MatchController } from './game/match-controller';
 import { InputController } from './game/input-controller';
 import { YellowController } from './game/yellow-controller';
+import { RedController } from './game/red-controller';
+import { PurpleController } from './game/purple-controller';
 
 export class Game extends Scene
 {
@@ -99,9 +103,13 @@ export class Game extends Scene
     private tannhauserServe!: TannhauserServeEffect;
 
     public yellowAbilities!: YellowAbilitiesManager;
+    public redAbilities!: RedAbilitiesManager;
+    public purpleAbilities!: PurpleAbilitiesManager;
     public spinServe!: SpinServeEffect;
     public synchroClone!: SynchroCloneEffect;
     private yellow!: YellowController;
+    public red!: RedController;
+    public purple!: PurpleController;
 
     private hud!: HudElements;
 
@@ -192,6 +200,8 @@ export class Game extends Scene
             this.paddleSkinP2
         );
 
+        this.redAbilities = new RedAbilitiesManager();
+        this.purpleAbilities = new PurpleAbilitiesManager();
         this.yellowAbilities = new YellowAbilitiesManager(
             this.mode,
             this.paddleSkinP1,
@@ -280,6 +290,8 @@ export class Game extends Scene
         this.ice = new IceController(this.api);
         this.tezuka = new TezukaController(this.api);
         this.yellow = new YellowController(this.api);
+        this.red = new RedController(this.api);
+        this.purple = new PurpleController(this.api);
         this.ballPhysics = new BallPhysics(this.api, this.abilities);
         this.match = new MatchController(this.api, this.ballPhysics, this.abilities, this.tezuka);
         this.inputController = new InputController(this.api);
@@ -329,6 +341,9 @@ export class Game extends Scene
             this.input.keyboard!.addKey('O').on('down', () => this.toggleEasterEggYellow());
             this.input.keyboard!.addKey('R').on('down', () => this.toggleEasterEggWhite());
             this.input.keyboard!.addKey('M').on('down', () => this.toggleEasterEggPink());
+            this.input.keyboard!.addKey('H').on('down', () => this.toggleEasterEggPurple());
+            this.input.keyboard!.addKey('I').on('down', () => this.toggleEasterEggOrange());
+            this.input.keyboard!.addKey('B').on('down', () => this.toggleEasterEggRed());
         }
 
         bindFullscreenKey(this);
@@ -353,6 +368,11 @@ export class Game extends Scene
             onResume: () => this.resumeGame(),
             onTouchInput: (player: 1 | 2, up: boolean, down: boolean) => {
                 this.setTouchInput(player, up, down);
+            },
+            rightZoneMode: (this.mode === 'cpu' ? 'paddle-selector' : 'player2') as 'paddle-selector' | 'player2',
+            initialCpuPaddle: this.abilities.getCurrentCpuPaddle(),
+            onPaddleCycle: (dir: -1 | 1) => {
+                this.cycleCpuPaddle(dir);
             },
         };
         initOrientationLock(touchCb);
@@ -416,6 +436,8 @@ export class Game extends Scene
 
         // ── Spin Serve y Synchro (paleta amarilla) ──
         this.yellow.updateEffects(delta);
+        this.purple.updateHabu(delta);
+        this.red.updateBloodshotVisual();
 
         // Curva/paseo de las habilidades de la paleta rosa
         // (Tightrope Walking y Temporal Difference Hell)
@@ -445,6 +467,10 @@ export class Game extends Scene
     private toggleEasterEggYellow (): void { this.abilities.toggleEasterEggYellow(); }
     private toggleEasterEggWhite (): void { this.abilities.toggleEasterEggWhite(); }
     public toggleEasterEggPink (): void { this.abilities.toggleEasterEggPink(); }
+    public toggleEasterEggPurple (): void { this.abilities.toggleEasterEggPurple(); }
+    public toggleEasterEggOrange (): void { this.abilities.toggleEasterEggOrange(); }
+    public toggleEasterEggRed (): void { this.abilities.toggleEasterEggRed(); }
+    public cycleCpuPaddle (direction: -1 | 1): CpuPaddleChoice { return this.abilities.cycleCpuPaddle(direction); }
     private updateCountdown (time: number): void { this.match.updateCountdown(time); }
     private updateClock (delta: number): void { this.match.updateClock(delta); }
     public scorePoint (scorer: 1 | 2): void { this.match.scorePoint(scorer); }
@@ -491,6 +517,7 @@ export class Game extends Scene
         this.worldOfIce.clear();
         this.tannhauserServe.clear();
         this.yellow.clearEffects();
+        this.red.clearBloodshotVisual();
         this.paddleKiAuraP1?.clear();
         this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();

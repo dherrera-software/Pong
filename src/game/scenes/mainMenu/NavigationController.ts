@@ -201,9 +201,13 @@ export class NavigationController {
 
     /** ESC / botón atrás: retrocede un paso según el flujo actual. */
     goBack(): void {
-        // En 1 jugador el modo de juego viene después de la dificultad.
+        // 1 jugador: modo de juego -> dificultad -> partida.
+        if (this.store.menuState === 'difficulty' && this.store.pendingMode === 'cpu') {
+            this.switchToMatchTypeMenu();
+            return;
+        }
         if (this.store.menuState === 'matchType' && this.store.pendingMode === 'cpu') {
-            this.switchToDifficultyMenu();
+            this.switchToMainMenu();
             return;
         }
 
@@ -238,7 +242,7 @@ export class NavigationController {
         switch (index) {
             case 0: // 1 PLAYER
                 this.store.pendingMode = 'cpu';
-                this.switchToDifficultyMenu();
+                this.switchToMatchTypeMenu();
                 break;
             case 1: // 2 PLAYERS
                 this.store.pendingMode = 'local';
@@ -266,15 +270,10 @@ export class NavigationController {
 
         this.store.selectedMatchType = MATCH_TYPES[index];
 
-        // En 1 jugador se empieza directamente: no hay selección de paletas
-        // (los skins se activan con los atajos secretos en partida).
+        // 1 jugador: primero modo de juego, luego dificultad.
         if (this.store.pendingMode === 'cpu')
         {
-            this.host.startGame({
-                mode: 'cpu',
-                matchType: this.store.selectedMatchType,
-                difficulty: this.store.selectedDifficulty
-            });
+            this.switchToDifficultyMenu();
             return;
         }
 
@@ -288,11 +287,23 @@ export class NavigationController {
 
         if (index === DIFFICULTIES.length) // 'BACK'
         {
-            this.switchToMainMenu();
+            this.goBack();
             return;
         }
 
         this.store.selectedDifficulty = DIFFICULTIES[index];
+
+        if (this.store.pendingMode === 'cpu')
+        {
+            this.host.startGame({
+                mode: 'cpu',
+                matchType: this.store.selectedMatchType,
+                difficulty: this.store.selectedDifficulty
+            });
+            return;
+        }
+
+        // Fallback defensivo (el flujo local no usa dificultad).
         this.switchToMatchTypeMenu();
     }
 

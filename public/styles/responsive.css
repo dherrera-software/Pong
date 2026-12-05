@@ -106,6 +106,15 @@
         padding: 12px 6px;
     }
 
+    .touch-zone--selector {
+        gap: 12px;
+    }
+
+    .touch-paddle-badge {
+        font-size: 8px;
+        padding: 5px 6px;
+    }
+
     .pause-btn-mobile {
         top: 8px;
         right: 8px;

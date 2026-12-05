@@ -66,6 +66,33 @@ export const SKIN_AURA_COLORS: Record<PaddleSkin, AuraColors> = {
         ],
         sparkOuter: 0xff66b3,
         sparkInner: 0xffe6f2
+    },
+    purple: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x5b21b6, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x8b5cf6, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0xc4b5fd, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0xa78bfa,
+        sparkInner: 0xf3e8ff
+    },
+    orange: {
+        layers: [
+            { padX: 18, padY: 22, color: 0xc2410c, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0xff7a1a, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0xffc08a, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0xff9a4a,
+        sparkInner: 0xfff1e6
+    },
+    red: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x991b1b, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0xff2d2d, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0xff9a9a, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0xff5c5c,
+        sparkInner: 0xffecec
     }
 };
 

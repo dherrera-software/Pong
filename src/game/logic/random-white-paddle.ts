@@ -2,23 +2,17 @@ import type { GameMode, PaddleSkin } from '../types';
 
 export type WhitePaddleAbility =
     | 'none'
-    | 'tannhauser_serve'
-    | 'spin_serve'
     | 'tezuka_zone'
-    | 'tezuka_phantom'
-    | 'world_of_ice'
-    | 'moon_volley';
+    | 'world_of_ice';
 
 const SERVE_ABILITIES: readonly WhitePaddleAbility[] = [
-    'tannhauser_serve',
-    'spin_serve'
+    'tezuka_zone',
+    'world_of_ice'
 ];
 
 const RALLY_ABILITIES: readonly WhitePaddleAbility[] = [
     'tezuka_zone',
-    'tezuka_phantom',
-    'world_of_ice',
-    'moon_volley'
+    'world_of_ice'
 ];
 
 /**
@@ -26,9 +20,8 @@ const RALLY_ABILITIES: readonly WhitePaddleAbility[] = [
  * En 2 Jugadores local se activa si alguna paleta es blanca.
  * En 1 Jugador puede activarse con la tecla R (toggle para P1).
  *
- * Saque (si sirve la blanca): Tannhäuser Serve o Spin Serve, aleatorio.
- * Peloteo: bolsa aleatoria con Tezuka Zone, Tezuka Phantom, World of Ice
- * y Moon Volley, sin repetir consecutivamente la misma habilidad.
+ * Habilidades activas (de momento): Tezuka Zone y World of Ice.
+ * Se reparten en bolsa aleatoria, sin repetir consecutivamente la misma.
  * La habilidad activa es secreta: no se muestra en el HUD ni tiñe la paleta.
  */
 export class RandomWhitePaddleManager

@@ -1,3 +1,29 @@
+import type { CpuPaddleChoice } from '../types';
+
+export const CPU_PADDLE_CHOICES: readonly CpuPaddleChoice[] = [
+    'null',
+    'white',
+    'green',
+    'cyan',
+    'yellow',
+    'pink',
+    'purple',
+    'orange',
+    'red'
+];
+
+export const CPU_PADDLE_LABELS: Record<CpuPaddleChoice, string> = {
+    null: 'NULL',
+    white: 'WHITE',
+    green: 'GREEN',
+    cyan: 'CYAN',
+    yellow: 'YELLOW',
+    pink: 'PINK',
+    purple: 'PURPLE',
+    orange: 'ORANGE',
+    red: 'RED'
+};
+
 export const ABILITIES = {
     ICE: {
         /** Número de cristales siempre activos en cancha */
@@ -68,4 +94,20 @@ export const ABILITIES = {
         /** Color de la estela de la Moon Volley */
         MOON_VOLLEY_TRAIL_COLOR: 0xffe600,
     },
+    RED: {
+        SPLIT_STEP_SPEED_BOOST: 0.10,
+        KNUCKLE_WALL_SPEED_BOOST: 0.30,
+        BLOODSHOT_SLOW_PER_STACK: 0.1 / 3,
+        BLOODSHOT_MAX_STACKS: 3,
+        BLOODSHOT_STUN_MS: 1000,
+        BLOODSHOT_PERM_SLOW_PER_STACK: 0.10,
+        BLOODSHOT_PERM_MAX_STACKS: 3
+    },
+    PURPLE: {
+        HABU_AMPLITUDE: 900,
+        HABU_FREQUENCY: 0.035,
+        HABU_SPEED_BOOST: 0.20,
+        SHUKUCHIHO_SPEED_BOOST: 0.30,
+        BIG_BANG_RETURN_SLOW: 0.20
+    }
 };

@@ -1,11 +1,26 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Selector táctil de paletas en 1 Player (solo móvil) (2026-12-04)
+
+### Cambios
+- **Flechas derechas en móvil (`mode === 'cpu'`):** En lugar de controlar al jugador 2 (controlado por la CPU), los botones derechos (`#game-btn-p2-up` y `#game-btn-p2-down`) funcionan como selector cíclico de paletas para P1 (`△` anterior / `▽` siguiente).
+- **Paletas seleccionables (`CPU_PADDLE_CHOICES`):** Incluye `NULL` (paleta sin habilidades) además de todas las del menú de 2 Jugadores: `WHITE` (aleatoria), `GREEN` (Tezuka), `CYAN` (Hielo), `YELLOW` (Amarilla) y `PINK` (Rosa).
+- **Indicador CSS sin estilos inline:** Se añadió la insignia `#touch-right-paddle-label` dentro de `#touch-zone-right` (visible solo con `.touch-zone--selector` en móvil 1P), estilizada con `data-paddle` en `public/styles/touch-game.css` y `public/styles/responsive.css`.
+- **Limpieza unificada en `AbilityController`:** Se centralizó el cambio de paleta de P1 en `selectCpuPaddle()` / `cycleCpuPaddle()` y `clearAllP1Abilities()` para garantizar que cualquier transición limpie todas las habilidades previas (incluyendo rosa, amarilla, hielo, Tezuka y blanca aleatoria).
+- **Modo 2 Players y PC intactos:** En `2 Players` móvil, las flechas derechas conservan el control de P2; en escritorio, los controles táctiles permanecen ocultos.
+
+### Verificación
+- `npx tsc --noEmit` ✅
+- `pnpm run build-nolog` ✅
+- `tests/desktop-no-touch-controls.spec.ts` (`1 passed`) ✅
+- Probe Playwright móvil (`844×390`): ciclo completo `NULL → WHITE → GREEN → CYAN → YELLOW → PINK → NULL` y reverso `NULL → PINK`, activando correctamente aura y habilidades en partida ✅
+
 ## Menú y World of Ice: ajustes de flujo/cristales (2026-12-04)
 
 ### Menú
-- **1 JUGADOR:** ahora el flujo es `1 PLAYER -> dificultad -> modo de juego -> partida`. Al elegir modo se inicia directo con la dificultad seleccionada (sin selección de paletas en 1P; los skins secretos siguen en partida).
+- **1 JUGADOR:** flujo `1 PLAYER -> modo de juego -> dificultad -> partida` (sin selección de paletas en 1P; los skins secretos siguen en partida).
 - **2 JUGADORES:** conserva `2 PLAYERS -> modo de juego -> selección de paletas`.
-- **Volver atrás:** desde modo de juego en 1P, `ESC/back` regresa a dificultad; la dificultad y el modo recuerdan la última selección.
+- **Volver atrás:** en 1P, desde dificultad vuelve a modo de juego y desde modo de juego vuelve al menú principal; la dificultad y el modo recuerdan la última selección.
 - **UI:** dificultad, modo de juego y selección de paletas usan paneles de cristal con resaltado de opción seleccionada para que el contenido se sienta más agrupado y legible.
 
 ### World of Ice

@@ -184,3 +184,67 @@
     display: none !important;
 }
 
+/* --- Selector de paleta en el lado derecho (solo móvil en modo 1 Player) --- */
+.touch-zone--selector {
+    gap: 18px;
+}
+
+.touch-paddle-badge {
+    display: none;
+    min-width: 72px;
+    max-width: 140px;
+    padding: 6px 8px;
+    border: 2px solid rgba(255, 255, 255, 0.45);
+    border-radius: 6px;
+    background: rgba(12, 14, 22, 0.9);
+    color: #ffffff;
+    font-family: "Press Start 2P", "Courier New", monospace;
+    font-size: 9px;
+    line-height: 1.2;
+    letter-spacing: 0.5px;
+    text-align: center;
+    text-transform: uppercase;
+    pointer-events: none;
+    user-select: none;
+}
+
+.touch-zone--selector .touch-paddle-badge {
+    display: block;
+}
+
+.touch-zone--selector[data-paddle="null"] .touch-paddle-badge {
+    border-color: rgba(160, 160, 160, 0.55);
+    color: #b8b8b8;
+}
+
+.touch-zone--selector[data-paddle="white"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="white"] .touch-arrow-btn {
+    border-color: rgba(255, 255, 255, 0.85);
+    color: #ffffff;
+}
+
+.touch-zone--selector[data-paddle="green"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="green"] .touch-arrow-btn {
+    border-color: rgba(0, 255, 136, 0.85);
+    color: #00ff88;
+}
+
+.touch-zone--selector[data-paddle="cyan"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="cyan"] .touch-arrow-btn {
+    border-color: rgba(0, 240, 255, 0.85);
+    color: #00f0ff;
+}
+
+.touch-zone--selector[data-paddle="yellow"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="yellow"] .touch-arrow-btn {
+    border-color: rgba(255, 230, 0, 0.85);
+    color: #ffe600;
+}
+
+.touch-zone--selector[data-paddle="pink"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="pink"] .touch-arrow-btn {
+    border-color: rgba(255, 68, 170, 0.85);
+    color: #ff44aa;
+}
+
+

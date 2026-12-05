@@ -122,12 +122,12 @@ export class MainMenu extends Scene {
     /** Callbacks táctiles de la pantalla de selección simultánea. */
     private showPaddleSelectControls(): void {
         showPaddleSelectTouchControls({
-            onP1Navigate: (dir) => this.paddle.navigateP1(dir),
+            onP1Navigate: (dx, dy) => this.paddle.navigateP1(dx, dy),
             onP1Confirm: () => {
                 if (this.store.p1Confirmed) this.paddle.unconfirmP1();
                 else this.paddle.confirmP1();
             },
-            onP2Navigate: (dir) => this.paddle.navigateP2(dir),
+            onP2Navigate: (dx, dy) => this.paddle.navigateP2(dx, dy),
             onP2Confirm: () => {
                 if (this.store.p2Confirmed) this.paddle.unconfirmP2();
                 else this.paddle.confirmP2();
@@ -148,61 +148,61 @@ export class MainMenu extends Scene {
     }
 
     private bindKeyboard(): void {
-        // Controles de P1 (W/S para mover, D o ESPACIO para confirmar/cancelar)
+        // P1: WASD navega en selección de paleta / menú. SPACE confirma.
         this.input.keyboard?.on('keydown-W', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.navigateP1(-1);
+                this.paddle.navigateP1(0, -1);
             } else {
                 this.navigation.navigateMenu(-1);
             }
         });
         this.input.keyboard?.on('keydown-S', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.navigateP1(1);
+                this.paddle.navigateP1(0, 1);
             } else {
                 this.navigation.navigateMenu(1);
             }
         });
         this.input.keyboard?.on('keydown-D', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.confirmP1();
+                this.paddle.navigateP1(1, 0);
             } else {
                 this.navigation.adjustSetting(1);
             }
         });
         this.input.keyboard?.on('keydown-A', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.unconfirmP1();
+                this.paddle.navigateP1(-1, 0);
             } else {
                 this.navigation.adjustSetting(-1);
             }
         });
 
-        // Controles de P2 (UP/DOWN para mover, ENTER para confirmar, LEFT para desconfirmar)
+        // P2: Flechas navegan en selección de paleta. ENTER confirma.
         this.input.keyboard?.on('keydown-UP', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.navigateP2(-1);
+                this.paddle.navigateP2(0, -1);
             } else {
                 this.navigation.navigateMenu(-1);
             }
         });
         this.input.keyboard?.on('keydown-DOWN', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.navigateP2(1);
+                this.paddle.navigateP2(0, 1);
             } else {
                 this.navigation.navigateMenu(1);
             }
         });
         this.input.keyboard?.on('keydown-LEFT', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.unconfirmP2();
+                this.paddle.navigateP2(-1, 0);
             } else {
                 this.navigation.adjustSetting(-1);
             }
         });
         this.input.keyboard?.on('keydown-RIGHT', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.confirmP2();
+                this.paddle.navigateP2(1, 0);
             } else {
                 this.navigation.adjustSetting(1);
             }
@@ -210,7 +210,8 @@ export class MainMenu extends Scene {
 
         this.input.keyboard?.on('keydown-ENTER', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.confirmP2();
+                if (this.store.p2Confirmed) this.paddle.unconfirmP2();
+                else this.paddle.confirmP2();
             } else {
                 this.navigation.handleSelect();
             }
@@ -218,7 +219,8 @@ export class MainMenu extends Scene {
 
         this.input.keyboard?.on('keydown-SPACE', () => {
             if (this.store.menuState === 'paddleSelect') {
-                this.paddle.confirmP1();
+                if (this.store.p1Confirmed) this.paddle.unconfirmP1();
+                else this.paddle.confirmP1();
             } else {
                 this.navigation.handleSelect();
             }

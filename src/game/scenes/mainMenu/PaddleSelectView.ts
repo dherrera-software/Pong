@@ -1,4 +1,4 @@
-/** Vista de la pantalla de selección simultánea de paletas (P1 / P2). */
+/** Vista de selección de paletas estilo roster (14 slots, estilo juego de pelea). */
 import { GAME_WIDTH, RETRO_FONT } from '../../config/gameplay';
 import { isTouchDevice } from '../../ui/touch-controls';
 import { PADDLE_SKIN_LABELS, PADDLE_SKINS } from './menuState';
@@ -7,6 +7,24 @@ export interface PaddleSelectViewCallbacks {
     onP1OptionClick(index: number): void;
     onP2OptionClick(index: number): void;
 }
+
+export const ROSTER_SLOT_COUNT = 14;
+const COLS = 7;
+const SLOT_W = 58;
+const SLOT_H = 58;
+const GAP_X = 8;
+const GAP_Y = 10;
+
+const SKIN_COLORS: Record<string, number> = {
+    white: 0xe6eef8,
+    green: 0x39d98a,
+    cyan: 0x35d7ff,
+    yellow: 0xffd84a,
+    pink: 0xff6fb1,
+    purple: 0xa78bfa,
+    orange: 0xff8a3d,
+    red: 0xff4d5a
+};
 
 export class PaddleSelectView {
     readonly p1ReadyText: Phaser.GameObjects.Text;
@@ -24,162 +42,111 @@ export class PaddleSelectView {
         container: Phaser.GameObjects.Container,
         callbacks: PaddleSelectViewCallbacks
     ) {
-        // --- Panel de cristal que agrupa toda la selección ---
         const panel = scene.add.graphics();
-        panel.fillStyle(0x060a0e, 0.55);
-        panel.fillRoundedRect(100, 186, 600, 306, 18);
+        panel.fillStyle(0x060a0e, 0.58);
+        panel.fillRoundedRect(70, 170, 660, 360, 18);
         panel.lineStyle(2, 0x2f4650, 0.9);
-        panel.strokeRoundedRect(100, 186, 600, 306, 18);
+        panel.strokeRoundedRect(70, 170, 660, 360, 18);
         panel.lineStyle(1, 0xffffff, 0.04);
-        panel.strokeRoundedRect(106, 192, 588, 294, 14);
-
-        // Red central sutil (guiño al campo de Pong).
-        panel.lineStyle(2, 0x2f4650, 0.6);
-        for (let y = 210; y < 470; y += 16) {
-            panel.lineBetween(GAME_WIDTH / 2, y, GAME_WIDTH / 2, y + 8);
-        }
-
-        // Acentos neón en las esquinas del panel.
-        panel.lineStyle(2, 0xc8ff00, 0.35);
-        panel.lineBetween(112, 198, 134, 198);
-        panel.lineBetween(112, 198, 112, 220);
-        panel.lineBetween(688, 198, 666, 198);
-        panel.lineBetween(688, 198, 688, 220);
-        panel.lineBetween(112, 480, 134, 480);
-        panel.lineBetween(112, 480, 112, 458);
-        panel.lineBetween(688, 480, 666, 480);
-        panel.lineBetween(688, 480, 688, 458);
-
+        panel.strokeRoundedRect(76, 176, 648, 348, 14);
+        panel.lineStyle(2, 0xc8ff00, 0.28);
+        panel.lineBetween(82, 182, 104, 182); panel.lineBetween(82, 182, 82, 204);
+        panel.lineBetween(718, 182, 696, 182); panel.lineBetween(718, 182, 718, 204);
+        panel.lineBetween(82, 518, 104, 518); panel.lineBetween(82, 518, 82, 496);
+        panel.lineBetween(718, 518, 696, 518); panel.lineBetween(718, 518, 718, 496);
         container.add(panel);
 
-        const title = scene.add.text(GAME_WIDTH / 2, 214, 'CHOOSE YOUR PADDLES', {
-            fontFamily: RETRO_FONT,
-            fontSize: 14,
-            color: '#c8ff00',
-            letterSpacing: 3
+        const title = scene.add.text(GAME_WIDTH / 2, 198, 'CHOOSE YOUR PADDLE', {
+            fontFamily: RETRO_FONT, fontSize: 14, color: '#c8ff00', letterSpacing: 3
         }).setOrigin(0.5);
         container.add(title);
+        container.add(scene.add.text(GAME_WIDTH / 2, 220, 'FIGHTER SELECT  ·  14 SLOTS', {
+            fontFamily: RETRO_FONT, fontSize: 8, color: '#888888', letterSpacing: 2
+        }).setOrigin(0.5));
 
-        const subtitle = scene.add.text(GAME_WIDTH / 2, 236, 'BOTH PLAYERS MUST CHOOSE DIFFERENT STYLES', {
-            fontFamily: RETRO_FONT,
-            fontSize: 8,
-            color: '#888888',
-            letterSpacing: 1
-        }).setOrigin(0.5);
-        container.add(subtitle);
-
-        // --- COLUMNA JUGADOR 1 (Izquierda) ---
-        const p1X = 250;
-        const p2X = 550;
-        const p1Color = 0x00ffff;
-        const p2Color = 0xff0055;
-
-        const p1Title = scene.add.text(p1X, 268, 'PLAYER 1 (W/S)', {
-            fontFamily: RETRO_FONT,
-            fontSize: 11,
-            color: '#00ffff',
-            letterSpacing: 2
-        }).setOrigin(0.5);
-        container.add(p1Title);
-
-        this.p1ReadyText = scene.add.text(p1X, 288, 'READY: D / SPACE', {
-            fontFamily: RETRO_FONT,
-            fontSize: 8,
-            color: '#888888',
-            letterSpacing: 1
+        const p1X = 210;
+        const p2X = 590;
+        container.add(scene.add.text(p1X, 248, 'P1 (W/S)', {
+            fontFamily: RETRO_FONT, fontSize: 11, color: '#00ffff', letterSpacing: 2
+        }).setOrigin(0.5));
+        this.p1ReadyText = scene.add.text(p1X, 266, 'READY: D / SPACE', {
+            fontFamily: RETRO_FONT, fontSize: 7, color: '#888888', letterSpacing: 1
         }).setOrigin(0.5);
         container.add(this.p1ReadyText);
 
-        // Cursor P1
-        this.p1CursorArrow = scene.add.text(145, 318, '\u25B6', {
-            fontFamily: RETRO_FONT,
-            fontSize: 14,
-            color: '#00ffff'
-        }).setOrigin(0.5).setDepth(11);
-        container.add(this.p1CursorArrow);
-
-        // --- COLUMNA JUGADOR 2 (Derecha) ---
-        const p2Title = scene.add.text(p2X, 268, 'PLAYER 2 (\u2191/\u2193)', {
-            fontFamily: RETRO_FONT,
-            fontSize: 11,
-            color: '#ff0055',
-            letterSpacing: 2
-        }).setOrigin(0.5);
-        container.add(p2Title);
-
-        this.p2ReadyText = scene.add.text(p2X, 288, 'READY: ENTER', {
-            fontFamily: RETRO_FONT,
-            fontSize: 8,
-            color: '#888888',
-            letterSpacing: 1
+        container.add(scene.add.text(p2X, 248, 'P2 (↑/↓)', {
+            fontFamily: RETRO_FONT, fontSize: 11, color: '#ff0055', letterSpacing: 2
+        }).setOrigin(0.5));
+        this.p2ReadyText = scene.add.text(p2X, 266, 'READY: ENTER', {
+            fontFamily: RETRO_FONT, fontSize: 7, color: '#888888', letterSpacing: 1
         }).setOrigin(0.5);
         container.add(this.p2ReadyText);
 
-        // Cursor P2
-        this.p2CursorArrow = scene.add.text(445, 318, '\u25B6', {
-            fontFamily: RETRO_FONT,
-            fontSize: 14,
-            color: '#ff0055'
-        }).setOrigin(0.5).setDepth(11);
+        this.p1CursorArrow = scene.add.text(0, 0, 'P1', {
+            fontFamily: RETRO_FONT, fontSize: 7, color: '#00ffff'
+        }).setOrigin(0.5).setDepth(12);
+        container.add(this.p1CursorArrow);
+        this.p2CursorArrow = scene.add.text(0, 0, 'P2', {
+            fontFamily: RETRO_FONT, fontSize: 7, color: '#ff0055'
+        }).setOrigin(0.5).setDepth(12);
         container.add(this.p2CursorArrow);
 
-        // Opciones P1 / P2
-        const skinNames = PADDLE_SKINS.map((skin) => PADDLE_SKIN_LABELS[skin]);
-        const startY = 318;
-        const spacingY = 36;
+        const gridW = COLS * SLOT_W + (COLS - 1) * GAP_X;
+        const startX = (GAME_WIDTH - gridW) / 2 + SLOT_W / 2;
+        const startY = 332;
 
-        skinNames.forEach((name, i) => {
-            const y = startY + i * spacingY;
+        for (let i = 0; i < ROSTER_SLOT_COUNT; i++) {
+            const row = Math.floor(i / COLS);
+            const col = i % COLS;
+            const x = startX + col * (SLOT_W + GAP_X);
+            const y = startY + row * (SLOT_H + GAP_Y);
+            const skin = PADDLE_SKINS[i];
+            const locked = !skin;
+            const color = skin ? (SKIN_COLORS[skin] ?? 0xffffff) : 0x3a3a3a;
+            const label = skin ? PADDLE_SKIN_LABELS[skin] : '???';
 
-            const highlight = scene.add.rectangle(p1X, y, 190, 28, p1Color, 0).setOrigin(0.5);
-            highlight.setStrokeStyle(1, p1Color, 0);
-            this.p1OptionHighlights.push(highlight);
-            container.add(highlight);
+            const slot = scene.add.rectangle(x, y, SLOT_W, SLOT_H, locked ? 0x14181c : 0x101418, 1).setOrigin(0.5);
+            slot.setStrokeStyle(2, locked ? 0x333333 : color, locked ? 0.35 : 0.45);
+            container.add(slot);
 
-            const opt = scene.add.text(p1X, y, name, {
-                fontFamily: RETRO_FONT,
-                fontSize: 14,
-                color: '#ffffff'
+            // inner paddle preview
+            const preview = scene.add.rectangle(x, y - 6, 10, 30, color, locked ? 0.18 : 0.9).setOrigin(0.5);
+            container.add(preview);
+
+            const nameP1 = scene.add.text(x, y + 20, locked ? '?' : label.slice(0, 4), {
+                fontFamily: RETRO_FONT, fontSize: 6, color: locked ? '#555555' : '#dddddd'
             }).setOrigin(0.5);
+            container.add(nameP1);
+            const nameP2 = scene.add.text(x, y + 20, '', {
+                fontFamily: RETRO_FONT, fontSize: 6, color: '#000000'
+            }).setOrigin(0.5).setVisible(false);
+            container.add(nameP2);
 
-            if (!isTouchDevice()) {
-                opt.setInteractive({ useHandCursor: true });
-                opt.on('pointerdown', () => callbacks.onP1OptionClick(i));
+            // Compatibility arrays for controller (indexed by roster slot)
+            this.p1OptionTexts.push(nameP1);
+            this.p2OptionTexts.push(nameP2);
+            const p1Hl = scene.add.rectangle(x, y, SLOT_W + 4, SLOT_H + 4, 0x00ffff, 0).setOrigin(0.5);
+            p1Hl.setStrokeStyle(2, 0x00ffff, 0);
+            this.p1OptionHighlights.push(p1Hl);
+            container.add(p1Hl);
+            const p2Hl = scene.add.rectangle(x, y, SLOT_W + 4, SLOT_H + 4, 0xff0055, 0).setOrigin(0.5);
+            p2Hl.setStrokeStyle(2, 0xff0055, 0);
+            this.p2OptionHighlights.push(p2Hl);
+            container.add(p2Hl);
+
+            if (!isTouchDevice() && !locked) {
+                slot.setInteractive({ useHandCursor: true });
+                slot.on('pointerdown', () => {
+                    // click selects for P1 by default, or P2 if P1 confirmed (simple support)
+                    callbacks.onP1OptionClick(i);
+                });
+                preview.setInteractive({ useHandCursor: true });
+                preview.on('pointerdown', () => callbacks.onP1OptionClick(i));
             }
+        }
 
-            this.p1OptionTexts.push(opt);
-            container.add(opt);
-        });
-
-        skinNames.forEach((name, i) => {
-            const y = startY + i * spacingY;
-
-            const highlight = scene.add.rectangle(p2X, y, 190, 28, p2Color, 0).setOrigin(0.5);
-            highlight.setStrokeStyle(1, p2Color, 0);
-            this.p2OptionHighlights.push(highlight);
-            container.add(highlight);
-
-            const opt = scene.add.text(p2X, y, name, {
-                fontFamily: RETRO_FONT,
-                fontSize: 14,
-                color: '#ffffff'
-            }).setOrigin(0.5);
-
-            if (!isTouchDevice()) {
-                opt.setInteractive({ useHandCursor: true });
-                opt.on('pointerdown', () => callbacks.onP2OptionClick(i));
-            }
-
-            this.p2OptionTexts.push(opt);
-            container.add(opt);
-        });
-
-        // Prompt inferior
-        this.simultaneousBottomPrompt = scene.add.text(GAME_WIDTH / 2, 520, 'PRESS ESC TO GO BACK', {
-            fontFamily: RETRO_FONT,
-            fontSize: 9,
-            color: '#666666',
-            letterSpacing: 2
+        this.simultaneousBottomPrompt = scene.add.text(GAME_WIDTH / 2, 510, 'PRESS ESC TO GO BACK', {
+            fontFamily: RETRO_FONT, fontSize: 9, color: '#666666', letterSpacing: 2
         }).setOrigin(0.5);
         container.add(this.simultaneousBottomPrompt);
     }

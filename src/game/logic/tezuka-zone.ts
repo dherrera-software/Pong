@@ -9,6 +9,8 @@ export interface TezukaState {
     zoneActive: boolean;
     phantomActive: boolean;
     lastHitTime: number;
+    /** Permite desactivar la transición Zone -> Phantom por rebote de pared (ej. blanca). */
+    phantomBounceEnabled: boolean;
 }
 
 export interface TezukaConfig {
@@ -51,8 +53,8 @@ export class TezukaZoneManager {
     }
 
     public resetStates(): void {
-        this.p1State = { enabled: false, zoneActive: false, phantomActive: false, lastHitTime: 0 };
-        this.p2State = { enabled: false, zoneActive: false, phantomActive: false, lastHitTime: 0 };
+        this.p1State = { enabled: false, zoneActive: false, phantomActive: false, lastHitTime: 0, phantomBounceEnabled: true };
+        this.p2State = { enabled: false, zoneActive: false, phantomActive: false, lastHitTime: 0, phantomBounceEnabled: true };
         this.lastHitter = null;
         this.incomingPlayer = null;
     }
@@ -104,6 +106,7 @@ export class TezukaZoneManager {
         state.enabled = true;
         state.zoneActive = active;
         if (active) {
+            state.phantomActive = false;
             if (markAsHitter) {
                 this.lastHitter = player;
                 this.incomingPlayer = null;
@@ -123,6 +126,7 @@ export class TezukaZoneManager {
         state.enabled = true;
         state.phantomActive = active;
         if (active) {
+            state.zoneActive = false;
             if (markAsHitter) {
                 this.lastHitter = player;
                 this.incomingPlayer = null;
@@ -134,25 +138,33 @@ export class TezukaZoneManager {
         }
     }
 
-    private canActivatePhantom(player: 1 | 2): boolean {
+        public setPhantomBounceEnabled(player: 1 | 2, enabled: boolean): void {
         const state = player === 1 ? this.p1State : this.p2State;
-        return state.zoneActive && (this.lastHitter === player || this.incomingPlayer === player);
+        state.phantomBounceEnabled = enabled;
+    }
+
+    private canTogglePhantomOrZone(player: 1 | 2): boolean {
+        const state = player === 1 ? this.p1State : this.p2State;
+        if (!state.phantomBounceEnabled) return false;
+        if (!state.zoneActive && !state.phantomActive) return false;
+        return this.lastHitter === player || this.incomingPlayer === player;
     }
 
     public registerWallHit(): void {
-        // La Phantom se activa con cualquier rebote de pared posterior al golpe
-        // del jugador que tiene la Tezuka Zone activa, sin importar el lado.
-        // También vale para la habilidad que está recibiendo la bola, de modo
-        // que Tezuka verde y Tezuka blanca pueden coexistir.
-        if (this.canActivatePhantom(1)) {
-            this.p1State.phantomActive = true;
+        // Alternan en cada rebote de pared elegible: no pueden estar activas a la vez.
+        if (this.canTogglePhantomOrZone(1)) {
+            const toPhantom = this.p1State.zoneActive;
+            this.p1State.zoneActive = !toPhantom;
+            this.p1State.phantomActive = toPhantom;
         }
-        if (this.canActivatePhantom(2)) {
-            this.p2State.phantomActive = true;
+        if (this.canTogglePhantomOrZone(2)) {
+            const toPhantom = this.p2State.zoneActive;
+            this.p2State.zoneActive = !toPhantom;
+            this.p2State.phantomActive = toPhantom;
         }
     }
 
-    public handlePaddleHit(
+public handlePaddleHit(
         player: 1 | 2,
         isCornerHit: boolean,
         currentTime: number
@@ -211,7 +223,7 @@ export class TezukaZoneManager {
             return true;
         }
 
-        if (this.canActivatePhantom(1) || this.canActivatePhantom(2)) {
+        if (this.canTogglePhantomOrZone(1) || this.canTogglePhantomOrZone(2)) {
             return true;
         }
 

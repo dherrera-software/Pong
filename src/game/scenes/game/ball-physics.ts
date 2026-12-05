@@ -1,4 +1,4 @@
-﻿import { Math as PhaserMath } from 'phaser';
+import { Math as PhaserMath } from 'phaser';
 import type { GameScene } from './scene-api';
 import type { AbilityController } from './ability-controller';
 import { getNaturalIceOwner } from './ice-ownership';
@@ -19,9 +19,10 @@ import {
 import { resetPaddles } from '../../logic/court';
 import { emitSparks } from '../../particles';
 import { playSfx } from '../../audio/sound';
+import { ABILITIES } from '../../config/abilities';
 import { PinkTrajectory } from './pink-trajectory';
 
-/** F├¡sica de paletas, paredes, saque y progresi├│n de velocidad de la bola. */
+/** F+�sica de paletas, paredes, saque y progresi+�n de velocidad de la bola. */
 export class BallPhysics
 {
     // Wonder Castle: se activa al golpear la paleta rosa y se desactiva cuando
@@ -31,6 +32,11 @@ export class BallPhysics
     // Curva/paseo de las habilidades de la paleta rosa
     // (Tightrope Walking y Temporal Difference Hell).
     private readonly pinkTrajectory = new PinkTrajectory();
+    private phantomAnimating = false;
+    /** Hadoukyū (naranja): boost activo, dueño y velocidad lanzada. */
+    private hadoukyuBoostPct = 0;
+    private hadoukyuOwner: 1 | 2 | null = null;
+    private hadoukyuLaunchedSpeed = 0;
 
     constructor (
         private readonly scene: GameScene,
@@ -51,8 +57,8 @@ export class BallPhysics
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
         const velocityY = body.velocity.y;
 
-        // Tannhäuser elimina el rebote vertical: al tocar una pared, la pelota
-        // queda dentro del campo y continúa horizontalmente hacia la otra paleta.
+        // Tannh�user elimina el rebote vertical: al tocar una pared, la pelota
+        // queda dentro del campo y contin�a horizontalmente hacia la otra paleta.
         if (s.iceAbilities.isTannhauserServeActive())
         {
             if (s.ball.y - BALL_RADIUS <= 0 && velocityY < 0)
@@ -72,7 +78,7 @@ export class BallPhysics
         const lastHitter = s.iceAbilities.getLastBallHitter();
         const lastHitterIsPink = lastHitter !== null
             && (lastHitter === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'pink';
-        // Temporal Difference Hell no actúa mientras el tiro especial de
+        // Temporal Difference Hell no act�a mientras el tiro especial de
         // Tightrope Walking (paseo + arco) siga en curso.
         const temporalActive = isPinkActive && lastHitterIsPink
             && !this.pinkTrajectory.isTightropeShotActive()
@@ -84,7 +90,10 @@ export class BallPhysics
             s.ball.setY(BALL_RADIUS);
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const tightropeTrigger = tightropeArmed && inZone;
-            this.resolveWallBounce(body, 1, temporalActive, tightropeTrigger);
+            const phantom = this.applyRedPhantomBall(body, 1);
+            if (!phantom) {
+                this.resolveWallBounce(body, 1, temporalActive, tightropeTrigger);
+            }
             if (tightropeTrigger)
             {
                 // Se activa una vez: desarmar para el siguiente golpe de paleta.
@@ -97,6 +106,9 @@ export class BallPhysics
             }
             this.registerBounce();
             this.applyTannhauserWallBoost();
+            this.applyKnuckleServeWallBounce(body);
+            this.handleRedWallBounce();
+            s.purpleAbilities.endHabu();
             s.tezukaZone.registerWallHit();
             s.yellow.endMoonVolley();
             s.yellowAbilities.activateArmedSpin();
@@ -107,7 +119,10 @@ export class BallPhysics
             s.ball.setY(GAME_HEIGHT - BALL_RADIUS);
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const tightropeTrigger = tightropeArmed && inZone;
-            this.resolveWallBounce(body, -1, temporalActive, tightropeTrigger);
+            const phantom = this.applyRedPhantomBall(body, -1);
+            if (!phantom) {
+                this.resolveWallBounce(body, -1, temporalActive, tightropeTrigger);
+            }
             if (tightropeTrigger)
             {
                 // Se activa una vez: desarmar para el siguiente golpe de paleta.
@@ -120,6 +135,9 @@ export class BallPhysics
             }
             this.registerBounce();
             this.applyTannhauserWallBoost();
+            this.applyKnuckleServeWallBounce(body);
+            this.handleRedWallBounce();
+            s.purpleAbilities.endHabu();
             s.tezukaZone.registerWallHit();
             s.yellow.endMoonVolley();
             s.yellowAbilities.activateArmedSpin();
@@ -133,7 +151,7 @@ export class BallPhysics
     }
 
     /**
-     * Sentido horizontal hacia el rival del último jugador que golpeó. Si no
+     * Sentido horizontal hacia el rival del �ltimo jugador que golpe�. Si no
      * hay registro, se conserva el sentido actual de la bola.
      */
     private getHorizontalSignTowardRival (): 1 | -1
@@ -152,7 +170,7 @@ export class BallPhysics
         return body.velocity.x >= 0 ? 1 : -1;
     }
 
-    /** ¿El rival provocó un rebote de pared desde el último golpe rosa? */
+    /** �El rival provoc� un rebote de pared desde el �ltimo golpe rosa? */
     public isOpponentWallBounceActive (): boolean
     {
         return this.opponentWallBounce;
@@ -189,7 +207,7 @@ export class BallPhysics
         this.pinkTrajectory.endCurve();
 
         // Temporal Difference Hell: la misma curva de Tightrope Walking pero en
-        // cada rebote de pared, mientras la última en golpear sea la rosa.
+        // cada rebote de pared, mientras la �ltima en golpear sea la rosa.
         if (temporalDiffHellActive && !s.tezukaZone.shouldApplyPhantomBounce())
         {
             this.pinkTrajectory.startHellBounce(body, direction, horizontalSign);
@@ -258,7 +276,7 @@ export class BallPhysics
         // El manager ahora decide si es Zone o Phantom internamente
         s.tezukaZone.handlePaddleHit(player, isCornerHit, currentTime);
 
-        // Registrar quién golpeó por última vez (para World of Ice)
+        // Registrar qui�n golpe� por �ltima vez (para World of Ice)
         s.iceAbilities.setLastBallHitter(player);
 
         // Pink abilities state
@@ -280,10 +298,10 @@ export class BallPhysics
                 s.setPinkTightropeWalkingActive(true);
             }
             // Temporal Difference Hell: curva en cada rebote de pared mientras
-            // la última en golpear haya sido la paleta rosa.
+            // la �ltima en golpear haya sido la paleta rosa.
             s.setPinkTemporalDifferenceHellActive(true);
-            // Wonder Castle permanece activo mientras la paleta rosa esté activa;
-            // el boost se aplica en InputController según rebotes de pared.
+            // Wonder Castle permanece activo mientras la paleta rosa est� activa;
+            // el boost se aplica en InputController seg�n rebotes de pared.
             s.setPinkWonderCastleActive(true);
         }
 
@@ -293,11 +311,11 @@ export class BallPhysics
         const isWhiteHitter = s.randomWhiteManager?.isWhitePlayer(player) ?? false;
         const whiteAbility = s.randomWhiteManager?.getCurrentAbility() ?? 'none';
         const isYellowHitter = s.yellowAbilities.isYellowPlayer(player);
-        const hasMoonVolley = isYellowHitter || (isWhiteHitter && whiteAbility === 'moon_volley');
-        const hasSpinServe = isYellowHitter || (isWhiteHitter && whiteAbility === 'spin_serve');
+        const hasMoonVolley = isYellowHitter;
+        const hasSpinServe = isYellowHitter;
 
         // Cualquier golpe de paleta cierra el Spin Serve y la Moon Volley
-        // anteriores. Si golpea quien puede usarlos, se abrir├ín de nuevo.
+        // anteriores. Si golpea quien puede usarlos, se abrir+�n de nuevo.
         if (s.yellowAbilities.isSpinActive() || s.yellowAbilities.isSpinArmed())
         {
             s.yellow.endSpin();
@@ -308,11 +326,10 @@ export class BallPhysics
             s.yellow.endMoonVolley();
         }
 
-        // Tannh├ñuser Serve solo puede aplicarse durante la fase de saque
+        // Tannh+�user Serve solo puede aplicarse durante la fase de saque
         // (primer golpe con serveInFlight activo), nunca a mitad de un peloteo.
         const isTannhauserServe = isServeHit && (
-            (player === getNaturalIceOwner(s) && s.iceAbilities.isEnabled()) ||
-            (isWhiteHitter && whiteAbility === 'tannhauser_serve')
+            player === getNaturalIceOwner(s) && s.iceAbilities.isEnabled()
         );
         const relativeImpact = PhaserMath.Clamp(
             (s.ball.y - paddle.y) / (PADDLE_HEIGHT / 2),
@@ -322,21 +339,44 @@ export class BallPhysics
 
         // Moon Volley: cada golpe real de la amarilla, o de la blanca mientras
         // tenga moon_volley activo. Spin Serve: saque de la amarilla o de la blanca
-        // mientras tenga spin_serve activo (tambi├®n aplica el arco alto).
+        // mientras tenga spin_serve activo (tambi+�n aplica el arco alto).
         const isYellowServe = isServeHit && (isYellowHitter || hasSpinServe);
         const shouldMoonVolley = hasMoonVolley || isYellowServe;
         const moonVolleyAngle = shouldMoonVolley
             ? s.yellow.getMoonVolleyAngle(relativeImpact)
             : null;
 
-        // El golpe siempre usa la f├¡sica normal de la paleta. Tannh├ñuser se
-        // activa despu├®s del golpe inicial y altera ├║nicamente el rebote en pared.
+        // El golpe siempre usa la f+�sica normal de la paleta. Tannh+�user se
+        // activa despu+�s del golpe inicial y altera +�nicamente el rebote en pared.
+                const isOrangeHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'orange';
+        let hitSpeed = s.currentBallSpeed;
+        if (isOrangeHitter) {
+            // Hadoukyū: aplica en toda la paleta; más cerca del centro => más potencia.
+            const centerFactor = 1 - Math.abs(relativeImpact); // 1 centro, 0 bordes
+            this.hadoukyuBoostPct = 1.0 * centerFactor; // máximo 100% en el centro
+            this.hadoukyuOwner = player;
+            hitSpeed = s.currentBallSpeed * (1 + this.hadoukyuBoostPct);
+            this.hadoukyuLaunchedSpeed = hitSpeed;
+        } else if (this.hadoukyuBoostPct > 0 && this.hadoukyuOwner !== player) {
+            // El oponente devuelve a la mitad de la velocidad total con que fue lanzada.
+            hitSpeed = Math.max(BALL_BASE_SPEED * 0.6, this.hadoukyuLaunchedSpeed * 0.5);
+            this.hadoukyuBoostPct = 0;
+            this.hadoukyuOwner = null;
+            this.hadoukyuLaunchedSpeed = 0;
+        } else if (this.hadoukyuBoostPct > 0 && this.hadoukyuOwner === player) {
+            // Mismo dueño golpea de nuevo: no acumula, reinicia.
+            this.hadoukyuBoostPct = 0;
+            this.hadoukyuOwner = null;
+            this.hadoukyuLaunchedSpeed = 0;
+        }
+
+        // El golpe siempre usa la física normal de la paleta. Tannhäuser se
+        // activa después del golpe inicial y altera únicamente el rebote en pared.
         const angle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         body.setVelocity(
-            Math.cos(angle) * s.currentBallSpeed * direction,
-            Math.sin(angle) * s.currentBallSpeed
+            Math.cos(angle) * hitSpeed * direction,
+            Math.sin(angle) * hitSpeed
         );
-
         if (moonVolleyAngle !== null)
         {
             s.yellow.beginMoonVolley(angle);
@@ -356,26 +396,97 @@ export class BallPhysics
         if (isTannhauserServe)
         {
             s.iceAbilities.beginServe();
-            // Efecto visual de Tannhäuser desactivado; se conserva solo la mecánica.
+            // Efecto visual de Tannh�user desactivado; se conserva solo la mec�nica.
         }
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
         s.ball.setX(direction === 1 ? paddle.x + edgeOffset : paddle.x - edgeOffset);
 
         // El primer golpe termina la fase de velocidad reducida; el efecto
-        // Tannh├ñuser permanece hasta que la pelota vuelve a tocar una paleta.
+        // Tannh+�user permanece hasta que la pelota vuelve a tocar una paleta.
+                // El primer golpe termina la fase de velocidad reducida; el efecto
+        // Tannhäuser permanece hasta que la pelota vuelve a tocar una paleta.
         s.serveInFlight = false;
         this.registerBounce();
         playSfx(s, 'paddle_hit');
 
-        // La paleta amarilla ya no usa conteo de golpes para Synchro (temporal).
+        // --- Habilidades paleta roja ---
+        const isRedHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'red' && s.redAbilities.isEnabled();
+        if (isRedHitter) {
+            // Knuckle Serve: solo en saque.
+            if (isServeHit) {
+                s.redAbilities.beginKnuckleServe(player);
+                s.spinServe.begin(s.ball.x, s.ball.y, 0xff3333);
+            } else {
+                s.redAbilities.endKnuckleServe();
+                s.spinServe.end();
+            }
+            // Red shot en vuelo (para Bloodshot/Phantom Ball).
+            s.redAbilities.beginRedShot(player);
+        } else {
+            // Bloodshot: aplica en golpe directo; Knuckle Serve también cuenta si impacta tras el rebote.
+            const redShotDirect = s.redAbilities.isRedShotInFlight() && !s.redAbilities.didRedShotHitWall();
+            const knuckleServeImpact = s.redAbilities.isRedShotInFlight() && s.redAbilities.didRedShotHitWall() && s.redAbilities.isKnuckleServeShot();
+            if (redShotDirect || knuckleServeImpact) {
+                const redOwner = s.redAbilities.getRedShotOwner() ?? s.redAbilities.getRedPlayer();
+                if (redOwner !== null && player !== redOwner) {
+                    const converted = s.redAbilities.registerDirectHit(player, s.time.now);
+                    s.red.updateBloodshotVisual();
+                    if (converted) {
+                        // Sangrado activado: feedback leve.
+                        s.cameras.main.shake(90, 0.003);
+                    }
+                }
+            }
+            // Golpe del rival: termina el tiro rojo anterior.
+            s.redAbilities.endRedShot();
+            s.redAbilities.endKnuckleServe();
+            s.spinServe.end();
+        }
+
+        // --- Habilidades paleta morada (Habu / Shukuchiho / Big Bang) ---
+        const isPurpleHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'purple' && s.purpleAbilities.isEnabled();
+        if (isPurpleHitter) {
+            // Big Bang: similar al Knuckle Serve, solo en saque.
+            if (isServeHit) {
+                s.purpleAbilities.beginBigBang(player);
+            } else {
+                s.purpleAbilities.endBigBang();
+            }
+
+            const habuAllowed = Math.abs(relativeImpact) < 0.8;
+            s.purpleAbilities.beginShot(player, habuAllowed);
+            if (habuAllowed) {
+                const b = s.ball.body as Phaser.Physics.Arcade.Body;
+                s.purpleAbilities.setHabuBase(b.velocity.x, b.velocity.y);
+            }
+        } else {
+            // Big Bang: al devolverse la pelota, reduce velocidad un 20%.
+            if (s.purpleAbilities.isBigBangActive()) {
+                const owner = s.purpleAbilities.getBigBangOwner();
+                if (owner !== null && owner !== player) {
+                    const body = s.ball.body as Phaser.Physics.Arcade.Body;
+                    const speed = Math.max(BALL_BASE_SPEED * 0.6, Math.hypot(body.velocity.x, body.velocity.y) * (1 - ABILITIES.PURPLE.BIG_BANG_RETURN_SLOW));
+                    const angle = Math.atan2(body.velocity.y, body.velocity.x);
+                    body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+                    s.currentBallSpeed = speed;
+                }
+                s.purpleAbilities.endBigBang();
+            }
+            // Shukuchiho: se habilita cada que la pelota es devuelta por el adversario.
+            if (s.purpleAbilities.isEnabled()) {
+                s.purpleAbilities.enableShukuchiho();
+            }
+            s.purpleAbilities.endShot();
+        }
+// La paleta amarilla ya no usa conteo de golpes para Synchro (temporal).
 
         if (isWhiteHitter)
         {
             this.abilities.onWhitePaddleHit(player, paddle, whiteAbility);
         }
 
-        // Si el golpeador fue el rival de la paleta blanca en 2 vs 2, la paleta blanca cambia aleatoriamente su habilidad para la recepci├│n
+        // Si el golpeador fue el rival de la paleta blanca en 2 vs 2, la paleta blanca cambia aleatoriamente su habilidad para la recepci+�n
         if (!isWhiteHitter)
         {
             this.abilities.onRivalPaddleHit();
@@ -435,7 +546,7 @@ export class BallPhysics
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
         s.ball.setX(clone.x + (direction === 1 ? edgeOffset : -edgeOffset));
 
-        // El clon act├║a como una devoluci├│n de la paleta due├▒a.
+        // El clon act+�a como una devoluci+�n de la paleta due+�a.
         s.iceAbilities.setLastBallHitter(owner);
         this.registerBounce();
 
@@ -448,7 +559,7 @@ export class BallPhysics
     public registerBounce (): void
     {
         const s = this.scene;
-        // Durante el saque la velocidad se mantiene fija en la mitad del m├íximo
+        // Durante el saque la velocidad se mantiene fija en la mitad del m+�ximo
         // hasta que se produce el primer golpe de paleta.
         if (s.serveInFlight)
         {
@@ -504,12 +615,12 @@ export class BallPhysics
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
 
         // La pelota conserva la salida normal desde el centro a velocidad reducida.
-        // Tannh├ñuser se activa cuando P1 golpea por primera vez la pelota.
+        // Tannh+�user se activa cuando P1 golpea por primera vez la pelota.
 
         const angle = PhaserMath.FloatBetween(-0.42, 0.42);
 
-        // El saque sale a la mitad de la velocidad m├íxima activa para dar tiempo
-        // de reacci├│n. Al primer golpe de paleta se recupera la velocidad normal.
+        // El saque sale a la mitad de la velocidad m+�xima activa para dar tiempo
+        // de reacci+�n. Al primer golpe de paleta se recupera la velocidad normal.
         const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
         const serveSpeed = maxSpeed / 2;
 
@@ -526,9 +637,99 @@ export class BallPhysics
         s.isServing = false;
         this.pinkTrajectory.cancel();
         this.opponentWallBounce = false;
+        this.hadoukyuBoostPct = 0;
+        this.hadoukyuOwner = null;
+        this.hadoukyuLaunchedSpeed = 0;
+        this.phantomAnimating = false;
+        s.ball.setVisible(true);
+        s.redAbilities.endRedShot();
+        s.redAbilities.endKnuckleServe();
+        s.spinServe?.end();
     }
 
-    /** Tannhäuser: boost de velocidad al golpear pared, sin efecto visual. */
+    /** Tannh�user: boost de velocidad al golpear pared, sin efecto visual. */
+    /** Knuckle Serve (roja): al chocar pared, +20% velocidad y ángulo hacia la paleta rival actual. */
+    private applyKnuckleServeWallBounce (body: Phaser.Physics.Arcade.Body): void {
+        const s = this.scene;
+        if (!s.redAbilities.isKnuckleActive()) return;
+        const owner = s.redAbilities.getKnuckleOwner();
+        if (!owner) { s.redAbilities.endKnuckleServe(); return; }
+        const targetPaddle = owner === 1 ? s.rightPaddle : s.leftPaddle;
+        const dx = targetPaddle.x - s.ball.x;
+        const dy = targetPaddle.y - s.ball.y;
+        const angle = Math.atan2(dy, dx);
+        const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
+        const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        const boosted = Math.min(speed * (1 + ABILITIES.RED.KNUCKLE_WALL_SPEED_BOOST), maxSpeed);
+        body.setVelocity(Math.cos(angle) * boosted, Math.sin(angle) * boosted);
+        s.currentBallSpeed = boosted;
+        s.redAbilities.endKnuckleServe();
+        s.spinServe.end();
+    }
+
+    /** Bloodshot/Phantom Ball: rebote de pared del vuelo rojo. */
+    private handleRedWallBounce (): void {
+        const s = this.scene;
+        if (!s.redAbilities.isRedShotInFlight()) return;
+        // Marca que hubo pared: el golpe ya no cuenta como directo.
+        s.redAbilities.markRedShotWallBounce();
+        // La única forma de reiniciar stacks de Sangre es generar un rebote.
+        s.redAbilities.resetBloodStacksByBounce();
+        s.red.updateBloodshotVisual();
+    }
+
+    /**
+     * Phantom Ball (roja): al pegar en pared pasando la mitad del campo,
+     * se desintegra y reaparece al lado opuesto (arriba<->abajo).
+     * Solo 1 vez hasta que el rival devuelva la pelota.
+     */
+    private applyRedPhantomBall (body: Phaser.Physics.Arcade.Body, wallDirection: 1 | -1): boolean {
+        const s = this.scene;
+        if (this.phantomAnimating) return true;
+        if (!s.redAbilities.isEnabled() || !s.redAbilities.isRedShotInFlight()) return false;
+        if (!s.redAbilities.canUsePhantom()) return false;
+        const owner = s.redAbilities.getRedShotOwner();
+        if (owner === null || !s.redAbilities.isRedPlayer(owner)) return false;
+
+        // No se activa durante el saque/Knuckle Serve.
+        if (s.serveInFlight || s.redAbilities.isKnuckleServeShot() || s.redAbilities.isKnuckleActive()) return false;
+
+        // Solo si ya pasó la mitad del campo.
+        const pastMidfield = owner === 1 ? s.ball.x > GAME_WIDTH / 2 : s.ball.x < GAME_WIDTH / 2;
+        if (!pastMidfield) return false;
+
+        s.redAbilities.markPhantomUsed();
+
+        const fromX = s.ball.x;
+        const fromY = wallDirection === 1 ? (BALL_RADIUS + 2) : (GAME_HEIGHT - BALL_RADIUS - 2);
+        const toY = wallDirection === 1 ? (GAME_HEIGHT - BALL_RADIUS - 2) : (BALL_RADIUS + 2);
+        const vx = body.velocity.x;
+        const vy = body.velocity.y;
+
+        this.phantomAnimating = true;
+        body.setVelocity(0, 0);
+        s.ball.setPosition(fromX, fromY);
+        s.ball.setVisible(false);
+        s.red.playPhantomEffect(fromX, fromY, 0xff6666);
+
+        s.time.delayedCall(800, () => {
+            if (!s.ball || !s.ball.body || !s.ball.active) return;
+            if (s.isGameOver || s.isServing || s.isCountdown) {
+                this.phantomAnimating = false;
+                s.ball.setVisible(true);
+                return;
+            }
+            s.ball.setPosition(fromX, toY);
+            s.ball.setVisible(true);
+            s.red.playPhantomEffect(fromX, toY, 0xffaaaa);
+            const b = s.ball.body as Phaser.Physics.Arcade.Body;
+            b.setVelocity(vx, vy);
+            this.phantomAnimating = false;
+        });
+
+        return true;
+    }
+
     private applyTannhauserWallBoost (): void
     {
         const s = this.scene;

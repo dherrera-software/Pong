@@ -111,6 +111,11 @@ export class AbilityController
                 s.paddleKiAuraP1.setSkin('gray');
                 s.grayAbilities.setEnabled(true, 1);
                 break;
+            case 'black':
+                s.paddleSkinP1 = 'black';
+                s.paddleKiAuraP1.setSkin('black');
+                s.blackAbilities.setEnabled(true, 1);
+                break;
             case 'gold':
                 s.paddleSkinP1 = 'gold';
                 s.paddleKiAuraP1.setSkin('gold');
@@ -166,6 +171,8 @@ export class AbilityController
         s.brownAbilities.resetStates();
         s.grayAbilities.resetStates();
         s.gray.clearEffects();
+        s.blackAbilities.resetStates();
+        s.black.clearEffects();
         s.entakuAbilities.resetStates();
         s.entaku.clearEffects();
     }
@@ -238,6 +245,12 @@ export class AbilityController
     public toggleEasterEggGold (): void
     {
         this.toggleCpuPaddle('gold');
+    }
+
+    /** Atajo G en 1 Jugador: alterna la paleta negra (Fu, Ka, Rai) para P1. */
+    public toggleEasterEggBlack (): void
+    {
+        this.toggleCpuPaddle('black');
     }
 
     /** Atajo J en 1 Jugador: alterna la paleta gris para P1. */

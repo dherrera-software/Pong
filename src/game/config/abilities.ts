@@ -176,5 +176,23 @@ export const ABILITIES = {
         ENTAKU_TRAIL_COLOR: 0xffa500,
         /** Color del núcleo brillante de la estela. */
         ENTAKU_TRAIL_CORE_COLOR: 0xffe699
+    },
+    BLACK: {
+        /** Fu: boost de velocidad en el saque (+30%). */
+        FU_SERVE_SPEED_BOOST: 0.30,
+        /** Ka: boost de velocidad en tiros normales (no saque) (+20%). */
+        KA_SHOT_SPEED_BOOST: 0.20,
+        /** Ka: reducción de potencia de efectos del oponente mientras está debilitado (15%). */
+        KA_WEAKEN_POWER_REDUCTION: 0.15,
+        /** Ka: duración del debilitamiento al rival (ms). */
+        KA_WEAKEN_DURATION_MS: 3000,
+        /** Rai: ventana de doble toque (ms). */
+        RAI_DOUBLE_TAP_WINDOW_MS: 350,
+        /** Rai: duración del efecto visual de rayo (ms). */
+        RAI_LIGHTNING_DURATION_MS: 500,
+        /** Rai: color principal del rayo (cian neón). */
+        RAI_LIGHTNING_COLOR: 0x00ffff,
+        /** Rai: color del núcleo brillante del rayo. */
+        RAI_LIGHTNING_CORE: 0xffffff
     }
 };

@@ -1,0 +1,146 @@
+import { ABILITIES } from '../config/abilities';
+import type { GameMode, PaddleSkin } from '../types';
+
+export interface BlackAbilitiesState {
+    enabled: boolean;
+    blackPlayer: 1 | 2 | null;
+    /** Ka: jugador debilitado por el último tiro Ka (el rival de la negra). */
+    kaWeakenedPlayer: 1 | 2 | null;
+    /** Ka: timestamp hasta cuando dura el debilitamiento. */
+    kaWeakenedUntil: number;
+    /** Rai: dirección del último toque detectado. */
+    raiLastTapDir: -1 | 1 | null;
+    /** Rai: timestamp del último toque detectado. */
+    raiLastTapTime: number;
+}
+
+/**
+ * Estado puro de habilidades de la paleta negra:
+ * - Fu: saque con +30% de velocidad (se aplica en BallPhysics.serveBall).
+ * - Ka: tiro con +20% de velocidad y debilita los efectos del oponente
+ *   (su potencia baja un porcentaje durante una ventana de tiempo).
+ * - Rai: doble toque flecha izquierda/derecha teletransporta la paleta
+ *   a dicho lado con un efecto visual de rayo.
+ *
+ * El manager no toca la escena ni la física: solo guarda habilitación y estado.
+ */
+export class BlackAbilitiesManager {
+    private state: BlackAbilitiesState = this.createInitial();
+
+    constructor(mode: GameMode = 'local', skinP1?: PaddleSkin, skinP2?: PaddleSkin) {
+        if (mode === 'local') {
+            if (skinP1 === 'black') {
+                this.setEnabled(true, 1);
+            } else if (skinP2 === 'black') {
+                this.setEnabled(true, 2);
+            }
+        } else if (mode === 'cpu') {
+            // En 1 Player, si P1 eligió negro como skin secreto, se habilita.
+            if (skinP1 === 'black') {
+                this.setEnabled(true, 1);
+            }
+        }
+    }
+
+    private createInitial(): BlackAbilitiesState {
+        return {
+            enabled: false,
+            blackPlayer: null,
+            kaWeakenedPlayer: null,
+            kaWeakenedUntil: 0,
+            raiLastTapDir: null,
+            raiLastTapTime: 0
+        };
+    }
+
+    public resetStates(): void { this.state = this.createInitial(); }
+
+    public resetRound(): void {
+        this.state.kaWeakenedPlayer = null;
+        this.state.kaWeakenedUntil = 0;
+        this.state.raiLastTapDir = null;
+        this.state.raiLastTapTime = 0;
+    }
+
+    public onPointScored(): void { this.resetRound(); }
+
+    public setEnabled(enabled: boolean, player: 1 | 2 | null = null): void {
+        this.state.enabled = enabled;
+        this.state.blackPlayer = enabled ? player : null;
+        if (!enabled) this.resetRound();
+    }
+
+    public isEnabled(): boolean { return this.state.enabled; }
+    public getBlackPlayer(): 1 | 2 | null { return this.state.blackPlayer; }
+    public isBlackPlayer(player: 1 | 2 | null): boolean {
+        return player !== null && this.state.enabled && this.state.blackPlayer === player;
+    }
+
+    // ── Fu ──────────────────────────────────────────────────────────
+    /** Saque con +30% de velocidad. La aplicación está en BallPhysics.serveBall. */
+    public getFuServeBoost(): number {
+        return ABILITIES.BLACK.FU_SERVE_SPEED_BOOST;
+    }
+
+    // ── Ka ──────────────────────────────────────────────────────────
+    /** Tiro con +20% de velocidad. La aplicación está en BallPhysics.handlePaddleHit. */
+    public getKaShotBoost(): number {
+        return ABILITIES.BLACK.KA_SHOT_SPEED_BOOST;
+    }
+
+    /**
+     * Marca al jugador objetivo (rival de la negra) como debilitado.
+     * Mientras está debilitado, sus efectos salen con menor potencia.
+     */
+    public beginKaWeaken(targetPlayer: 1 | 2, nowMs: number): void {
+        this.state.kaWeakenedPlayer = targetPlayer;
+        this.state.kaWeakenedUntil = nowMs + ABILITIES.BLACK.KA_WEAKEN_DURATION_MS;
+    }
+
+    public endKaWeaken(): void {
+        this.state.kaWeakenedPlayer = null;
+        this.state.kaWeakenedUntil = 0;
+    }
+
+    public isKaWeakened(player: 1 | 2, nowMs: number): boolean {
+        return this.state.enabled
+            && this.state.kaWeakenedPlayer === player
+            && nowMs < this.state.kaWeakenedUntil;
+    }
+
+    /**
+     * Multiplicador de potencia para un jugador debilitado (por defecto 1).
+     * Se aplica a velocidad de tiro y velocidad de paleta.
+     */
+    public getKaWeakenMultiplier(player: 1 | 2, nowMs: number): number {
+        if (this.isKaWeakened(player, nowMs)) {
+            return 1 - ABILITIES.BLACK.KA_WEAKEN_POWER_REDUCTION;
+        }
+        return 1;
+    }
+
+    // ── Rai ─────────────────────────────────────────────────────────
+    /**
+     * Registra un toque de flecha para Rai.
+     * Retorna true si se detectó doble toque (ventana de tiempo).
+     */
+    public registerRaiTap(dir: -1 | 1, nowMs: number): boolean {
+        const { raiLastTapDir, raiLastTapTime } = this.state;
+        const windowMs = ABILITIES.BLACK.RAI_DOUBLE_TAP_WINDOW_MS;
+
+        if (raiLastTapDir === dir && nowMs - raiLastTapTime <= windowMs) {
+            this.state.raiLastTapDir = null;
+            this.state.raiLastTapTime = 0;
+            return true;
+        }
+
+        this.state.raiLastTapDir = dir;
+        this.state.raiLastTapTime = nowMs;
+        return false;
+    }
+
+    public cancelRaiTap(): void {
+        this.state.raiLastTapDir = null;
+        this.state.raiLastTapTime = 0;
+    }
+}

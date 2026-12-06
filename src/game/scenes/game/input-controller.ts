@@ -53,8 +53,10 @@ export class InputController
         const goldBoostP2 = s.paddleSkinP2 === 'gold' && s.entakuAbilities.isEntakuPlayer(2)
             ? (1 + ABILITIES.GOLD.PADDLE_SPEED_BOOST_STAR_BIBLE)
             : 1;
-        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * s.redAbilities.getOpponentSlowMultiplier(1);
-        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * s.redAbilities.getOpponentSlowMultiplier(2);
+        const kaMultP1 = s.blackAbilities.getKaWeakenMultiplier(1, now);
+        const kaMultP2 = s.blackAbilities.getKaWeakenMultiplier(2, now);
+        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * kaMultP1 * s.redAbilities.getOpponentSlowMultiplier(1);
+        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * kaMultP2 * s.redAbilities.getOpponentSlowMultiplier(2);
 
         if (s.mode === 'cpu')
         {

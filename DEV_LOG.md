@@ -1,5 +1,31 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta negra: Fu, Ka y Rai (2026-12-06)
+
+### Nueva habilidad de la paleta `black` (ya existía como skin plana)
+Se le agregan tres habilidades inspiradas en "Fu, Ka, Rai":
+
+- **Fu (saque):** el saque de la paleta negra sale con **+30% de velocidad** (`FU_SERVE_SPEED_BOOST = 0.30`). Aplicado en `BallPhysics.serveBall()` detectando quién sirve y si el skin es `black`.
+- **Ka (tiro):** los tiros normales (no saque) de la negra tienen **+20% de velocidad** (`KA_SHOT_SPEED_BOOST = 0.20`) y **debilitan al rival** durante 3000 ms (`KA_WEAKEN_DURATION_MS`), reduciendo la potencia de sus efectos (tiro y velocidad de paleta) un **15%** (`KA_WEAKEN_POWER_REDUCTION = 0.15`). El debilitamiento se marca en `handlePaddleHit` y se aplica como multiplicador en `InputController` (velocidad de paleta) y `BallPhysics` (velocidad de tiro).
+- **Rai (teletransporte):** doble toque rápido de **arriba/abajo** (`W/S` o `↑/↓`, ventana de 350 ms) teletransporta la(s) paleta(s) negra(s) al **reflejo vertical respecto al centro del campo** (`nuevoY = GAME_HEIGHT - yActual`). Genera un efecto visual de **rayo** (zigzag vertical con núcleo brillante, `RAI_LIGHTNING_DURATION_MS = 500`, color cian neón + núcleo blanco) y sacudida de cámara. Atajo selector 1P: **`G`**.
+
+### Archivos nuevos
+- `src/game/logic/black-abilities.ts`: estado puro (habilitación, dueño, debilitamiento Ka, detección de doble toque Rai).
+- `src/game/scenes/game/black-controller.ts`: efecto visual de rayo y teletransporte horizontal de paleta(s).
+
+### Archivos modificados
+- `src/game/config/abilities.ts`: agregado bloque `BLACK` con constantes de Fu/Ka/Rai.
+- `src/game/scenes/Game.ts`: instancia `blackAbilities` y `black`; listeners teclado LEFT/RIGHT (Rai) y `G` (selector 1P); `update()`, `clearEffects()`, `destroy()`.
+- `src/game/scenes/game/ball-physics.ts`: Fu en saque; Ka en `handlePaddleHit` (+20% velocidad + marcar debilitamiento al rival).
+- `src/game/scenes/game/input-controller.ts`: multiplicador de debilitamiento Ka en velocidad de paleta.
+- `src/game/scenes/game/match-controller.ts`: reset de round y `onPointScored` para la negra.
+- `src/game/scenes/game/scene-api.ts`: agregados `blackAbilities` y `black` a la interfaz `GameScene`.
+- `src/game/scenes/game/ability-controller.ts`: `black` en ciclo/selección 1P y limpieza en `clearAllP1Abilities()`; atajo `G`.
+- `DEV_LOG.md`: esta entrada.
+
+### Verificación
+- `npx tsc --noEmit` ✅.
+
 ## Habu (paleta morada): sin activación en saque y animación por lado (2026-12-05)
 
 ### Problema

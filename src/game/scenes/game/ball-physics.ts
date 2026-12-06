@@ -450,6 +450,21 @@ export class BallPhysics
         const maxHitSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
         hitSpeed = s.entaku.onPaddleHit(player, isServeHit, hitSpeed, maxHitSpeed);
 
+        // Ka: si el golpeador estÃ¡ debilitado, sus efectos salen con menor potencia.
+        const kaMult = s.blackAbilities.getKaWeakenMultiplier(player, s.time.now);
+        hitSpeed = hitSpeed * kaMult;
+
+        // Ka (paleta negra): +20% de velocidad en tiros normales (no saque) y
+        // debilita al rival para que sus efectos salgan con menor potencia.
+        const isBlackHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'black'
+            && s.blackAbilities.isEnabled();
+        if (isBlackHitter && !isServeHit)
+        {
+            hitSpeed = hitSpeed * (1 + ABILITIES.BLACK.KA_SHOT_SPEED_BOOST);
+            const targetPlayer = player === 1 ? 2 : 1;
+            s.blackAbilities.beginKaWeaken(targetPlayer, s.time.now);
+        }
+
         const angle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         body.setVelocity(
             Math.cos(angle) * hitSpeed * direction,
@@ -722,7 +737,15 @@ export class BallPhysics
         // El saque sale a la mitad de la velocidad m+�xima activa para dar tiempo
         // de reacci+�n. Al primer golpe de paleta se recupera la velocidad normal.
         const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
-        const serveSpeed = maxSpeed / 2;
+        let serveSpeed = maxSpeed / 2;
+
+        // Fu (paleta negra): saque con +30% de velocidad.
+        const isServerBlack = (direction === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'black'
+            && s.blackAbilities.isEnabled();
+        if (isServerBlack)
+        {
+            serveSpeed = serveSpeed * (1 + ABILITIES.BLACK.FU_SERVE_SPEED_BOOST);
+        }
 
         this.resetPaddles();
         s.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);

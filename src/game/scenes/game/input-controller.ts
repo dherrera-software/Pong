@@ -53,10 +53,22 @@ export class InputController
         const goldBoostP2 = s.paddleSkinP2 === 'gold' && s.entakuAbilities.isEntakuPlayer(2)
             ? (1 + ABILITIES.GOLD.PADDLE_SPEED_BOOST_STAR_BIBLE)
             : 1;
+        const darkGreenBoostP1 = s.darkGreenAbilities.isDarkGreenPlayer(1)
+            ? (1 + ABILITIES.DARK_GREEN.PADDLE_SPEED_BOOST)
+            : 1;
+        const darkGreenBoostP2 = s.darkGreenAbilities.isDarkGreenPlayer(2)
+            ? (1 + ABILITIES.DARK_GREEN.PADDLE_SPEED_BOOST)
+            : 1;
+        const blueBoostP1 = s.blueAbilities.isBluePlayer(1)
+            ? (1 + ABILITIES.BLUE.PADDLE_SPEED_BOOST)
+            : 1;
+        const blueBoostP2 = s.blueAbilities.isBluePlayer(2)
+            ? (1 + ABILITIES.BLUE.PADDLE_SPEED_BOOST)
+            : 1;
         const kaMultP1 = s.blackAbilities.getKaWeakenMultiplier(1, now);
         const kaMultP2 = s.blackAbilities.getKaWeakenMultiplier(2, now);
-        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * kaMultP1 * s.redAbilities.getOpponentSlowMultiplier(1);
-        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * kaMultP2 * s.redAbilities.getOpponentSlowMultiplier(2);
+        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * darkGreenBoostP1 * blueBoostP1 * kaMultP1 * s.redAbilities.getOpponentSlowMultiplier(1);
+        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * darkGreenBoostP2 * blueBoostP2 * kaMultP2 * s.redAbilities.getOpponentSlowMultiplier(2);
 
         if (s.mode === 'cpu')
         {
@@ -65,10 +77,13 @@ export class InputController
                 s.keys.DOWN.isDown || s.keys.S.isDown,
                 s.touchInput.p1
             );
-            const p1Dir = (p1.down ? 1 : 0) + (p1.up ? -1 : 0) as -1 | 0 | 1;
+            const invertP1 = s.blue.shouldInvertOpponentControls() && s.blueAbilities.getBluePlayer() === 2;
+            const p1Up = invertP1 ? p1.down : p1.up;
+            const p1Down = invertP1 ? p1.up : p1.down;
+            const p1Dir = (p1Down ? 1 : 0) + (p1Up ? -1 : 0) as -1 | 0 | 1;
             const shukuP1 = this.getShukuchihoBoost(1, p1Dir);
             const p1Stunned = s.redAbilities.isStunned(1, now);
-            updatePlayerPaddle(s.leftPaddle, p1Stunned ? false : p1.up, p1Stunned ? false : p1.down, p1BoostBase * shukuP1);
+            updatePlayerPaddle(s.leftPaddle, p1Stunned ? false : p1Up, p1Stunned ? false : p1Down, p1BoostBase * shukuP1);
 
             const p2Stunned = s.redAbilities.isStunned(2, now);
             s.cpuAI?.setSpeedMultiplier(s.redAbilities.getOpponentSlowMultiplier(2));
@@ -92,17 +107,24 @@ export class InputController
                 s.touchInput.p2
             );
 
+            const invertP1 = s.blue.shouldInvertOpponentControls() && s.blueAbilities.getBluePlayer() === 2;
+            const invertP2 = s.blue.shouldInvertOpponentControls() && s.blueAbilities.getBluePlayer() === 1;
+            const p1Up = invertP1 ? p1.down : p1.up;
+            const p1Down = invertP1 ? p1.up : p1.down;
+            const p2Up = invertP2 ? p2.down : p2.up;
+            const p2Down = invertP2 ? p2.up : p2.down;
+
             const frozenPlayer = s.iceAbilities.isFrozen() ? s.iceAbilities.getFrozenPlayer() : null;
             const p1Blocked = frozenPlayer === 1 || s.redAbilities.isStunned(1, now);
             const p2Blocked = frozenPlayer === 2 || s.redAbilities.isStunned(2, now);
 
-            const p1Dir = (p1.down ? 1 : 0) + (p1.up ? -1 : 0) as -1 | 0 | 1;
-            const p2Dir = (p2.down ? 1 : 0) + (p2.up ? -1 : 0) as -1 | 0 | 1;
+            const p1Dir = (p1Down ? 1 : 0) + (p1Up ? -1 : 0) as -1 | 0 | 1;
+            const p2Dir = (p2Down ? 1 : 0) + (p2Up ? -1 : 0) as -1 | 0 | 1;
             const shukuP1 = this.getShukuchihoBoost(1, p1Blocked ? 0 : p1Dir);
             const shukuP2 = this.getShukuchihoBoost(2, p2Blocked ? 0 : p2Dir);
 
-            updatePlayerPaddle(s.leftPaddle, p1Blocked ? false : p1.up, p1Blocked ? false : p1.down, p1BoostBase * shukuP1);
-            updatePlayerPaddle(s.rightPaddle, p2Blocked ? false : p2.up, p2Blocked ? false : p2.down, p2BoostBase * shukuP2);
+            updatePlayerPaddle(s.leftPaddle, p1Blocked ? false : p1Up, p1Blocked ? false : p1Down, p1BoostBase * shukuP1);
+            updatePlayerPaddle(s.rightPaddle, p2Blocked ? false : p2Up, p2Blocked ? false : p2Down, p2BoostBase * shukuP2);
         }
     }
 }

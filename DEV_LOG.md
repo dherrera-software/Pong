@@ -1,5 +1,27 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta azul: Semigod + Yips (2026-12-06)
+
+- **Semigod:** igual que Star Bible (+20% velocidad paleta, +30% velocidad tiro).
+- **Yips (por tiempo de partido):**
+  - **10s:** invierte controles del rival.
+  - **20s:** cada vez que la paleta azul golpea la pelota, parpadeo tipo ojo (pantalla se cierra/abre con párpados negros).
+  - **30s:** se apaga música y SFX por completo (silencio temporal, sin tocar ajustes guardados).
+- **Atajo 1P:** `L`.
+- **Archivos:** `src/game/logic/blue-abilities.ts`, `src/game/scenes/game/blue-controller.ts`, `src/game/config/abilities.ts`, `src/game/audio/sound.ts`, `src/game/scenes/Game.ts`, `src/game/scenes/game/scene-api.ts`, `src/game/scenes/game/ability-controller.ts`, `src/game/scenes/game/input-controller.ts`, `src/game/scenes/game/ball-physics.ts`.
+- **Verificación:** `npx tsc --noEmit` ✅.
+
+## Paleta verde oscuro: Clone Technique + Teni Muhō No Kiwami (2026-12-06)
+
+- **Teni Muhō No Kiwami (Pinnacle of Perfection):** misma función que Star Bible.
+  - +20% velocidad pasiva de paleta (`DARK_GREEN.PADDLE_SPEED_BOOST`).
+  - +30% velocidad en tiros (`DARK_GREEN.SHOT_SPEED_BOOST`).
+- **Clone Technique:** cada vez que el oponente golpea la pelota, aparece un clon de la paleta verde oscuro en una posición aleatoria del lado del campo del dueño (máx. 3).
+  - El clon desaparece si **golpea la pelota** o si la **paleta original devuelve**.
+  - Colisión manual con la bola; el clon devuelve la bola hacia el rival y desaparece.
+- **Archivos:** `src/game/logic/dark-green-abilities.ts`, `src/game/scenes/game/dark-green-controller.ts`, `src/game/config/abilities.ts`, `src/game/scenes/Game.ts`, `src/game/scenes/game/scene-api.ts`, `src/game/scenes/game/ability-controller.ts`, `src/game/scenes/game/input-controller.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/match-controller.ts`.
+- **Verificación:** `npx tsc --noEmit` ✅.
+
 ## Paleta negra: Fu, Ka y Rai (2026-12-06)
 
 ### Nueva habilidad de la paleta `black` (ya existía como skin plana)
@@ -7,7 +29,7 @@ Se le agregan tres habilidades inspiradas en "Fu, Ka, Rai":
 
 - **Fu (saque):** el saque de la paleta negra sale con **+30% de velocidad** (`FU_SERVE_SPEED_BOOST = 0.30`). Aplicado en `BallPhysics.serveBall()` detectando quién sirve y si el skin es `black`.
 - **Ka (tiro):** los tiros normales (no saque) de la negra tienen **+20% de velocidad** (`KA_SHOT_SPEED_BOOST = 0.20`) y **debilitan al rival** durante 3000 ms (`KA_WEAKEN_DURATION_MS`), reduciendo la potencia de sus efectos (tiro y velocidad de paleta) un **15%** (`KA_WEAKEN_POWER_REDUCTION = 0.15`). El debilitamiento se marca en `handlePaddleHit` y se aplica como multiplicador en `InputController` (velocidad de paleta) y `BallPhysics` (velocidad de tiro).
-- **Rai (teletransporte):** doble toque rápido de **arriba/abajo** (`W/S` o `↑/↓`, ventana de 350 ms) teletransporta la(s) paleta(s) negra(s) al **reflejo vertical respecto al centro del campo** (`nuevoY = GAME_HEIGHT - yActual`). Genera un efecto visual de **rayo** (zigzag vertical con núcleo brillante, `RAI_LIGHTNING_DURATION_MS = 500`, color cian neón + núcleo blanco) y sacudida de cámara. Atajo selector 1P: **`G`**.
+- **Rai (teletransporte):** doble toque rápido de **arriba/abajo** (`W/S` o `↑/↓`, ventana de 400 ms) teletransporta la(s) paleta(s) negra(s) al **reflejo vertical respecto al centro del campo** (`nuevoY = GAME_HEIGHT - yActual`). Genera efecto visual de **rayo** y sacudida de cámara. **Límite: 3 usos por partido** (`RAI_MAX_USES`). Tras teletransportarse, el **siguiente golpe de la paleta negra** queda armado como **Rai Shot**: +300% velocidad (`RAI_SHOT_SPEED_BOOST`), trayectoria en zigzag eléctrico mucho más marcada y estela de rayos sobre la pelota. Si la **paleta contraria** toca la pelota antes que la negra, se anula la parte armada. Al devolver el Rai Shot, la velocidad vuelve reducida (base actual mantenida). Atajo selector 1P: **`G`**.
 
 ### Archivos nuevos
 - `src/game/logic/black-abilities.ts`: estado puro (habilitación, dueño, debilitamiento Ka, detección de doble toque Rai).

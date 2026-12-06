@@ -8,6 +8,8 @@ import { PurpleAbilitiesManager } from '../logic/purple-abilities';
 import { BrownAbilitiesManager } from '../logic/brown-abilities';
 import { GrayAbilitiesManager } from '../logic/gray-abilities';
 import { BlackAbilitiesManager } from '../logic/black-abilities';
+import { DarkGreenAbilitiesManager } from '../logic/dark-green-abilities';
+import { BlueAbilitiesManager } from '../logic/blue-abilities';
 import { EntakuShotManager } from '../logic/entaku-shot';
 import { EntakuController } from '../scenes/game/entaku-controller';
 import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
@@ -18,7 +20,7 @@ import { SpinServeEffect } from '../effects/spin-serve';
 import { SynchroCloneEffect } from '../effects/synchro-clone';
 import { BallTrail } from '../effects/ball-trail';
 import { RandomWhitePaddleManager, type WhitePaddleAbility } from '../logic/random-white-paddle';
-import { playMusic } from '../audio/sound';
+import { playMusic, setAudioSuppressed } from '../audio/sound';
 import {
     AI_CONFIG,
     BALL_BASE_SPEED,
@@ -58,6 +60,8 @@ import { PurpleController } from './game/purple-controller';
 import { BrownController } from './game/brown-controller';
 import { GrayController } from './game/gray-controller';
 import { BlackController } from './game/black-controller';
+import { DarkGreenController } from './game/dark-green-controller';
+import { BlueController } from './game/blue-controller';
 
 export class Game extends Scene
 {
@@ -116,6 +120,8 @@ export class Game extends Scene
     public brownAbilities!: BrownAbilitiesManager;
     public grayAbilities!: GrayAbilitiesManager;
     public blackAbilities!: BlackAbilitiesManager;
+    public darkGreenAbilities!: DarkGreenAbilitiesManager;
+    public blueAbilities!: BlueAbilitiesManager;
     public entakuAbilities!: EntakuShotManager;
     public entaku!: EntakuController;
     public spinServe!: SpinServeEffect;
@@ -126,6 +132,8 @@ export class Game extends Scene
     public brown!: BrownController;
     public gray!: GrayController;
     public black!: BlackController;
+    public darkGreen!: DarkGreenController;
+    public blue!: BlueController;
 
     private hud!: HudElements;
 
@@ -241,6 +249,16 @@ export class Game extends Scene
             this.paddleSkinP1,
             this.paddleSkinP2
         );
+        this.darkGreenAbilities = new DarkGreenAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
+        this.blueAbilities = new BlueAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
         this.entakuAbilities = new EntakuShotManager(
             this.mode,
             this.paddleSkinP1,
@@ -339,6 +357,8 @@ export class Game extends Scene
         this.brown = new BrownController(this.api);
         this.gray = new GrayController(this.api);
         this.black = new BlackController(this.api);
+        this.darkGreen = new DarkGreenController(this.api);
+        this.blue = new BlueController(this.api);
         this.entaku = new EntakuController(this.api);
         this.ballPhysics = new BallPhysics(this.api, this.abilities);
         this.match = new MatchController(this.api, this.ballPhysics, this.abilities, this.tezuka);
@@ -355,6 +375,7 @@ export class Game extends Scene
             (window as any).__PONG_DEBUG__ = this;
         }
 
+        setAudioSuppressed(false);
         playMusic(this, 'gameplay_theme');
 
         this.pauseMenu = createPauseMenu(this, {
@@ -392,18 +413,20 @@ export class Game extends Scene
             this.input.keyboard!.addKey('H').on('down', () => this.toggleEasterEggPurple());
             this.input.keyboard!.addKey('I').on('down', () => this.toggleEasterEggOrange());
             this.input.keyboard!.addKey('B').on('down', () => this.toggleEasterEggRed());
-            this.input.keyboard!.addKey('F').on('down', () => this.toggleEasterEggBrown());
+            this.input.keyboard!.addKey('C').on('down', () => this.toggleEasterEggBrown());
             this.input.keyboard!.addKey('J').on('down', () => this.toggleEasterEggGray());
             this.input.keyboard!.addKey('U').on('down', () => this.toggleEasterEggGold());
             this.input.keyboard!.addKey('G').on('down', () => this.toggleEasterEggBlack());
+            this.input.keyboard!.addKey('T').on('down', () => this.toggleEasterEggDarkGreen());
+            this.input.keyboard!.addKey('Y').on('down', () => this.toggleEasterEggBlue());
         }
 
         // Rai: doble toque arriba/abajo para teletransportar la paleta negra
         // (funciona en modo 1 Player y 2 Jugadores).
-        this.input.keyboard!.on('keydown-W', () => this.onRaiKey(-1));
-        this.input.keyboard!.on('keydown-S', () => this.onRaiKey(1));
-        this.input.keyboard!.on('keydown-ArrowUp', () => this.onRaiKey(-1));
-        this.input.keyboard!.on('keydown-ArrowDown', () => this.onRaiKey(1));
+        this.input.keyboard!.on('keydown-W', () => this.onRaiKey(-1, 1));
+        this.input.keyboard!.on('keydown-S', () => this.onRaiKey(1, 1));
+        this.input.keyboard!.on('keydown-ArrowUp', () => this.onRaiKey(-1, 2));
+        this.input.keyboard!.on('keydown-ArrowDown', () => this.onRaiKey(1, 2));
 
         bindFullscreenKey(this);
 
@@ -502,6 +525,12 @@ export class Game extends Scene
         // â”€â€” Negro: Rai y efectos visuales de teletransporte â”€â€”
         this.black.update(delta);
 
+        // â”€â€” Verde oscuro: clones + Teni Muhō No Kiwami â”€â€”
+        this.darkGreen.update(delta);
+
+        // ── Azul: Semigod + Yips ──
+        this.blue.update(delta);
+
         // â”€â”€ Entaku Shot: paleta entaku â”€â”€
         this.entaku.update(delta);
 
@@ -546,16 +575,24 @@ export class Game extends Scene
     public toggleEasterEggGold (): void { this.abilities.toggleEasterEggGold(); }
 
     public toggleEasterEggBlack (): void { this.abilities.toggleEasterEggBlack(); }
+    public toggleEasterEggDarkGreen (): void { this.abilities.toggleEasterEggDarkGreen(); }
+    public toggleEasterEggBlue (): void { this.abilities.toggleEasterEggBlue(); }
 
     /** Rai: doble toque flecha izquierda/derecha para teletransportar la paleta negra. */
-    public onRaiKey (dir: -1 | 1): void
+    public onRaiKey (dir: -1 | 1, playerHint: 1 | 2): void
     {
         const s = this;
         if (s.isGameOver || s.isPaused || s.isCountdown || !s.blackAbilities.isEnabled()) return;
+        if (!s.blackAbilities.canUseRai()) return;
+
+        // En 1P las flechas también controlan a P1. En 2P, W/S=P1 y flechas=P2.
+        const player: 1 | 2 = (s.mode === 'cpu') ? 1 : playerHint;
+        if (!s.blackAbilities.isBlackPlayer(player)) return;
+
         const now = s.time.now;
         const doubled = s.blackAbilities.registerRaiTap(dir, now);
-        if (doubled) {
-            s.black.teleportRai();
+        if (doubled && s.blackAbilities.consumeRaiUse()) {
+            s.black.teleportRai(player);
         }
     }
 
@@ -574,6 +611,8 @@ export class Game extends Scene
         this.yellow.destroy();
         this.gray.destroy();
         this.black.destroy();
+        this.darkGreen.destroy();
+        this.blue.destroy();
         this.entaku.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
@@ -590,6 +629,8 @@ export class Game extends Scene
         this.yellow.destroy();
         this.gray.destroy();
         this.black.destroy();
+        this.darkGreen.destroy();
+        this.blue.destroy();
         this.entaku.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
@@ -614,6 +655,8 @@ export class Game extends Scene
         this.red.clearBloodshotVisual();
         this.gray.clearEffects();
         this.black.clearEffects();
+        this.darkGreen.clearClones();
+        this.blue.clearEffects();
         this.entaku.clearEffects();
         this.paddleKiAuraP1?.clear();
         this.paddleKiAuraP2?.clear();

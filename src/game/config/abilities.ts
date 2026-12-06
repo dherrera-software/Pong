@@ -187,12 +187,48 @@ export const ABILITIES = {
         /** Ka: duración del debilitamiento al rival (ms). */
         KA_WEAKEN_DURATION_MS: 3000,
         /** Rai: ventana de doble toque (ms). */
-        RAI_DOUBLE_TAP_WINDOW_MS: 350,
+        RAI_DOUBLE_TAP_WINDOW_MS: 400,
         /** Rai: duración del efecto visual de rayo (ms). */
         RAI_LIGHTNING_DURATION_MS: 500,
         /** Rai: color principal del rayo (cian neón). */
         RAI_LIGHTNING_COLOR: 0x00ffff,
         /** Rai: color del núcleo brillante del rayo. */
-        RAI_LIGHTNING_CORE: 0xffffff
+        RAI_LIGHTNING_CORE: 0xffffff,
+        /** Rai: ventana para ejecutar el tiro potenciado tras teletransportarse (ms). */
+        RAI_SHOT_WINDOW_MS: 900,
+        /** Rai: boost de velocidad del tiro potenciado tras teletransportarse (+300%). */
+        RAI_SHOT_SPEED_BOOST: 3.0,
+        /** Rai: base de reducción al devolver (se mantiene aparte por ajuste temporal). */
+        RAI_SHOT_RETURN_BOOST: 0.50,
+        /** Rai: usos máximos por partido. */
+        RAI_MAX_USES: 14
+    },
+    DARK_GREEN: {
+        /** Teni Muhō No Kiwami: +20% velocidad pasiva de la paleta (como Star Bible). */
+        PADDLE_SPEED_BOOST: 0.20,
+        /** Teni Muhō No Kiwami: +30% velocidad en tiros normales (como Star Bible). */
+        SHOT_SPEED_BOOST: 0.30,
+        /** Clone Technique: máximo de clones simultáneos. */
+        CLONE_MAX: 4,
+        /** Clone Technique: margen mínimo desde bordes superior/inferior. */
+        CLONE_MARGIN_Y: 70,
+        /** Clone Technique: margen mínimo desde la línea central. */
+        CLONE_CENTER_MARGIN: 70,
+        /** Clone Technique: intervalo para generar clones por tiempo (ms). */
+        CLONE_SPAWN_INTERVAL_MS: 6000
+    },
+    BLUE: {
+        /** Semigod: +20% velocidad pasiva de la paleta (como Star Bible). */
+        PADDLE_SPEED_BOOST: 0.20,
+        /** Semigod: +30% velocidad en tiros normales (como Star Bible). */
+        SHOT_SPEED_BOOST: 0.30,
+        /** Yips: segundos para invertir controles del rival. */
+        YIPS_INVERT_AFTER_MS: 10000,
+        /** Yips: segundos para activar parpadeo de pantalla al golpear. */
+        YIPS_BLINK_AFTER_MS: 20000,
+        /** Yips: segundos para apagar m�sica y SFX. */
+        YIPS_SILENCE_AFTER_MS: 30000,
+        /** Yips: duraci�n del parpadeo tipo ojo (ms). */
+        YIPS_BLINK_DURATION_MS: 650
     }
 };

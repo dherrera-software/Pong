@@ -12,6 +12,14 @@ export interface BlackAbilitiesState {
     raiLastTapDir: -1 | 1 | null;
     /** Rai: timestamp del último toque detectado. */
     raiLastTapTime: number;
+    /** Rai: ventana activa para disparar el tiro potenciado tras teletransportarse. */
+    raiShotArmedUntil: number;
+    /** Rai Shot activo: la bola viaja con efecto de rayo tras el golpe. */
+    raiShotActive: boolean;
+    /** Dueño del Rai Shot activo. */
+    raiShotOwner: 1 | 2 | null;
+    /** Rai: usos restantes en el partido. */
+    raiUsesRemaining: number;
 }
 
 /**
@@ -49,7 +57,11 @@ export class BlackAbilitiesManager {
             kaWeakenedPlayer: null,
             kaWeakenedUntil: 0,
             raiLastTapDir: null,
-            raiLastTapTime: 0
+            raiLastTapTime: 0,
+            raiShotArmedUntil: 0,
+            raiShotActive: false,
+            raiShotOwner: null,
+            raiUsesRemaining: ABILITIES.BLACK.RAI_MAX_USES
         };
     }
 
@@ -60,6 +72,9 @@ export class BlackAbilitiesManager {
         this.state.kaWeakenedUntil = 0;
         this.state.raiLastTapDir = null;
         this.state.raiLastTapTime = 0;
+        this.state.raiShotArmedUntil = 0;
+        this.state.raiShotActive = false;
+        this.state.raiShotOwner = null;
     }
 
     public onPointScored(): void { this.resetRound(); }
@@ -142,5 +157,62 @@ export class BlackAbilitiesManager {
     public cancelRaiTap(): void {
         this.state.raiLastTapDir = null;
         this.state.raiLastTapTime = 0;
+    }
+
+    public getRaiUsesRemaining(): number {
+        return this.state.raiUsesRemaining;
+    }
+
+    public canUseRai(): boolean {
+        return this.state.enabled && this.state.raiUsesRemaining > 0;
+    }
+
+    /** Consume un uso de Rai. Devuelve true si se pudo consumir. */
+    public consumeRaiUse(): boolean {
+        if (!this.canUseRai()) return false;
+        this.state.raiUsesRemaining -= 1;
+        return true;
+    }
+
+    /** Arma el tiro potenciado de Rai tras teletransportarse. */
+    public armRaiShot(_nowMs: number): void {
+        // Sin límite de tiempo: se cancela solo si el rival toca la bola antes.
+        this.state.raiShotArmedUntil = Number.POSITIVE_INFINITY;
+    }
+
+    /** Consume el tiro potenciado de Rai si está activo. */
+    public consumeRaiShot(_nowMs: number): boolean {
+        if (this.state.enabled && this.state.raiShotArmedUntil > 0) {
+            this.state.raiShotArmedUntil = 0;
+            return true;
+        }
+        return false;
+    }
+
+    public isRaiShotArmed(_nowMs: number): boolean {
+        return this.state.enabled && this.state.raiShotArmedUntil > 0;
+    }
+
+    /** Cancela el tiro potenciado de Rai (por ejemplo si el rival toca la bola antes). */
+    public cancelRaiShot(): void {
+        this.state.raiShotArmedUntil = 0;
+    }
+
+    public beginRaiShot(owner: 1 | 2): void {
+        this.state.raiShotActive = true;
+        this.state.raiShotOwner = owner;
+    }
+
+    public endRaiShot(): void {
+        this.state.raiShotActive = false;
+        this.state.raiShotOwner = null;
+    }
+
+    public isRaiShotActive(): boolean {
+        return this.state.enabled && this.state.raiShotActive;
+    }
+
+    public getRaiShotOwner(): 1 | 2 | null {
+        return this.state.raiShotOwner;
     }
 }

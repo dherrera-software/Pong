@@ -37,6 +37,9 @@ export class BallPhysics
     private hadoukyuBoostPct = 0;
     private hadoukyuOwner: 1 | 2 | null = null;
     private hadoukyuLaunchedSpeed = 0;
+    /** Rai Shot (negra): boost activo para reducirlo al devolver. */
+    private raiShotBoostPct = 0;
+    private raiShotOwner: 1 | 2 | null = null;
 
     constructor (
         private readonly scene: GameScene,
@@ -412,6 +415,21 @@ export class BallPhysics
 
         // El golpe siempre usa la física normal de la paleta. Tannhäuser se
         // activa después del golpe inicial y altera únicamente el rebote en pared.
+        // Rai Shot: si el rival devuelve un tiro Rai, se devuelve con la velocidad reducida.
+        // (devolución actual mantenida aparte del boost de salida, por ajuste temporal)
+        if (this.raiShotBoostPct > 0 && this.raiShotOwner !== null && this.raiShotOwner !== player)
+        {
+            hitSpeed = hitSpeed / (1 + ABILITIES.BLACK.RAI_SHOT_RETURN_BOOST);
+            this.raiShotBoostPct = 0;
+            this.raiShotOwner = null;
+        }
+        else if (this.raiShotBoostPct > 0 && this.raiShotOwner === player)
+        {
+            // El mismo dueño golpea de nuevo: reinicia estado Rai Shot.
+            this.raiShotBoostPct = 0;
+            this.raiShotOwner = null;
+        }
+
         // --- Paleta marron ---
         const isBrownHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'brown' && s.brownAbilities.isBrownPlayer(player);
         // Disappearing Serve: se arma con el golpe de saque del marrón; la
@@ -463,6 +481,58 @@ export class BallPhysics
             hitSpeed = hitSpeed * (1 + ABILITIES.BLACK.KA_SHOT_SPEED_BOOST);
             const targetPlayer = player === 1 ? 2 : 1;
             s.blackAbilities.beginKaWeaken(targetPlayer, s.time.now);
+        }
+
+        // Rai Shot: tras teletransportarse, el próximo golpe de la paleta negra
+        // sale potenciado con efecto de rayo. Si el rival toca antes, se anula.
+        const triggeredRaiShot = isBlackHitter && s.blackAbilities.consumeRaiShot(s.time.now);
+        if (triggeredRaiShot)
+        {
+            this.raiShotBoostPct = ABILITIES.BLACK.RAI_SHOT_SPEED_BOOST;
+            this.raiShotOwner = player;
+            hitSpeed = hitSpeed * (1 + this.raiShotBoostPct);
+            const boosted = 1 + this.raiShotBoostPct;
+            body.setVelocity(body.velocity.x * boosted, body.velocity.y * boosted);
+            s.blackAbilities.beginRaiShot(player);
+            s.black.playRaiShotEffect(s.ball.x, s.ball.y);
+        }
+        else
+        {
+            if (!isBlackHitter && s.blackAbilities.isRaiShotArmed(s.time.now))
+            {
+                s.blackAbilities.cancelRaiShot();
+            }
+            if (s.blackAbilities.isRaiShotActive())
+            {
+                s.blackAbilities.endRaiShot();
+                s.black.clearEffects();
+            }
+        }
+
+        // Dark Green: Teni Muhō No Kiwami (+30% tiro) + Clone Technique.
+        const isDarkGreenHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'dark_green'
+            && s.darkGreenAbilities.isDarkGreenPlayer(player);
+        if (isDarkGreenHitter)
+        {
+            hitSpeed = Math.min(s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED, hitSpeed * (1 + ABILITIES.DARK_GREEN.SHOT_SPEED_BOOST));
+            s.darkGreen.onOriginalPaddleHit();
+        }
+        else if (s.darkGreenAbilities.isEnabled())
+        {
+            const dgOwner = s.darkGreenAbilities.getDarkGreenPlayer();
+            if (dgOwner !== null && dgOwner !== player)
+            {
+                s.darkGreen.spawnCloneOnOpponentHit();
+            }
+        }
+
+        // Blue: Semigod (+30% tiro) + Yips (parpadeo al golpear tras 20s).
+        const isBlueHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'blue'
+            && s.blueAbilities.isBluePlayer(player);
+        if (isBlueHitter)
+        {
+            hitSpeed = Math.min(s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED, hitSpeed * (1 + ABILITIES.BLUE.SHOT_SPEED_BOOST));
+            s.blue.onBluePaddleHit();
         }
 
         const angle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
@@ -623,6 +693,32 @@ export class BallPhysics
      * Rebote de la bola contra el clon de Synchro.
      * El clon devuelve la bola hacia el lado rival, pero no intercepta saques.
      */
+﻿    public handleDarkGreenCloneHit (cloneX: number, cloneY: number): void
+    {
+        const s = this.scene;
+        if (s.isGameOver || s.serveInFlight) return;
+
+        const owner = s.darkGreenAbilities.getDarkGreenPlayer();
+        if (!owner) return;
+
+        const body = s.ball.body as Phaser.Physics.Arcade.Body;
+        const direction: 1 | -1 = owner === 1 ? 1 : -1;
+        const rel = Math.max(-1, Math.min(1, (s.ball.y - cloneY) / (PADDLE_HEIGHT / 2)));
+        const angle = rel * MAX_BOUNCE_ANGLE * 0.9;
+        const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
+        const speed = Math.max(s.currentBallSpeed, currentSpeed);
+
+        body.setVelocity(Math.cos(angle) * speed * direction, Math.sin(angle) * speed);
+
+        const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
+        s.ball.setX(cloneX + (direction === 1 ? edgeOffset : -edgeOffset));
+
+        s.iceAbilities.setLastBallHitter(owner);
+        this.registerBounce();
+        emitSparks(s.sparkEmitter, s.ball.x, s.ball.y, 0x1f7a4a, 10);
+        playSfx(s, 'paddle_hit');
+    }
+
     public handleSynchroHit (): void
     {
         const s = this.scene;
@@ -763,6 +859,8 @@ export class BallPhysics
         this.hadoukyuBoostPct = 0;
         this.hadoukyuOwner = null;
         this.hadoukyuLaunchedSpeed = 0;
+        this.raiShotBoostPct = 0;
+        this.raiShotOwner = null;
         this.phantomAnimating = false;
         s.ball.setVisible(true);
         s.redAbilities.endRedShot();

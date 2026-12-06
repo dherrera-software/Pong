@@ -13,6 +13,22 @@ const SFX_MAX_VOLUME = 0.8;
 
 let audioSettings: AudioSettings = loadAudioSettings();
 let currentMusic: Phaser.Sound.BaseSound | null = null;
+let audioSuppressed = false;
+
+/** Silencia temporalmente música y SFX (sin tocar la configuración guardada). */
+export function setAudioSuppressed (suppressed: boolean): void
+{
+    audioSuppressed = suppressed;
+    if (audioSuppressed)
+    {
+        stopMusic();
+    }
+}
+
+export function isAudioSuppressed (): boolean
+{
+    return audioSuppressed;
+}
 
 function musicPlaybackVolume (): number
 {
@@ -66,6 +82,11 @@ function applyMusicVolume (): void
  */
 export function playMusic (scene: Phaser.Scene, key: string): void
 {
+    if (audioSuppressed)
+    {
+        return;
+    }
+
     if (!scene.cache.audio.exists(key))
     {
         return;
@@ -102,6 +123,11 @@ export function stopMusic (): void
  */
 export function playSfx (scene: Phaser.Scene, key: string): void
 {
+    if (audioSuppressed)
+    {
+        return;
+    }
+
     if (!scene.cache.audio.exists(key))
     {
         return;

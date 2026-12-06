@@ -10,7 +10,7 @@ on phones and tablets.
 ## Demo
 
 ```text
-https://pong.pages.dev/
+https://dherrera-software.github.io/Pong/
 ```
 
 ## Features
@@ -42,7 +42,7 @@ https://pong.pages.dev/
 - **Touch navigation D-pad** and in-game touch buttons for mobile devices and tablets.
 - **Portrait orientation lock** with a full-screen "Gira tu dispositivo" overlay.
 - **Settings screen** for music and SFX volume, persisted in `localStorage`.
-- Cloudflare Pages deployment with automatic builds from Git.
+- GitHub Pages deployment with automatic builds from GitHub Actions.
 
 ## Paddle abilities
 
@@ -276,52 +276,51 @@ pnpm run build-nolog
 
 The generated files are placed in `dist/`.
 
-## Deploy to Cloudflare Pages
+## Deploy to GitHub Pages
 
-The game is deployed as a static site on **Cloudflare Pages**:
+The game is deployed as a static site on **GitHub Pages**:
 
-```text
-https://pong.pages.dev/
-```
+``text
+https://dherrera-software.github.io/Pong/
+``
 
 The Vite configuration uses `base: './'`, so the generated asset URLs work both at
 the site root and inside a subdirectory.
 
-### Deployment steps
+### Automatic deployment (GitHub Actions)
 
-1. In the Cloudflare Dashboard, go to **Workers & Pages → Create → Pages → Connect to Git**.
-2. Authorize GitHub and select the `Pong` repository and the `main` branch.
-3. Configure the build:
+The workflow [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) builds and deploys on every push to `main` (and can also be run manually with `workflow_dispatch`).
 
-   | Setting | Value |
-   | --- | --- |
-   | Framework preset | Vite (or *None*) |
-   | Root directory | `/` (repository root) |
-   | Build command | `pnpm install --frozen-lockfile && pnpm run build-nolog` |
-   | Build output directory | `dist` |
-   | Node version | `22` (environment variable `NODE_VERSION=22`) |
+Build settings used by the workflow:
 
-4. Click **Save and Deploy**. Cloudflare rebuilds and publishes automatically on
-   every push to `main`. No GitHub Actions workflow is needed.
+| Setting | Value |
+| --- | --- |
+| Package manager | pnpm (from `packageManager` in `package.json`) |
+| Node version | 20 |
+| Install | `pnpm install --frozen-lockfile` |
+| Build | `pnpm build-nolog` |
+| Output directory | `dist` |
 
-### Environment variables
+### One-time GitHub setup
 
-Pong is fully static: **no `VITE_...` variables are required**. Only set the build
-variable `NODE_VERSION=22` if the default Node version in your account is older.
+1. In GitHub, go to **Settings -> Pages**.
+2. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Push to `main` (or run the workflow manually). The site will be published at:
+
+``text
+https://dherrera-software.github.io/Pong/
+``
 
 ### Manual deployment (optional)
 
-```bash
+`ash
 pnpm install --frozen-lockfile
 pnpm run build-nolog
-pnpm deploy:cf   # npx wrangler pages deploy dist
-```
+`
 
-Wrangler will ask for the Pages project name if it is not already linked; use the
-same name you chose in the Dashboard (or pass `--project-name <name>`).
+The generated files are placed in `dist/` and can be published by the GitHub Pages workflow.
 
-See [`docs/deployment.md`](docs/deployment.md) for the detailed guide.
-
+See [docs/deployment.md](docs/deployment.md) for the detailed guide.
 ## Project structure
 
 ```text

@@ -56,6 +56,8 @@ export class MatchController
         s.gray.resetRound();
         s.blackAbilities.resetRound();
         s.black.clearEffects();
+        s.darkGreenAbilities.resetRound();
+        s.darkGreen.resetRound();
         s.entakuAbilities.resetRound();
         s.entaku.resetRound();
         s.red.clearBloodshotVisual();
@@ -237,6 +239,8 @@ export class MatchController
         s.gray.resetRound();
         s.blackAbilities.onPointScored();
         s.black.clearEffects();
+        s.darkGreenAbilities.onPointScored();
+        s.darkGreen.resetRound();
         s.entakuAbilities.onPointScored();
         s.entaku.resetRound();
         s.red.clearBloodshotVisual();

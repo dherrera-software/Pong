@@ -1,4 +1,5 @@
 import { ABILITIES } from '../config/abilities';
+import type { GameMode, PaddleSkin } from '../types';
 
 export interface RedAbilitiesState {
     enabled: boolean;
@@ -26,6 +27,16 @@ export interface RedAbilitiesState {
 /** Estado puro de habilidades de la paleta roja. */
 export class RedAbilitiesManager {
     private state: RedAbilitiesState = this.createInitialState();
+
+    constructor(mode: GameMode = 'local', skinP1?: PaddleSkin, skinP2?: PaddleSkin) {
+        if (mode === 'local') {
+            if (skinP1 === 'red') {
+                this.setEnabled(true, 1);
+            } else if (skinP2 === 'red') {
+                this.setEnabled(true, 2);
+            }
+        }
+    }
 
     private createInitialState(): RedAbilitiesState {
         return {

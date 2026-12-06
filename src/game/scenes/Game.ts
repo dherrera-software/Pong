@@ -5,6 +5,10 @@ import { IceAbilitiesManager } from '../logic/ice-abilities';
 import { YellowAbilitiesManager } from '../logic/yellow-abilities';
 import { RedAbilitiesManager } from '../logic/red-abilities';
 import { PurpleAbilitiesManager } from '../logic/purple-abilities';
+import { BrownAbilitiesManager } from '../logic/brown-abilities';
+import { GrayAbilitiesManager } from '../logic/gray-abilities';
+import { EntakuShotManager } from '../logic/entaku-shot';
+import { EntakuController } from '../scenes/game/entaku-controller';
 import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { WorldOfIceEffect } from '../effects/world-of-ice';
@@ -50,6 +54,8 @@ import { InputController } from './game/input-controller';
 import { YellowController } from './game/yellow-controller';
 import { RedController } from './game/red-controller';
 import { PurpleController } from './game/purple-controller';
+import { BrownController } from './game/brown-controller';
+import { GrayController } from './game/gray-controller';
 
 export class Game extends Scene
 {
@@ -68,7 +74,7 @@ export class Game extends Scene
     private pinkTightropeWalkingActive = false;
     private pinkTemporalDifferenceHellActive = false;
 
-    // Getters/setters públicos para que los controladores accedan al estado rosa
+    // Getters/setters pÃºblicos para que los controladores accedan al estado rosa
     public getPinkWonderCastleActive (): boolean { return this.pinkWonderCastleActive; }
     public setPinkWonderCastleActive (v: boolean): void { this.pinkWonderCastleActive = v; }
     public getPinkTightropeWalkingActive (): boolean { return this.pinkTightropeWalkingActive; }
@@ -91,7 +97,7 @@ export class Game extends Scene
     private paddleKiAuraP1!: PaddleKiAura;
     private paddleKiAuraP2!: PaddleKiAura;
     protected randomWhiteManager!: RandomWhitePaddleManager;
-    /** ¿La paleta blanca ya golpeó la pelota en el punto actual? */
+    /** Â¿La paleta blanca ya golpeÃ³ la pelota en el punto actual? */
     protected whiteHasHit = false;
     /** Tezuka seleccionada antes del primer golpe: se activa al golpear. */
     protected whitePendingAbility: WhitePaddleAbility | null = null;
@@ -105,11 +111,17 @@ export class Game extends Scene
     public yellowAbilities!: YellowAbilitiesManager;
     public redAbilities!: RedAbilitiesManager;
     public purpleAbilities!: PurpleAbilitiesManager;
+    public brownAbilities!: BrownAbilitiesManager;
+    public grayAbilities!: GrayAbilitiesManager;
+    public entakuAbilities!: EntakuShotManager;
+    public entaku!: EntakuController;
     public spinServe!: SpinServeEffect;
     public synchroClone!: SynchroCloneEffect;
     private yellow!: YellowController;
     public red!: RedController;
     public purple!: PurpleController;
+    public brown!: BrownController;
+    public gray!: GrayController;
 
     private hud!: HudElements;
 
@@ -129,7 +141,7 @@ export class Game extends Scene
     private isCountdown = false;
     protected countdownStart = 0;
     protected nextServeDirection: 1 | -1 = 1;
-    protected lastServeDirection: 1 | -1 | null = null; // Quién sirvió el punto anterior
+    protected lastServeDirection: 1 | -1 | null = null; // QuiÃ©n sirviÃ³ el punto anterior
     private currentSettings!: GameSettings;
     protected touchInput = {
         p1: { up: false, down: false },
@@ -137,7 +149,7 @@ export class Game extends Scene
     };
     protected pauseMenu!: PauseMenu;
 
-    // ── Métodos públicos expuestos para la capa táctil (touch-controls.ts) ──
+    // â”€â”€ MÃ©todos pÃºblicos expuestos para la capa tÃ¡ctil (touch-controls.ts) â”€â”€
     public pauseGame (): void { this.pause.pauseGame(); }
     public resumeGame (): void { this.pause.resumeGame(); }
 
@@ -152,7 +164,7 @@ export class Game extends Scene
         }
     }
 
-    // --- Partículas y rastro de bola (opcionales, degradación elegante) ---
+    // --- PartÃ­culas y rastro de bola (opcionales, degradaciÃ³n elegante) ---
     private ballTrail!: BallTrail;
     protected sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -160,7 +172,7 @@ export class Game extends Scene
     protected countdownText?: Phaser.GameObjects.Text;
     protected countdownBg?: Phaser.GameObjects.Rectangle;
 
-    // ── Controladores extraídos: comparten la escena viva, no duplican estado ──
+    // â”€â”€ Controladores extraÃ­dos: comparten la escena viva, no duplican estado â”€â”€
     private pause!: PauseController;
     private abilities!: AbilityController;
     private ice!: IceController;
@@ -200,8 +212,31 @@ export class Game extends Scene
             this.paddleSkinP2
         );
 
-        this.redAbilities = new RedAbilitiesManager();
-        this.purpleAbilities = new PurpleAbilitiesManager();
+        this.redAbilities = new RedAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
+        this.purpleAbilities = new PurpleAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
+        this.brownAbilities = new BrownAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
+        this.grayAbilities = new GrayAbilitiesManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
+        this.entakuAbilities = new EntakuShotManager(
+            this.mode,
+            this.paddleSkinP1,
+            this.paddleSkinP2
+        );
         this.yellowAbilities = new YellowAbilitiesManager(
             this.mode,
             this.paddleSkinP1,
@@ -252,7 +287,7 @@ export class Game extends Scene
         drawNeonGrid(this);
         createGameTextures(this);
 
-        // --- Partículas y rastro (envuelto en try/catch para no romper el juego) ---
+        // --- PartÃ­culas y rastro (envuelto en try/catch para no romper el juego) ---
         this.ballTrail = new BallTrail(this, 5, 5);
         try
         {
@@ -261,7 +296,7 @@ export class Game extends Scene
         }
         catch (e)
         {
-            console.warn('[Game] error inicializando partículas:', e);
+            console.warn('[Game] error inicializando partÃ­culas:', e);
             this.sparkEmitter = undefined;
         }
 
@@ -284,7 +319,7 @@ export class Game extends Scene
         this.spinServe = new SpinServeEffect(this);
         this.synchroClone = new SynchroCloneEffect(this);
 
-        // ── Controladores de la lógica (misma escena, mismo orden de actualización) ──
+        // â”€â”€ Controladores de la lÃ³gica (misma escena, mismo orden de actualizaciÃ³n) â”€â”€
         this.pause = new PauseController(this.api);
         this.abilities = new AbilityController(this.api);
         this.ice = new IceController(this.api);
@@ -292,16 +327,19 @@ export class Game extends Scene
         this.yellow = new YellowController(this.api);
         this.red = new RedController(this.api);
         this.purple = new PurpleController(this.api);
+        this.brown = new BrownController(this.api);
+        this.gray = new GrayController(this.api);
+        this.entaku = new EntakuController(this.api);
         this.ballPhysics = new BallPhysics(this.api, this.abilities);
         this.match = new MatchController(this.api, this.ballPhysics, this.abilities, this.tezuka);
         this.inputController = new InputController(this.api);
 
-        // Habilitar según los colores elegidos
+        // Habilitar segÃºn los colores elegidos
         this.tezukaZone.setEnabled(1, this.tezukaPlayer === 1);
         this.tezukaZone.setEnabled(2, this.tezukaPlayer === 2);
         this.iceAbilities.setEnabled(this.icePlayer !== null);
 
-        // Hook de depuración solo en desarrollo
+        // Hook de depuraciÃ³n solo en desarrollo
         if (import.meta.env.DEV)
         {
             (window as any).__PONG_DEBUG__ = this;
@@ -326,7 +364,7 @@ export class Game extends Scene
             () => this.handlePaddleHit(this.rightPaddle, -1)
         );
 
-        // Colisión bola–clon de Synchro (solo intercepta hacia la paleta dueña).
+        // ColisiÃ³n bolaâ€“clon de Synchro (solo intercepta hacia la paleta dueÃ±a).
         this.yellow.bindBall(this.ball, () => this.ballPhysics.handleSynchroHit());
 
         if (this.mode === 'cpu')
@@ -344,6 +382,9 @@ export class Game extends Scene
             this.input.keyboard!.addKey('H').on('down', () => this.toggleEasterEggPurple());
             this.input.keyboard!.addKey('I').on('down', () => this.toggleEasterEggOrange());
             this.input.keyboard!.addKey('B').on('down', () => this.toggleEasterEggRed());
+            this.input.keyboard!.addKey('F').on('down', () => this.toggleEasterEggBrown());
+            this.input.keyboard!.addKey('J').on('down', () => this.toggleEasterEggGray());
+            this.input.keyboard!.addKey('U').on('down', () => this.toggleEasterEggGold());
         }
 
         bindFullscreenKey(this);
@@ -351,7 +392,7 @@ export class Game extends Scene
         this.input.keyboard!.addKey('P').on('down', () => this.togglePause());
         this.input.keyboard!.addKey('ESC').on('down', () => this.togglePause());
 
-        // Navegación del menú de pausa (solo teclado)
+        // NavegaciÃ³n del menÃº de pausa (solo teclado)
         this.input.keyboard!.on('keydown-UP', (event: KeyboardEvent) => this.movePauseSelection(-1, event));
         this.input.keyboard!.on('keydown-W', (event: KeyboardEvent) => this.movePauseSelection(-1, event));
         this.input.keyboard!.on('keydown-DOWN', (event: KeyboardEvent) => this.movePauseSelection(1, event));
@@ -362,7 +403,7 @@ export class Game extends Scene
         this.resetPaddles();
         this.startCountdown(PhaserMath.Between(0, 1) === 0 ? -1 : 1);
 
-        // Inicializar controles táctiles (solo dispositivos táctiles)
+        // Inicializar controles tÃ¡ctiles (solo dispositivos tÃ¡ctiles)
         const touchCb = {
             onPause: () => this.pauseGame(),
             onResume: () => this.resumeGame(),
@@ -379,7 +420,7 @@ export class Game extends Scene
         initTouchControls(touchCb);
         initPauseButton(touchCb);
 
-        // Asegurar que los controles de navegación estén ocultos y los de juego visibles
+        // Asegurar que los controles de navegaciÃ³n estÃ©n ocultos y los de juego visibles
         hideNavigationControls();
         showTouchControls();
 
@@ -387,8 +428,8 @@ export class Game extends Scene
     }
 
     /**
-     * Limpieza al salir de la escena (menú, game over o reinicio):
-     * desvincula callbacks globales y oculta los controles táctiles y de navegación.
+     * Limpieza al salir de la escena (menÃº, game over o reinicio):
+     * desvincula callbacks globales y oculta los controles tÃ¡ctiles y de navegaciÃ³n.
      */
     shutdown (): void
     {
@@ -431,10 +472,19 @@ export class Game extends Scene
             this.updateTezukaEffects(delta);
         }
 
-        // ── World of Ice y Tannhäuser Serve ──
+        // â”€â”€ World of Ice y TannhÃ¤user Serve â”€â”€
         this.ice.updateEffects(delta);
 
-        // ── Spin Serve y Synchro (paleta amarilla) ──
+        // â”€â”€ MarrÃ³n: Disappearing Serve y Hakugei â”€â”€
+        this.brown.update(delta);
+
+        // â”€â”€ Gris: bolas fantasma de "Eighth Consciousness" â”€â”€
+        this.gray.update(delta);
+
+        // â”€â”€ Entaku Shot: paleta entaku â”€â”€
+        this.entaku.update(delta);
+
+        // â”€â”€ Spin Serve y Synchro (paleta amarilla) â”€â”€
         this.yellow.updateEffects(delta);
         this.purple.updateHabu(delta);
         this.red.updateBloodshotVisual();
@@ -446,12 +496,12 @@ export class Game extends Scene
         this.ballPhysics.updateWalls();
         this.ballPhysics.checkForGoal();
 
-        // --- Rastro de la bola (mismo sistema fluido que en el menú) ---
+        // --- Rastro de la bola (mismo sistema fluido que en el menÃº) ---
         this.ballTrail.update(this.ball.x, this.ball.y, this.ball.visible && !this.isServing);
     }
 
-    // ── Delegaciones delgadas: conservan la API de la escena para teclado,
-    //    colisiones, controles táctiles y el objeto de depuración. ──
+    // â”€â”€ Delegaciones delgadas: conservan la API de la escena para teclado,
+    //    colisiones, controles tÃ¡ctiles y el objeto de depuraciÃ³n. â”€â”€
 
     private togglePause (): void { this.pause.togglePause(); }
     private movePauseSelection (direction: number, event?: KeyboardEvent): void { this.pause.movePauseSelection(direction, event); }
@@ -470,6 +520,9 @@ export class Game extends Scene
     public toggleEasterEggPurple (): void { this.abilities.toggleEasterEggPurple(); }
     public toggleEasterEggOrange (): void { this.abilities.toggleEasterEggOrange(); }
     public toggleEasterEggRed (): void { this.abilities.toggleEasterEggRed(); }
+    public toggleEasterEggBrown (): void { this.abilities.toggleEasterEggBrown(); }
+    public toggleEasterEggGray (): void { this.abilities.toggleEasterEggGray(); }
+    public toggleEasterEggGold (): void { this.abilities.toggleEasterEggGold(); }
     public cycleCpuPaddle (direction: -1 | 1): CpuPaddleChoice { return this.abilities.cycleCpuPaddle(direction); }
     private updateCountdown (time: number): void { this.match.updateCountdown(time); }
     private updateClock (delta: number): void { this.match.updateClock(delta); }
@@ -484,6 +537,8 @@ export class Game extends Scene
         this.worldOfIce.destroy();
         this.tannhauserServe.destroy();
         this.yellow.destroy();
+        this.gray.destroy();
+        this.entaku.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
         this.scene.start('Game', this.currentSettings);
@@ -497,6 +552,8 @@ export class Game extends Scene
         this.worldOfIce.destroy();
         this.tannhauserServe.destroy();
         this.yellow.destroy();
+        this.gray.destroy();
+        this.entaku.destroy();
         this.pause.hidePauseMenu();
         hideTouchControls();
         this.scene.start('MainMenu');
@@ -518,6 +575,8 @@ export class Game extends Scene
         this.tannhauserServe.clear();
         this.yellow.clearEffects();
         this.red.clearBloodshotVisual();
+        this.gray.clearEffects();
+        this.entaku.clearEffects();
         this.paddleKiAuraP1?.clear();
         this.paddleKiAuraP2?.clear();
         this.tezukaCyclone?.clear();

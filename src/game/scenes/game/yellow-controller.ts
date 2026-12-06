@@ -172,13 +172,14 @@ export class YellowController
         }
 
         // El aspecto visual del Spin Serve (halo, estela y puntos giratorios)
-        // es el estilo base de la pelota: se muestra siempre, con o sin
-        // habilidades activas. La curva física solo se aplica durante el saque.
+        // es el estilo base de la pelota: se muestra siempre, salvo cuando el
+        // Disappearing Serve oculta la bola durante 0.5s.
+        const ballHidden = this.scene.brown.isHidingBall();
         this.scene.spinServe.update(
             this.scene.ball.x,
             this.scene.ball.y,
             delta,
-            true
+            !ballHidden
         );
     }
 

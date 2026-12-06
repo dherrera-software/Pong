@@ -1,3 +1,5 @@
+import type { GameMode, PaddleSkin } from '../types';
+
 export interface PurpleAbilitiesState {
     enabled: boolean;
     purplePlayer: 1 | 2 | null;
@@ -23,6 +25,16 @@ export interface PurpleAbilitiesState {
 /** Estado puro de habilidades de la paleta morada. */
 export class PurpleAbilitiesManager {
     private state: PurpleAbilitiesState = this.createInitial();
+
+    constructor(mode: GameMode = 'local', skinP1?: PaddleSkin, skinP2?: PaddleSkin) {
+        if (mode === 'local') {
+            if (skinP1 === 'purple') {
+                this.setEnabled(true, 1);
+            } else if (skinP2 === 'purple') {
+                this.setEnabled(true, 2);
+            }
+        }
+    }
 
     private createInitial(): PurpleAbilitiesState {
         return {

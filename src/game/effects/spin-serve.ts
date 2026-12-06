@@ -117,6 +117,11 @@ export class SpinServeEffect
         }
     }
 
+    public setAlpha (alpha: number): void
+    {
+        this.graphics.setAlpha(alpha);
+    }
+
     public end (): void
     {
         this.active = false;

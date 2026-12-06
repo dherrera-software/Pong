@@ -4,25 +4,31 @@ export type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | '
 
 export const MATCH_TYPES: MatchType[] = ['classic', 'best_of_3', 'tennis'];
 
-/** Orden de las paletas en la pantalla de selección. */
-export const PADDLE_SKINS: PaddleSkin[] = ['white', 'green', 'cyan', 'yellow', 'pink', 'purple', 'orange', 'red'];
+/** Orden de las paletas en la pantalla de selecciÃ³n. */
+export const PADDLE_SKINS: PaddleSkin[] = ['white', 'brown', 'yellow', 'gray', 'cyan', 'pink', 'green', 'red', 'black', 'purple', 'gold', 'orange', 'dark_green', 'blue'];
 
 export const PADDLE_SKIN_LABELS: Record<PaddleSkin, string> = {
     white: 'WHITE',
-    green: 'GREEN',
-    cyan: 'CYAN',
+    brown: 'BROWN',
     yellow: 'YELLOW',
+    gray: 'GRAY',
+    cyan: 'CYAN',
     pink: 'PINK',
+    green: 'GREEN',
+    red: 'RED',
+    black: 'BLACK',
     purple: 'PURPLE',
+    gold: 'GOLD',
     orange: 'ORANGE',
-    red: 'RED'
+    dark_green: 'DARK GREEN',
+    blue: 'BLUE'
 };
 
 export const SETTINGS_MUSIC = 0;
 export const SETTINGS_SFX = 1;
 export const SETTINGS_BACK = 2;
 
-/** Memoria persistente del menú: sobrevive a reinicios de la escena igual que los campos originales. */
+/** Memoria persistente del menÃº: sobrevive a reinicios de la escena igual que los campos originales. */
 export interface MenuStateStore {
     menuState: MenuState;
     selectedIndex: number;

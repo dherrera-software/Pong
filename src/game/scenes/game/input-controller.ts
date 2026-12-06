@@ -45,8 +45,16 @@ export class InputController
         const wonderBoost = s.isPinkWonderCastleBoostActive();
         const redBoostP1 = s.paddleSkinP1 === 'red' && s.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1;
         const redBoostP2 = s.paddleSkinP2 === 'red' && s.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1;
-        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * s.redAbilities.getOpponentSlowMultiplier(1);
-        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * s.redAbilities.getOpponentSlowMultiplier(2);
+        const grayBoostP1 = s.grayAbilities.isGrayPlayer(1) ? (1 + ABILITIES.GRAY.PADDLE_SPEED_BOOST) : 1;
+        const grayBoostP2 = s.grayAbilities.isGrayPlayer(2) ? (1 + ABILITIES.GRAY.PADDLE_SPEED_BOOST) : 1;
+        const goldBoostP1 = s.paddleSkinP1 === 'gold' && s.entakuAbilities.isEntakuPlayer(1)
+            ? (1 + ABILITIES.GOLD.PADDLE_SPEED_BOOST_STAR_BIBLE)
+            : 1;
+        const goldBoostP2 = s.paddleSkinP2 === 'gold' && s.entakuAbilities.isEntakuPlayer(2)
+            ? (1 + ABILITIES.GOLD.PADDLE_SPEED_BOOST_STAR_BIBLE)
+            : 1;
+        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * s.redAbilities.getOpponentSlowMultiplier(1);
+        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * s.redAbilities.getOpponentSlowMultiplier(2);
 
         if (s.mode === 'cpu')
         {

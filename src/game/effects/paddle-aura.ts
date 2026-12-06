@@ -93,6 +93,60 @@ export const SKIN_AURA_COLORS: Record<PaddleSkin, AuraColors> = {
         ],
         sparkOuter: 0xff5c5c,
         sparkInner: 0xffecec
+    },
+    gray: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x6b7280, alphaFactor: 0.18 },
+            { padX: 12, padY: 15, color: 0x9ca3af, alphaFactor: 0.30 },
+            { padX: 6, padY: 8, color: 0xd1d5db, alphaFactor: 0.48 }
+        ],
+        sparkOuter: 0xbfc7d1,
+        sparkInner: 0xf3f4f6
+    },
+    black: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x374151, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x6b7280, alphaFactor: 0.30 },
+            { padX: 6, padY: 8, color: 0x9ca3af, alphaFactor: 0.46 }
+        ],
+        sparkOuter: 0x9ca3af,
+        sparkInner: 0xe5e7eb
+    },
+    blue: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x1d4ed8, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x3b82f6, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0x93c5fd, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0x60a5fa,
+        sparkInner: 0xdbeafe
+    },
+    gold: {
+        layers: [
+            { padX: 18, padY: 22, color: 0xb45309, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0xf59e0b, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0xfcd34d, alphaFactor: 0.52 }
+        ],
+        sparkOuter: 0xfbbf24,
+        sparkInner: 0xfef3c7
+    },
+    brown: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x6b3a1e, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x92400e, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0xd6a35c, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0xc47a3a,
+        sparkInner: 0xf5deb3
+    },
+    dark_green: {
+        layers: [
+            { padX: 18, padY: 22, color: 0x064e3b, alphaFactor: 0.20 },
+            { padX: 12, padY: 15, color: 0x047857, alphaFactor: 0.32 },
+            { padX: 6, padY: 8, color: 0x34d399, alphaFactor: 0.50 }
+        ],
+        sparkOuter: 0x10b981,
+        sparkInner: 0xd1fae5
     }
 };
 

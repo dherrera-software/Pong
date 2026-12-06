@@ -22,8 +22,12 @@ export class AbilityController
         if (s.yellowAbilities.isEnabled() || s.paddleSkinP1 === 'yellow') return 'yellow';
         if (s.paddleSkinP1 === 'pink') return 'pink';
         if (s.paddleSkinP1 === 'purple') return 'purple';
-        if (s.paddleSkinP1 === 'orange') return 'orange';
         if (s.paddleSkinP1 === 'red') return 'red';
+        if (s.brownAbilities.isEnabled() || s.paddleSkinP1 === 'brown') return 'brown';
+        if (s.grayAbilities.isEnabled() || s.paddleSkinP1 === 'gray') return 'gray';
+        if (s.entakuAbilities.isEnabled() || s.paddleSkinP1 === 'gold') return 'gold';
+        const plainSkins: CpuPaddleChoice[] = ['orange', 'black', 'blue', 'dark_green'];
+        if (plainSkins.includes(s.paddleSkinP1 as CpuPaddleChoice)) return s.paddleSkinP1 as CpuPaddleChoice;
         return 'null';
     }
 
@@ -97,9 +101,27 @@ export class AbilityController
                 s.paddleKiAuraP1.setSkin('purple');
                 s.purpleAbilities.setEnabled(true, 1);
                 break;
+            case 'brown':
+                s.paddleSkinP1 = 'brown';
+                s.paddleKiAuraP1.setSkin('brown');
+                s.brownAbilities.setEnabled(true, 1);
+                break;
+            case 'gray':
+                s.paddleSkinP1 = 'gray';
+                s.paddleKiAuraP1.setSkin('gray');
+                s.grayAbilities.setEnabled(true, 1);
+                break;
+            case 'gold':
+                s.paddleSkinP1 = 'gold';
+                s.paddleKiAuraP1.setSkin('gold');
+                s.entakuAbilities.setEnabled(true, 1);
+                break;
             case 'orange':
-                s.paddleSkinP1 = 'orange';
-                s.paddleKiAuraP1.setSkin('orange');
+            case 'black':
+            case 'blue':
+            case 'dark_green':
+                s.paddleSkinP1 = choice;
+                s.paddleKiAuraP1.setSkin(choice);
                 break;
             case 'red':
                 s.paddleSkinP1 = 'red';
@@ -141,6 +163,11 @@ export class AbilityController
         s.redAbilities.resetStates();
         s.red.clearBloodshotVisual();
         s.purpleAbilities.resetStates();
+        s.brownAbilities.resetStates();
+        s.grayAbilities.resetStates();
+        s.gray.clearEffects();
+        s.entakuAbilities.resetStates();
+        s.entaku.clearEffects();
     }
 
     public toggleEasterEggTezuka (): void
@@ -199,6 +226,24 @@ export class AbilityController
     public toggleEasterEggRed (): void
     {
         this.toggleCpuPaddle('red');
+    }
+
+    /** Atajo F en 1 Jugador: alterna la paleta marron para P1. */
+    public toggleEasterEggBrown (): void
+    {
+        this.toggleCpuPaddle('brown');
+    }
+
+    /** Atajo U en 1 Jugador: alterna la paleta dorada (Entaku Shot) para P1. */
+    public toggleEasterEggGold (): void
+    {
+        this.toggleCpuPaddle('gold');
+    }
+
+    /** Atajo J en 1 Jugador: alterna la paleta gris para P1. */
+    public toggleEasterEggGray (): void
+    {
+        this.toggleCpuPaddle('gray');
     }
 
     private disableWhiteRandom (): void

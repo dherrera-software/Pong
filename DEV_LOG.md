@@ -1,5 +1,36 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Habu (paleta morada): sin activación en saque y animación por lado (2026-12-05)
+
+### Problema
+- El Habu se armaba también en el golpe de saque (`serveInFlight`), haciendo que el saque morado disparara el bucle como si fuera un tiro normal.
+- En modo 2 jugadores la paleta morada no se habilitaba en `Game.init` (solo se habilitaba al seleccionarla por el selector de 1P), por lo que el Habu/Shukuchiho/Big Bang no funcionaban para el jugador morado en 2P.
+- La animación del bucle usaba siempre la misma orientación relativa, lo que hacía que se leyera igual en ambos lados.
+
+### Cambios
+- `src/game/scenes/game/ball-physics.ts`: `habuAllowed` ahora exige `!isServeHit` además del impacto centrado (`< 0.8`). Big Bang sigue siendo exclusivo de saque.
+- `src/game/logic/purple-abilities.ts`: constructor `(mode, skinP1, skinP2)` que auto-habilita la paleta morada en modo local (misma convención que la amarilla).
+- `src/game/scenes/Game.ts`: pasa `mode/paddleSkinP1/paddleSkinP2` a `PurpleAbilitiesManager`.
+- `src/game/scenes/game/purple-controller.ts`: el signo de la perpendicular del bucle depende del lado (`dirX >= 0 ? 1 : -1`), dando dos animaciones distintas según la dirección del disparo.
+- **Rediseño Ohabu (2026-12-06):** se reemplazan los bucles circulares del Habu por un látigo serpenteante amplio en zigzag con picos agudos (`HABU_SWEEP_DURATION_MS = 220`, `HABU_SWEEP_SPEED = 780`, `HABU_MAX_FORWARD_SPEED = 500`), cinta amarilla luminosa (`BlendModes.ADD`) y destellos estelares en cada vértice (`HABU_FLASH_DURATION_MS = 420`). Verificado en Playwright + Chrome (`habu-whip.png`, 0 errores) ✅. Entaku Shot (`gold`) conserva los bucles redondos tras rebote en pared.
+
+### Verificación
+- `npx tsc --noEmit` ✅.
+
+### Ajuste posterior (2026-12-05)
+- **Sin buff de velocidad del Habu:** `HABU_SPEED_BOOST` pasa a `0` (la velocidad media hacia adelante usa la velocidad base del golpe, con tope `HABU_MAX_FORWARD_SPEED`).
+- **Big Bang boost en pared:** se agrega `BIG_BANG_WALL_SPEED_BOOST = 0.30` y `applyBigBangWallBounce()` en `ball-physics.ts`; el Big Bang gana velocidad al rebotar en pared durante su vuelo de saque.
+- **Dirección vertical del Habu:** el signo del lazo combina lado (`dirX`) y vertical (`dirY`) para que el primer bucle acompañe la inclinación del disparo (hacia abajo si sale hacia abajo, hacia arriba si sale hacia arriba).
+- **Morada/roja en 2 jugadores:** `RedAbilitiesManager` y `PurpleAbilitiesManager` reciben `(mode, skinP1, skinP2)` y se auto-habilitan en local cuando el skin correspondiente es morado/rojo (mismo patrón que amarilla). `Game.ts` pasa los datos a ambos.
+
+## Skins visuales nuevas (2026-12-05)
+
+- Se agregaron skins sin habilidad: `gray`, `black`, `blue`, `gold`, `brown`, `dark_green` (nombres UI en inglés). *(Posteriormente `brown` y `gray` recibieron habilidades; ver entradas de paleta marrón y gris.)*
+- Actualizados: `src/game/types.ts`, `src/game/config/abilities.ts` (`CPU_PADDLE_CHOICES/LABELS`), `src/game/scenes/mainMenu/menuState.ts`, `src/game/scenes/mainMenu/PaddleSelectView.ts` (colores), `src/game/effects/paddle-aura.ts` (auras), `src/game/scenes/game/ability-controller.ts` (ciclo/selección 1P), `public/styles/touch-game.css` (colores selector táctil; también se completaron purple/red/orange que faltaban).
+- Disponibles en 1P (selector/ciclo) y 2P (roster de selección). Orden final del roster: `white, brown, yellow, gray, cyan, pink, green, red, black, purple, gold, orange, dark_green, blue`.
+- Nota: `orange` ya tenía habilidad en código (`hadoukyu` en `ball-physics.ts`); las nuevas skins agregadas sí quedan sin habilidad por ahora.
+- Ajuste: boost máximo de `hadoukyu` (naranja) cambiado de `100%` a `108%` en el centro (`ball-physics.ts`, guiño anime).
+
 ## Selector móvil D-Pad + Habu con bucles dorados (2026-12-04)
 
 ### Selector de paletas en móvil
@@ -471,3 +502,67 @@
 - `pnpm build-nolog` → ✅ build de produccion exitoso.
 - Capturas Playwright: sin tecla O la pelota muestra halo/estela/puntos como antes solo ocurria con O; el clon queda con el mismo cuerpo y aura que la paleta real → ✅.
 - Suite capture: 5/6 en concurrente por el timeout intermitente conocido de `match-modes`; reejecutado individualmente → ✅ 1/1.
+
+## Paleta marron (2026-12-05)
+- Skills: Disappearing Serve (saque: bola invisible 0.5s, sigue moviendo/colisionando), Tsubame Gaeshi (golpe normal si la bola va a pegar en pared DESPUES de cruzar el centro: al tocar pared sigue horizontal, sin rebote ni buff), Higuma Otoshi (si devuelve bola con efecto impreso: x2 velocidad y cancela efectos), Hakugei (golpe normal si no va a pegar en pared: avanza recto hasta cruzar el centro, curva a vertical, viaja al lado contrario y sale hacia el rival).
+- Regla: ninguna habilidad marron se activa a la vez que otra.
+- Activacion: tecla F en 1P, roster en 2P (auto-enable por skin).
+- Archivos: src/game/logic/brown-abilities.ts, src/game/scenes/game/brown-controller.ts, hooks en ball-physics.ts/Game.ts/scene-api/match-controller/ability-controller.
+- Pendiente: validar en gameplay (timing/feel de Hakugei y condicion exacta de 'no va a pegar en pared').
+
+### Correcciones de gameplay (2026-12-05)
+- Bug critico: `handlePaddleHit` terminaba Tsubame/Hakugei/Disappearing justo despues de iniciarlos. Se eliminaron esos `end*` inmediatos; ahora sobreviven hasta la pared/golpe correspondiente.
+- Tsubame Gaeshi: al tocar pared pone `vy = 0` y ya no cuenta como rebote (`registerBounce` omitido), por lo que no da buff de velocidad.
+- Hakugei: corregida la seleccion de pared (ahora curva hacia la pared OPUESTA a la direccion vertical original), el signo del primer rebote (sale hacia el lado contrario sin volver a chocar) y la salida final con angulo invertido. Se anade mezcla inicial para que se perciba como curva.
+- Hakugei (tuning geometrico): simulado el recorrido para distintos angulos; con las proporciones anteriores la bola salia por el lado rival tras un solo rebote. Ajuste final: mezcla inicial 0.7 hacia vy 0.85, primer rebote 0.9 y salida 0.6 de la velocidad. Ahora completa los dos rebotes (pared opuesta -> lado contrario) y sale con signo vertical contrario en todos los angulos probados, antes de llegar a la paleta rival.
+- Disappearing Serve: confirmado por el usuario que solo debe desaparecer la bola (y su estela/efectos), no la paleta. Se oculta bola + trail durante 0.5s al sacar y se restaura al terminar el timer o al primer golpe.
+- Cualquier golpe de paleta que no sea del marron cancela Tsubame/Hakugei pendientes.
+- Verificacion: `pnpm exec tsc --noEmit` ✅ y `pnpm run build-nolog` ✅.
+
+### Ajuste de activacion por linea central (2026-12-05)
+- Hakugei: se reemplazo la mezcla por una curva de rotacion a rapidez constante que empieza JUSTO DESPUES de cruzar la linea del centro (`x = GAME_WIDTH / 2`). Fases: recto hasta el centro -> giro visible de ~0.25s hacia la vertical -> viaje vertical al lado contrario -> al tocar pared sale hacia el rival con `vy = +-0.5 * velocidad`. Si por algun motivo golpea una pared antes del centro, se recalcula el lado objetivo y el rebote normal sigue.
+- Tsubame Gaeshi: nueva condicion. Solo se arma si la X prevista del impacto contra la pared ya cruzo el centro en la direccion del golpe (`> 400` para P1, `< 400` para P2). Si la pared se golpea antes del centro, no hay Tsubame ni Hakugei (rebote normal). Se valida tambien en el momento real del contacto como defensa.
+- `willHitWall` se mantiene para saber si habra pared; se anaden `predictWallImpactX` y `willHitWallAfterCenter`.
+- Runtime verificado con Chrome CDP: Tsubame cancela antes del centro (`vy` no cambia) y desliza despues (`vy = 0`); Hakugei curva en x≈438 tras cruzar 400, se verticaliza en x≈483, rebota en pared y sale con `vx=433 / vy=250`.
+- Verificacion: `pnpm exec tsc --noEmit` ✅ y `pnpm run build-nolog` ✅.
+
+## Paleta gris: Eighth Consciousness (2026-12-06)
+
+### Habilidad
+- **Eighth Consciousness:** cada golpe del jugador gris invoca bolas fantasma (duplicados) que rebotan solo en las paredes superior/inferior. En cada golpe se generan **4 fantasmas** (4 + bola real = **5 bolas** en pantalla) hasta el tope de 5 fantasmas activos; si ya hay 5, recicla los de menor vida restante.
+- **Boost pasivo +20%:** la paleta gris se mueve un 20% más rápido mientras la habilidad está habilitada.
+- Los duplicados son **imágenes puras sin cuerpo físico**: no chocan con paletas, no anotan ni interfieren con la bola real. Viven **1.2 s** con desvanecido en el último tramo (400 ms).
+- **Aspecto visual:** cada fantasma se dibuja igual que la bola real (misma textura `neon-ball`, tinte/escala/blend/alpha) y lleva la misma estela de 5 puntos (`BallTrail`-like). Sin aura extra: el usuario añadirá un detalle diferenciador después.
+- **Diferenciación:** al golpear, la bola principal también cambia de ángulo (y los fantasmas salen con offsets distintos), de modo que las trayectorias se separan.
+
+## Paleta dorada (`gold`): Entaku Shot + Star Bible (2026-12-06)
+
+### Cambios realizados
+- **Unificación `entaku` -> `gold`:** se eliminó la skin separada `entaku` (que tenía aura verdosa por `0xffa0` y no estaba en el roster de 14 slots de 2P) para que la paleta dorada original (`gold`) funcione igual en 1P y 2P con su aura dorada (`0xb45309 / 0xf59e0b / 0xfcd34d`).
+- **Atajos en 1P (`Game.ts`):** `H` alterna la paleta morada (`Habu`) y `U` alterna la paleta dorada (`Entaku Shot`), corrigiendo el registro duplicado de `U`.
+- **Entaku Shot (`src/game/logic/entaku-shot.ts`, `src/game/scenes/game/entaku-controller.ts`):** se arma en cada golpe de peloteo (no saque), sin límite de 1 vez por punto; se activa al rebotar en la pared superior o inferior **habiendo pasado al menos la mitad de la cancha** (`s.ball.x >= GAME_WIDTH / 2` para P1 / `<= GAME_WIDTH / 2` para P2), describiendo bucles estilo Habu con estela dorada/naranja (`ABILITIES.GOLD`). Sincroniza `body.updateFromGameObject()` y valida dirección entrante en pared para evitar auto-cancelación inmediata.
+- **Star Bible:** `+20%` pasivo de velocidad de paleta en `InputController` y `+30%` de velocidad en tiros de la paleta dorada en `EntakuController.onPaddleHit`.
+
+### Verificación
+- `pnpm exec tsc --noEmit` ✅.
+- `pnpm run build-nolog` ✅.
+- Playwright + Chrome: `H` activa `purple`, `U` activa `gold` con aura dorada idéntica a 2P; velocidad de paleta `-607.2` (+20%); rebote antes de mitad (`x=148.2`) no activa Entaku, y al cruzar mitad y rebotar (`x=722`) sí activa los bucles; segundo tiro en el mismo punto (`x=552.8`) vuelve a armarse y activarse; 2P local auto-habilita `gold` para P1; 0 errores ✅.
+
+## Paleta gris: Eighth Consciousness (2026-12-06)
+- Activación: tecla **J** en 1P (alterna la paleta gris de P1), roster en 2P (auto-habilitado por skin en modo local).
+
+### Archivos
+- `src/game/config/abilities.ts`: bloque `ABILITIES.GRAY` (boost, tope, vida, desvanecido, dispersión, tinte).
+- `src/game/logic/gray-abilities.ts`: `GrayAbilitiesManager` (habilitación/dueño, reset de ronda), mismo patrón que `BrownAbilitiesManager`.
+- `src/game/effects/eighth-consciousness.ts`: `EighthConsciousnessEffect` (pool de hasta 5 fantasmas, movimiento, rebote superior/inferior, desvanecido).
+- `src/game/scenes/game/gray-controller.ts`: `GrayController` (spawn en golpe, update, clear/reset/destroy).
+- Wiring: `Game.ts` (init/create/update/keys/shutdown/restart/menu), `scene-api.ts`, `ball-physics.ts` (`handlePaddleHit`), `input-controller.ts` (boost +20%), `match-controller.ts` (reset en countdown y al anotar), `ability-controller.ts` (caso gris, atajo G, `clearAllP1Abilities`).
+
+### Verificación
+- `pnpm exec tsc --noEmit` ✅.
+- `pnpm run build-nolog` ✅.
+- Runtime con Chrome CDP: sin gris no hay fantasmas; con gris el golpe invoca 2, tres golpes tope 5, se mueven/rebotan, expiran a los ~1.2 s y al desactivar se limpian. Boost de paleta medido `-607` (= `-506 × 1.2`) ✅.
+- 2P local: `gray/white` auto-habilita a P1 y `white/gray` a P2 ✅.
+- Ajuste visual (2026-12-06): runtime CDP confirma que la bola principal cambia de ángulo al golpe (`(320,40) -> (495,-71)`) y los fantasmas heredan tinte/blend/escala de la bola real + estela propia (3 puntos) ✅.
+- Captura de gameplay con fantasmas activos revisada ✅.
+- Ajuste 5 bolas idénticas + desaparición en paleta (2026-12-06): cada fantasma incluye `SpinServeEffect` (halo, estela amarilla y puntos giratorios) con `setAlpha` sincronizado para verse idéntico a la bola real; en `EighthConsciousnessEffect.update` y `BallPhysics.handlePaddleHit`, cualquier colisión de la bola real o de una bola fantasma con la paleta limpia de inmediato todas las bolas fantasma (`clear()`). Verificado visualmente y por colisión en Playwright + Chrome (`activeGhosts: 4 -> 0` tanto en golpe real como en colisión fantasma-paleta) ✅.

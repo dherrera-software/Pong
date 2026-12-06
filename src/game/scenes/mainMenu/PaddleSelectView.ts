@@ -23,7 +23,13 @@ const SKIN_COLORS: Record<string, number> = {
     pink: 0xff6fb1,
     purple: 0xa78bfa,
     orange: 0xff8a3d,
-    red: 0xff4d5a
+    red: 0xff4d5a,
+    gray: 0x9aa3ad,
+    black: 0x3a3a42,
+    blue: 0x4d7cff,
+    gold: 0xffc857,
+    brown: 0x8b5a2b,
+    dark_green: 0x1f7a4a
 };
 
 export class PaddleSelectView {

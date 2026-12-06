@@ -31,7 +31,7 @@ export class BallPhysics
 
     // Curva/paseo de las habilidades de la paleta rosa
     // (Tightrope Walking y Temporal Difference Hell).
-    private readonly pinkTrajectory = new PinkTrajectory();
+    public readonly pinkTrajectory = new PinkTrajectory();
     private phantomAnimating = false;
     /** Hadoukyū (naranja): boost activo, dueño y velocidad lanzada. */
     private hadoukyuBoostPct = 0;
@@ -91,7 +91,9 @@ export class BallPhysics
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const tightropeTrigger = tightropeArmed && inZone;
             const phantom = this.applyRedPhantomBall(body, 1);
-            if (!phantom) {
+            const tsubameSlide = !phantom && s.brownAbilities.isTsubameActive() && s.brown.applyTsubameWallSlide(body);
+            const hakugeiHandled = !phantom && !tsubameSlide && s.brownAbilities.isHakugeiActive() && s.brown.onHakugeiWallBounce(body, 1);
+            if (!phantom && !tsubameSlide && !hakugeiHandled) {
                 this.resolveWallBounce(body, 1, temporalActive, tightropeTrigger);
             }
             if (tightropeTrigger)
@@ -104,14 +106,20 @@ export class BallPhysics
             {
                 this.opponentWallBounce = true;
             }
-            this.registerBounce();
-            this.applyTannhauserWallBoost();
-            this.applyKnuckleServeWallBounce(body);
-            this.handleRedWallBounce();
-            this.cancelHabuOnWall(body, true);
-            s.tezukaZone.registerWallHit();
-            s.yellow.endMoonVolley();
-            s.yellowAbilities.activateArmedSpin();
+            // Tsubame Gaeshi no rebota ni gana velocidad: no cuenta como rebote.
+            if (!tsubameSlide)
+            {
+                this.registerBounce();
+                this.applyTannhauserWallBoost();
+                this.applyKnuckleServeWallBounce(body);
+                this.applyBigBangWallBounce(body);
+                this.handleRedWallBounce();
+                this.cancelHabuOnWall(body, true);
+                s.entaku.onWallBounce(body, true);
+                s.tezukaZone.registerWallHit();
+                s.yellow.endMoonVolley();
+                s.yellowAbilities.activateArmedSpin();
+            }
         }
 
         if (s.ball.y + BALL_RADIUS >= GAME_HEIGHT && velocityY > 0)
@@ -120,7 +128,9 @@ export class BallPhysics
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const tightropeTrigger = tightropeArmed && inZone;
             const phantom = this.applyRedPhantomBall(body, -1);
-            if (!phantom) {
+            const tsubameSlide = !phantom && s.brownAbilities.isTsubameActive() && s.brown.applyTsubameWallSlide(body);
+            const hakugeiHandled = !phantom && !tsubameSlide && s.brownAbilities.isHakugeiActive() && s.brown.onHakugeiWallBounce(body, -1);
+            if (!phantom && !tsubameSlide && !hakugeiHandled) {
                 this.resolveWallBounce(body, -1, temporalActive, tightropeTrigger);
             }
             if (tightropeTrigger)
@@ -133,14 +143,20 @@ export class BallPhysics
             {
                 this.opponentWallBounce = true;
             }
-            this.registerBounce();
-            this.applyTannhauserWallBoost();
-            this.applyKnuckleServeWallBounce(body);
-            this.handleRedWallBounce();
-            this.cancelHabuOnWall(body, false);
-            s.tezukaZone.registerWallHit();
-            s.yellow.endMoonVolley();
-            s.yellowAbilities.activateArmedSpin();
+            // Tsubame Gaeshi no rebota ni gana velocidad: no cuenta como rebote.
+            if (!tsubameSlide)
+            {
+                this.registerBounce();
+                this.applyTannhauserWallBoost();
+                this.applyKnuckleServeWallBounce(body);
+                this.applyBigBangWallBounce(body);
+                this.handleRedWallBounce();
+                this.cancelHabuOnWall(body, false);
+                s.entaku.onWallBounce(body, false);
+                s.tezukaZone.registerWallHit();
+                s.yellow.endMoonVolley();
+                s.yellowAbilities.activateArmedSpin();
+            }
         }
     }
 
@@ -377,7 +393,7 @@ export class BallPhysics
         if (isOrangeHitter) {
             // Hadoukyū: aplica en toda la paleta; más cerca del centro => más potencia.
             const centerFactor = 1 - Math.abs(relativeImpact); // 1 centro, 0 bordes
-            this.hadoukyuBoostPct = 1.0 * centerFactor; // máximo 100% en el centro
+            this.hadoukyuBoostPct = 1.08 * centerFactor; // maximo 108% en el centro (guino anime)
             this.hadoukyuOwner = player;
             hitSpeed = s.currentBallSpeed * (1 + this.hadoukyuBoostPct);
             this.hadoukyuLaunchedSpeed = hitSpeed;
@@ -396,11 +412,56 @@ export class BallPhysics
 
         // El golpe siempre usa la física normal de la paleta. Tannhäuser se
         // activa después del golpe inicial y altera únicamente el rebote en pared.
+        // --- Paleta marron ---
+        const isBrownHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'brown' && s.brownAbilities.isBrownPlayer(player);
+        // Disappearing Serve: se arma con el golpe de saque del marrón; la
+        // invisibilidad empieza cuando su pelota cruza la línea central.
+        if (isBrownHitter && isServeHit) {
+            s.brown.armDisappearingServe(player);
+        }
+        let brownTsubamePlanned = false;
+        let brownHakugeiPlanned = false;
+        if (isBrownHitter && !isServeHit && !s.brownAbilities.hasAnyActiveEffect()) {
+            if (this.hasImprintedBallEffect()) {
+                hitSpeed = Math.min(s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED, Math.max(1, Math.hypot(body.velocity.x, body.velocity.y)) * 2);
+                this.cancelImprintedBallEffects();
+            } else {
+                // Estado marron previo ya consumido: limpiar antes de planificar.
+                s.brownAbilities.endTsubame();
+                s.brownAbilities.endHakugei();
+                const predictedAngle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
+                const predictedVx = Math.cos(predictedAngle) * hitSpeed * direction;
+                const predictedVy = Math.sin(predictedAngle) * hitSpeed;
+                const predictedX = direction === 1 ? paddle.x + ((PADDLE_WIDTH / 2) + BALL_RADIUS + 1) : paddle.x - ((PADDLE_WIDTH / 2) + BALL_RADIUS + 1);
+                const predictedY = s.ball.y;
+                // Tsubame solo si la pared se golpea habiendo cruzado el centro;
+                // Hakugei solo si la bola no golpeará ninguna pared en el campo.
+                const willHit = s.brown.willHitWall(predictedX, predictedY, predictedVx, predictedVy);
+                const wallAfterCenter = s.brown.willHitWallAfterCenter(predictedX, predictedY, predictedVx, predictedVy, direction);
+                if (wallAfterCenter) brownTsubamePlanned = true;
+                else if (!willHit) brownHakugeiPlanned = true;
+            }
+        } else if (!isServeHit) {
+            // Cualquier otro golpe cancela efectos marrones pendientes.
+            s.brownAbilities.endTsubame();
+            s.brownAbilities.endHakugei();
+        }
+
+        const maxHitSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        hitSpeed = s.entaku.onPaddleHit(player, isServeHit, hitSpeed, maxHitSpeed);
+
         const angle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         body.setVelocity(
             Math.cos(angle) * hitSpeed * direction,
             Math.sin(angle) * hitSpeed
         );
+        if (brownTsubamePlanned) {
+            s.brownAbilities.beginTsubame(player);
+        }
+        if (brownHakugeiPlanned) {
+            s.brown.startHakugei(player, body);
+        }
+
         if (moonVolleyAngle !== null)
         {
             s.yellow.beginMoonVolley(angle);
@@ -426,11 +487,25 @@ export class BallPhysics
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
         s.ball.setX(direction === 1 ? paddle.x + edgeOffset : paddle.x - edgeOffset);
 
+        // --- Habilidad paleta gris: Eighth Consciousness ---
+        // Si la bola real toca una paleta, las bolas fantasma activas desaparecen.
+        s.gray.clearEffects();
+        // Cada golpe del jugador gris invoca bolas fantasma hasta el tope.
+        const isGrayHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'gray'
+            && s.grayAbilities.isGrayPlayer(player);
+        if (isGrayHitter) {
+            s.gray.spawnDuplicates(body);
+        }
+
         // El primer golpe termina la fase de velocidad reducida; el efecto
         // Tannh+�user permanece hasta que la pelota vuelve a tocar una paleta.
                 // El primer golpe termina la fase de velocidad reducida; el efecto
         // Tannhäuser permanece hasta que la pelota vuelve a tocar una paleta.
         s.serveInFlight = false;
+        // El saque invisible termina en cuanto la bola vuelve a tocar una paleta.
+        if (s.brownAbilities.isDisappearingServeActive()) {
+            s.brown.endDisappearingServeVisual();
+        }
         this.registerBounce();
         playSfx(s, 'paddle_hit');
 
@@ -478,7 +553,8 @@ export class BallPhysics
                 s.purpleAbilities.endBigBang();
             }
 
-            const habuAllowed = Math.abs(relativeImpact) < 0.8;
+            // El Habu no se activa en saques, solo en golpes durante el peloteo.
+            const habuAllowed = !isServeHit && Math.abs(relativeImpact) < 0.8;
             s.purpleAbilities.beginShot(player, habuAllowed);
             if (habuAllowed) {
                 const b = s.ball.body as Phaser.Physics.Arcade.Body;
@@ -668,7 +744,13 @@ export class BallPhysics
         s.ball.setVisible(true);
         s.redAbilities.endRedShot();
         s.redAbilities.endKnuckleServe();
+        s.entakuAbilities.endShot();
+        s.entaku.clearEffects();
         s.spinServe?.end();
+
+        // El Disappearing Serve no se dispara al lanzar la bola: se arma en el
+        // primer golpe del jugador marrón y se activa al cruzar el centro.
+        s.brown.endDisappearingServeVisual();
     }
 
     /** Tannh�user: boost de velocidad al golpear pared, sin efecto visual. */
@@ -689,6 +771,18 @@ export class BallPhysics
         s.currentBallSpeed = boosted;
         s.redAbilities.endKnuckleServe();
         s.spinServe.end();
+    }
+
+    /** Big Bang (morada): al rebotar en pared durante el saque, gana velocidad. */
+    private applyBigBangWallBounce (body: Phaser.Physics.Arcade.Body): void {
+        const s = this.scene;
+        if (!s.purpleAbilities.isBigBangActive()) return;
+        const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
+        const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        const boosted = Math.min(speed * (1 + ABILITIES.PURPLE.BIG_BANG_WALL_SPEED_BOOST), maxSpeed);
+        const angle = Math.atan2(body.velocity.y, body.velocity.x);
+        body.setVelocity(Math.cos(angle) * boosted, Math.sin(angle) * boosted);
+        s.currentBallSpeed = boosted;
     }
 
     /** Bloodshot/Phantom Ball: rebote de pared del vuelo rojo. */
@@ -783,5 +877,39 @@ export class BallPhysics
         body.setVelocity(0, 0);
         this.pinkTrajectory.cancel();
         this.opponentWallBounce = false;
+    }
+
+    /** Efectos impresos en la bola (para Higuma Otoshi de la paleta marron). */
+    public hasImprintedBallEffect(): boolean {
+        const s = this.scene;
+        if (s.purpleAbilities.isHabuActive() || s.purpleAbilities.isHabuArmed() || s.purpleAbilities.isBigBangActive()) return true;
+        if (s.entakuAbilities.isEntakuActive() || s.entakuAbilities.isEntakuArmed()) return true;
+        if (s.yellowAbilities.isMoonVolleyActive() || s.yellowAbilities.isSpinActive() || s.yellowAbilities.isSpinArmed()) return true;
+        if (s.redAbilities.isRedShotInFlight() || s.redAbilities.isKnuckleActive()) return true;
+        if (s.iceAbilities.isTannhauserServeActive()) return true;
+        if (s.brownAbilities.isTsubameActive() || s.brownAbilities.isHakugeiActive()) return true;
+        if (this.pinkTrajectory.isActive() || this.pinkTrajectory.isTightropeShotActive()) return true;
+        return false;
+    }
+
+    /** Cancela efectos impresos de la bola (Higuma Otoshi). */
+    public cancelImprintedBallEffects(): void {
+        const s = this.scene;
+        s.purpleAbilities.endHabu();
+        s.purpleAbilities.endBigBang();
+        s.purpleAbilities.endShot();
+        s.entakuAbilities.endShot();
+        s.entaku.clearEffects();
+        s.yellow.endMoonVolley();
+        s.yellow.endSpin();
+        s.yellowAbilities.endSpin();
+        s.yellowAbilities.endMoonVolley();
+        s.redAbilities.endRedShot();
+        s.redAbilities.endKnuckleServe();
+        s.iceAbilities.endServe();
+        s.brownAbilities.endTsubame();
+        s.brownAbilities.endHakugei();
+        this.pinkTrajectory.endCurve();
+        this.pinkTrajectory.cancel();
     }
 }

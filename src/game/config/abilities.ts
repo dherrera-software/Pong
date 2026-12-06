@@ -3,52 +3,64 @@ import type { CpuPaddleChoice } from '../types';
 export const CPU_PADDLE_CHOICES: readonly CpuPaddleChoice[] = [
     'null',
     'white',
-    'green',
-    'cyan',
+    'brown',
     'yellow',
+    'gray',
+    'cyan',
     'pink',
+    'green',
+    'red',
+    'black',
     'purple',
+    'gold',
     'orange',
-    'red'
+    'dark_green',
+    'blue'
 ];
 
 export const CPU_PADDLE_LABELS: Record<CpuPaddleChoice, string> = {
     null: 'NULL',
     white: 'WHITE',
-    green: 'GREEN',
-    cyan: 'CYAN',
+    brown: 'BROWN',
     yellow: 'YELLOW',
+    gray: 'GRAY',
+    cyan: 'CYAN',
     pink: 'PINK',
+    green: 'GREEN',
+    red: 'RED',
+    black: 'BLACK',
     purple: 'PURPLE',
+    gold: 'GOLD',
     orange: 'ORANGE',
-    red: 'RED'
+    dark_green: 'DARK GREEN',
+    blue: 'BLUE'
 };
 
 export const ABILITIES = {
     ICE: {
-        /** Número de cristales siempre activos en cancha */
+        /** NÃºmero de cristales siempre activos en cancha */
         CRYSTAL_COUNT: 7,
-        /** Radio de colisión del cristal (px) - 15% más pequeño que el tamaño anterior */
+        /** Radio de colisiÃ³n del cristal (px) - 15% mÃ¡s pequeÃ±o que el tamaÃ±o anterior */
         CRYSTAL_RADIUS: 20,
         /** Tiempo que el rival permanece congelado (ms) */
         FREEZE_DURATION_MS: 1000,
         /** Tiempo de retraso para regenerar los cristales tras romperse todos (ms) */
         RESPAWN_DELAY_MS: 2000,
-        /** Distancia mínima al generar un cristal respecto a la bola */
+        /** Distancia mÃ­nima al generar un cristal respecto a la bola */
         CRYSTAL_MIN_DIST_BALL: 140,
-        /** Distancia mínima respecto a las paletas */
+        /** Distancia mÃ­nima respecto a las paletas */
         CRYSTAL_MIN_DIST_PADDLES: 100,
-        /** Distancia mínima respecto a los bordes del campo */
+        /** Distancia mÃ­nima respecto a los bordes del campo */
         CRYSTAL_MIN_DIST_WALLS: 60,
-        /** Distancia mínima entre cristales (centro a centro, en cualquier dirección) */
+        /** Distancia mÃ­nima entre cristales (centro a centro, en cualquier direcciÃ³n) */
         CRYSTAL_MIN_DIST_BETWEEN: 110,
-        /** Zona central del campo donde se generan los cristales (mín X) */
+        /** Zona central del campo donde se generan los cristales (mÃ­n X) */
         CRYSTAL_ZONE_X_MIN: 260,
-        /** Zona central del campo donde se generan los cristales (máx X) */
+        /** Zona central del campo donde se generan los cristales (mÃ¡x X) */
         CRYSTAL_ZONE_X_MAX: 540,
-        /** Zona central del campo donde se generan los cristales (mín Y) */
+        /** Zona central del campo donde se generan los cristales (mÃ­n Y) */
         CRYSTAL_ZONE_Y_MIN: 140,
-        /** Zona central del campo donde se generan los cristales (máx Y) */
+        /** Zona central del campo donde se generan los cristales (mÃ¡x Y) */
         CRYSTAL_ZONE_Y_MAX: 460,
         /** Color base del hielo */
         COLOR: 0x00ffff,
@@ -56,40 +68,40 @@ export const ABILITIES = {
         GLOW_COLOR: 0x88ffff,
     },
     TANNHAUSER: {
-        /** Velocidad del saque en línea recta (px/s) */
+        /** Velocidad del saque en lÃ­nea recta (px/s) */
         SERVE_SPEED: 500,
-        /** Ángulo máximo de inclinación del saque (rad) ≈ 8.6° */
+        /** Ãngulo mÃ¡ximo de inclinaciÃ³n del saque (rad) â‰ˆ 8.6Â° */
         MAX_ANGLE: 0.15,
         /** Color del carril visual */
         RAIL_COLOR: 0x00ffff,
     },
     YELLOW: {
-        /** Ángulo absoluto máximo de la bola respecto a la horizontal (rad) ≈ 60° */
+        /** Ãngulo absoluto mÃ¡ximo de la bola respecto a la horizontal (rad) â‰ˆ 60Â° */
         SPIN_MAX_ABS_ANGLE: 1.05,
         /** Velocidad de curvatura del Spin Serve (rad/s) */
         SPIN_CURVE_RATE: 1.6,
-        /** Curvatura total máxima del Spin Serve (rad) ≈ 26° */
+        /** Curvatura total mÃ¡xima del Spin Serve (rad) â‰ˆ 26Â° */
         SPIN_CURVE_MAX: 0.45,
-        /** Duración máxima de seguridad del Spin Serve (ms) */
+        /** DuraciÃ³n mÃ¡xima de seguridad del Spin Serve (ms) */
         SPIN_MAX_DURATION_MS: 3000,
         /** Color del efecto de giro */
         SPIN_COLOR: 0xffe600,
         /** El clon se genera al inicio de la partida y permanece activo */
-        /** Posición X del clon cuando pertenece a P1 */
+        /** PosiciÃ³n X del clon cuando pertenece a P1 */
         SYNCHRO_X_P1: 300,
-        /** Posición X del clon cuando pertenece a P2 */
+        /** PosiciÃ³n X del clon cuando pertenece a P2 */
         SYNCHRO_X_P2: 500,
-        /** Factor de velocidad del clon respecto a la paleta dueña */
+        /** Factor de velocidad del clon respecto a la paleta dueÃ±a */
         SYNCHRO_SPEED_FACTOR: 1,
         /** Color del clon y de su aura */
         SYNCHRO_COLOR: 0xffe600,
-        /** Ángulo mínimo del arco de la Moon Volley (rad) ≈ 44.7° */
+        /** Ãngulo mÃ­nimo del arco de la Moon Volley (rad) â‰ˆ 44.7Â° */
         MOON_VOLLEY_MIN_ANGLE: 0.78,
-        /** Ángulo máximo del arco de la Moon Volley (rad) ≈ 54.4° */
+        /** Ãngulo mÃ¡ximo del arco de la Moon Volley (rad) â‰ˆ 54.4Â° */
         MOON_VOLLEY_MAX_ANGLE: 0.95,
         /** Velocidad de giro descendente del arco (rad/s) */
         MOON_VOLLEY_CURVE_RATE: 0.9,
-        /** Duración máxima de seguridad de la Moon Volley (ms) */
+        /** DuraciÃ³n mÃ¡xima de seguridad de la Moon Volley (ms) */
         MOON_VOLLEY_MAX_DURATION_MS: 1800,
         /** Color de la estela de la Moon Volley */
         MOON_VOLLEY_TRAIL_COLOR: 0xffe600,
@@ -104,23 +116,65 @@ export const ABILITIES = {
         BLOODSHOT_PERM_MAX_STACKS: 3
     },
     PURPLE: {
-        /** Radio (px) del bucle que dibuja el Habu. */
-        HABU_LOOP_RADIUS: 62,
-        /** Fuerza del bucle (>1 genera lazos; 2.0 da bucles amplios y redondos). */
-        HABU_LOOP_STRENGTH: 2.0,
+        /** Duración (ms) de cada latigazo/barrido del Habu. */
+        HABU_SWEEP_DURATION_MS: 220,
+        /** Velocidad vertical pico (px/s) de cada barrido serpenteante. */
+        HABU_SWEEP_SPEED: 780,
         /** Incremento de velocidad media al activar Habu. */
-        HABU_SPEED_BOOST: 0.20,
+        HABU_SPEED_BOOST: 0.08,
         /** Velocidad media máxima hacia el rival mientras Habu está activo. */
-        HABU_MAX_FORWARD_SPEED: 480,
+        HABU_MAX_FORWARD_SPEED: 500,
         /** Velocidad máxima permitida mientras Habu está activo. */
         HABU_MAX_VELOCITY: 1600,
-        /** Puntos máximos de la estela dorada. */
-        HABU_TRAIL_POINTS: 120,
-        /** Color de la estela dorada del Habu. */
-        HABU_TRAIL_COLOR: 0xffc23d,
+        /** Puntos máximos de la estela amarilla del Habu. */
+        HABU_TRAIL_POINTS: 90,
+        /** Color del halo luminoso del Habu. */
+        HABU_TRAIL_COLOR: 0xffe033,
         /** Color del núcleo brillante de la estela. */
-        HABU_TRAIL_CORE_COLOR: 0xfff3b0,
+        HABU_TRAIL_CORE_COLOR: 0xffffdd,
+        /** Duración (ms) del destello estelar en cada giro brusco. */
+        HABU_FLASH_DURATION_MS: 420,
         SHUKUCHIHO_SPEED_BOOST: 0.30,
-        BIG_BANG_RETURN_SLOW: 0.20
+        BIG_BANG_RETURN_SLOW: 0.20,
+        /** Boost de velocidad del Big Bang al rebotar en pared. */
+        BIG_BANG_WALL_SPEED_BOOST: 0.30
+    },
+    GRAY: {
+        /** Boost pasivo de velocidad de la paleta gris (+20%). */
+        PADDLE_SPEED_BOOST: 0.20,
+        /** NÃºmero mÃ¡ximo de bolas fantasma simultÃ¡neas. */
+        DUPLICATE_MAX: 5,
+        /** DuraciÃ³n de cada bola fantasma (ms). */
+        DUPLICATE_LIFETIME_MS: 1200,
+        /** Tramo final de desvanecido (ms). */
+        DUPLICATE_FADE_MS: 400,
+        /** Bolas fantasma invocadas por cada golpe de la paleta gris (4 + la real = 5 en pantalla). */
+        DUPLICATE_SPAWN_PER_HIT: 4,
+        /** DispersiÃ³n angular entre fantasmas (rad). */
+        DUPLICATE_ANGLE_SPREAD: 0.22,
+        /** Tinte de las bolas fantasma. */
+        DUPLICATE_COLOR: 0x9aa3ad
+    },
+    GOLD: {
+        /** Star Bible: +20% velocidad pasiva de la paleta dorada. */
+        PADDLE_SPEED_BOOST_STAR_BIBLE: 0.20,
+        /** Star Bible: +30% velocidad en tiros normales (sin Entaku Shot). */
+        SHOT_SPEED_BOOST_STAR_BIBLE: 0.30,
+        /** Radio (px) del bucle de Entaku Shot (misma geometría que Habu). */
+        ENTAKU_LOOP_RADIUS: 62,
+        /** Fuerza del bucle (>1 genera lazos; 2.0 da bucles amplios y redondos). */
+        ENTAKU_LOOP_STRENGTH: 2.0,
+        /** Incremento de velocidad media al activar Entaku Shot. */
+        ENTAKU_SPEED_BOOST: 0,
+        /** Velocidad media máxima hacia el rival mientras Entaku Shot está activo. */
+        ENTAKU_MAX_FORWARD_SPEED: 480,
+        /** Velocidad máxima permitida mientras Entaku Shot está activo. */
+        ENTAKU_MAX_VELOCITY: 1600,
+        /** Puntos máximos de la estela dorada/naranja. */
+        ENTAKU_TRAIL_POINTS: 120,
+        /** Color del halo de la estela del Entaku Shot. */
+        ENTAKU_TRAIL_COLOR: 0xffa500,
+        /** Color del núcleo brillante de la estela. */
+        ENTAKU_TRAIL_CORE_COLOR: 0xffe699
     }
 };

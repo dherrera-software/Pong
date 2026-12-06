@@ -4,6 +4,10 @@ import type { RandomWhitePaddleManager, WhitePaddleAbility } from '../../logic/r
 import type { YellowAbilitiesManager } from '../../logic/yellow-abilities';
 import type { RedAbilitiesManager } from '../../logic/red-abilities';
 import type { PurpleAbilitiesManager } from '../../logic/purple-abilities';
+import type { BrownAbilitiesManager } from '../../logic/brown-abilities';
+import type { GrayAbilitiesManager } from '../../logic/gray-abilities';
+import type { EntakuShotManager } from '../../logic/entaku-shot';
+import type { EntakuController } from './entaku-controller';
 import type { PaddleKiAura } from '../../effects/paddle-aura';
 import type { TezukaCycloneEffect } from '../../effects/tezuka-cyclone';
 import type { WorldOfIceEffect } from '../../effects/world-of-ice';
@@ -19,6 +23,8 @@ import type { createPlayerControls } from '../../ui/player-controls';
 import type { YellowController } from './yellow-controller';
 import type { RedController } from './red-controller';
 import type { PurpleController } from './purple-controller';
+import type { BrownController } from './brown-controller';
+import type { GrayController } from './gray-controller';
 
 /**
  * Superficie mínima de la escena `Game` que consumen los controladores extraídos.
@@ -62,7 +68,13 @@ export interface GameScene extends Phaser.Scene
     red: RedController;
 
     purpleAbilities: PurpleAbilitiesManager;
+    brownAbilities: BrownAbilitiesManager;
+    grayAbilities: GrayAbilitiesManager;
+    entakuAbilities: EntakuShotManager;
+    entaku: EntakuController;
     purple: PurpleController;
+    brown: BrownController;
+    gray: GrayController;
 
     randomWhiteManager: RandomWhitePaddleManager;
     whiteHasHit: boolean;

@@ -247,4 +247,58 @@
     color: #ff44aa;
 }
 
+.touch-zone--selector[data-paddle="purple"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="purple"] .touch-arrow-btn {
+    border-color: rgba(167, 139, 250, 0.85);
+    color: #a78bfa;
+}
+
+.touch-zone--selector[data-paddle="red"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="red"] .touch-arrow-btn {
+    border-color: rgba(255, 77, 90, 0.85);
+    color: #ff4d5a;
+}
+
+.touch-zone--selector[data-paddle="orange"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="orange"] .touch-arrow-btn {
+    border-color: rgba(255, 138, 61, 0.85);
+    color: #ff8a3d;
+}
+
+.touch-zone--selector[data-paddle="gray"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="gray"] .touch-arrow-btn {
+    border-color: rgba(154, 163, 173, 0.85);
+    color: #c5ccd4;
+}
+
+.touch-zone--selector[data-paddle="black"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="black"] .touch-arrow-btn {
+    border-color: rgba(120, 120, 130, 0.85);
+    color: #d4d4d8;
+}
+
+.touch-zone--selector[data-paddle="blue"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="blue"] .touch-arrow-btn {
+    border-color: rgba(77, 124, 255, 0.85);
+    color: #6f96ff;
+}
+
+.touch-zone--selector[data-paddle="gold"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="gold"] .touch-arrow-btn {
+    border-color: rgba(255, 200, 87, 0.85);
+    color: #ffc857;
+}
+
+.touch-zone--selector[data-paddle="brown"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="brown"] .touch-arrow-btn {
+    border-color: rgba(160, 100, 55, 0.85);
+    color: #c9884a;
+}
+
+.touch-zone--selector[data-paddle="dark_green"] .touch-paddle-badge,
+.touch-zone--selector[data-paddle="dark_green"] .touch-arrow-btn {
+    border-color: rgba(31, 122, 74, 0.85);
+    color: #3fbf7a;
+}
+
 

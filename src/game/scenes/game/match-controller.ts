@@ -50,6 +50,12 @@ export class MatchController
         s.yellow.resetRound();
         s.redAbilities.resetRound();
         s.purpleAbilities.resetRound();
+        s.brownAbilities.resetRound();
+        s.brown.endDisappearingServeVisual();
+        s.grayAbilities.resetRound();
+        s.gray.resetRound();
+        s.entakuAbilities.resetRound();
+        s.entaku.resetRound();
         s.red.clearBloodshotVisual();
         s.whiteHasHit = false;
         s.whitePendingAbility = null;
@@ -223,6 +229,12 @@ export class MatchController
         s.yellow.resetRound();
         s.redAbilities.onPointScored(scorer);
         s.purpleAbilities.onPointScored();
+        s.brownAbilities.onPointScored();
+        s.brown.endDisappearingServeVisual();
+        s.grayAbilities.onPointScored();
+        s.gray.resetRound();
+        s.entakuAbilities.onPointScored();
+        s.entaku.resetRound();
         s.red.clearBloodshotVisual();
 
         if (s.isSuddenDeath)

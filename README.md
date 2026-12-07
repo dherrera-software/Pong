@@ -22,7 +22,8 @@ https://dherrera-software.github.io/Pong/
 - **Simultaneous paddle selection** for local matches. Both players must choose
   different styles.
 - **Paddle styles** with their own abilities:
-  - **WHITE**: pure retro look; in 2P local it secretly activates random abilities.
+  - **WHITE**: pure retro look; in 2P local it secretly activates random abilities
+    and can use **Rai** (max 4 uses per match).
   - **BLACK**: Fu serve, Ka shot and Rai teleport (secret shortcut `G`).
   - **DARK GREEN**: Teni Muhō No Kiwami and Clone Technique (shortcut `T`).
   - **BLUE**: Semigod and Yips (shortcut `Y`).
@@ -33,7 +34,8 @@ https://dherrera-software.github.io/Pong/
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
-- **World of Ice**: seven crystals (15 px collision radius) on court. When an ice
+- **World of Ice**: seven crystals (15 px collision radius) on court — four when
+  the white paddle owns the ice. When an ice
   owner hits one, all crystals shatter and respawn after two seconds. The rival's
   paddle is frozen visually and physically, but its abilities are not cancelled.
 - **Tezuka Zone / Phantom**: the ball curves toward the paddle or glides along the wall
@@ -127,9 +129,15 @@ HUD label, no sound on change, no visual hint.
 - **World of Ice**: no activation condition. When this hidden ability ends after
   the rival returns the ball, all crystals shatter without freezing anyone and
   without respawning; they appear again only if World of Ice is activated again.
-  If a cyan paddle is present, its permanent ice stays active instead.
+  If a cyan paddle is present, its permanent ice stays active instead. The white
+  paddle plays with **4 crystals** (the cyan paddle keeps 7).
 - **Moon Volley**: while active, every real hit by the white paddle launches the
   high arc toward the return side.
+- **Rai**: double-tap up/down within 400 ms teleports the white paddle by vertical
+  mirror (lightning visual) and arms the next hit as a **Rai Shot** (+300 % speed,
+  electric zigzag). **Max 4 uses per match**; each use **cancels the current
+  random ability** (Tezuka / World of Ice) until the next draw, which can still
+  arrive on later rolls of the same point.
 - Freezing an opponent never cancels their active abilities.
 
 ## Controls
@@ -150,7 +158,7 @@ HUD label, no sound on change, no visual hint.
 | Pause menu confirm | `Enter` or `Space` |
 | Fullscreen | `F` |
 | Paddle ability shortcuts (1P) | `G` Black, `C` Brown, `T` Dark Green, `Y` Blue |
-| Rai teleport (1P/2P) | Double-tap `W`/`S` or `↑`/`↓` within 400 ms (mobile: double-tap the same ↑/↓ touch button) |
+| Rai teleport (1P/2P) | Double-tap `W`/`S` or `↑`/`↓` within 400 ms — black paddle: max 14 uses; white paddle: max 4 uses (mobile: double-tap the same ↑/↓ touch button) |
 
 ### Touch controls
 
@@ -160,7 +168,7 @@ On phones and tablets the game shows:
 - Dedicated **P1 / P2 up and down buttons** during gameplay.
 - A floating **pause button** and a **fullscreen button**.
 - A full-screen orientation overlay while the device is in portrait.
-- **Rai teleport**: double-tap the same ↑ or ↓ touch button (within 400 ms) on the side using the black paddle.
+- **Rai teleport**: double-tap the same ↑ or ↓ touch button (within 400 ms) on the side using the black or white paddle.
 
 Desktop browsers never show the touch overlay. For development and testing, touch
 mode can be forced with `?touch` or `#touch` in the URL.
@@ -292,10 +300,10 @@ Open the development server shown in the terminal.
 
 | Command | Description |
 | --- | --- |
-| `pnpm dev` | Start the development server with logging. |
-| `pnpm dev-nolog` | Start the development server without logging. |
+| `pnpm dev` | Start the development server. |
+| `pnpm dev-nolog` | Alias of `pnpm dev` (kept for compatibility). |
 | `pnpm build` | Create a production build in `dist/`. |
-| `pnpm build-nolog` | Create a production build without logging. |
+| `pnpm build-nolog` | Alias of `pnpm build` (kept for compatibility). |
 | `pnpm deploy:cf` | Deploy `dist/` manually to Cloudflare Pages with Wrangler. |
 | `npx tsc --noEmit` | Type-check the project. |
 | `npx playwright test --config playwright.capture.config.ts` | Run the Playwright suite. |
@@ -354,6 +362,20 @@ pnpm run build-nolog
 The generated files are placed in `dist/` and can be published by the GitHub Pages workflow.
 
 See [docs/deployment.md](docs/deployment.md) for the detailed guide.
+
+## Security
+
+The game is a static client with no backend, cookies or user-generated text. Hardening applied:
+
+- Strict **Content-Security-Policy** (`index.html` meta) and a `public/_headers` file for hosting platforms that support real headers (Cloudflare Pages).
+- **Self-hosted** `Press Start 2P` font: no third-party origins are contacted at runtime.
+- No `innerHTML`/`eval`/dynamic scripts; all DOM writes use `textContent` with constants.
+- `localStorage` settings are type-checked, clamped and parsed inside `try/catch`.
+- Debug hooks are compiled only in development (`dist/` contains none) and no source maps are shipped.
+- CI actions pinned by commit SHA; build telemetry removed.
+
+Run `pnpm exec playwright test --config playwright.capture.config.ts` to verify the CSP regression. See [docs/security-audit.md](docs/security-audit.md) for the full pentesting report.
+
 ## Project structure
 
 ```text

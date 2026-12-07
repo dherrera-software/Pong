@@ -59,7 +59,7 @@ import { RedController } from './game/red-controller';
 import { PurpleController } from './game/purple-controller';
 import { BrownController } from './game/brown-controller';
 import { GrayController } from './game/gray-controller';
-import { BlackController } from './game/black-controller';
+import { RaiController } from './game/rai-controller';
 import { DarkGreenController } from './game/dark-green-controller';
 import { BlueController } from './game/blue-controller';
 
@@ -131,7 +131,7 @@ export class Game extends Scene
     public purple!: PurpleController;
     public brown!: BrownController;
     public gray!: GrayController;
-    public black!: BlackController;
+    public rai!: RaiController;
     public darkGreen!: DarkGreenController;
     public blue!: BlueController;
 
@@ -356,7 +356,7 @@ export class Game extends Scene
         this.purple = new PurpleController(this.api);
         this.brown = new BrownController(this.api);
         this.gray = new GrayController(this.api);
-        this.black = new BlackController(this.api);
+        this.rai = new RaiController(this.api);
         this.darkGreen = new DarkGreenController(this.api);
         this.blue = new BlueController(this.api);
         this.entaku = new EntakuController(this.api);
@@ -526,7 +526,7 @@ export class Game extends Scene
         this.gray.update(delta);
 
         // â”€â€” Negro: Rai y efectos visuales de teletransporte â”€â€”
-        this.black.update(delta);
+        this.rai.update(delta);
 
         // â”€â€” Verde oscuro: clones + Teni Muhō No Kiwami â”€â€”
         this.darkGreen.update(delta);
@@ -581,21 +581,42 @@ export class Game extends Scene
     public toggleEasterEggDarkGreen (): void { this.abilities.toggleEasterEggDarkGreen(); }
     public toggleEasterEggBlue (): void { this.abilities.toggleEasterEggBlue(); }
 
-    /** Rai: doble toque flecha izquierda/derecha para teletransportar la paleta negra. */
+    /** Rai: doble toque flecha arriba/abajo para teletransportar (paleta negra o blanca). */
     public onRaiKey (dir: -1 | 1, playerHint: 1 | 2): void
     {
         const s = this;
-        if (s.isGameOver || s.isPaused || s.isCountdown || !s.blackAbilities.isEnabled()) return;
-        if (!s.blackAbilities.canUseRai()) return;
+        if (s.isGameOver || s.isPaused || s.isCountdown) return;
 
         // En 1P las flechas también controlan a P1. En 2P, W/S=P1 y flechas=P2.
         const player: 1 | 2 = (s.mode === 'cpu') ? 1 : playerHint;
-        if (!s.blackAbilities.isBlackPlayer(player)) return;
 
-        const now = s.time.now;
-        const doubled = s.blackAbilities.registerRaiTap(dir, now);
-        if (doubled && s.blackAbilities.consumeRaiUse()) {
-            s.black.teleportRai(player);
+        if (s.blackAbilities.isEnabled() && s.blackAbilities.isBlackPlayer(player))
+        {
+            if (!s.blackAbilities.canUseRai()) return;
+            const now = s.time.now;
+            const doubled = s.blackAbilities.registerRaiTap(dir, now);
+            if (doubled && s.blackAbilities.consumeRaiUse())
+            {
+                s.rai.teleportRai((p) => s.blackAbilities.isBlackPlayer(p), player);
+                s.blackAbilities.armRaiShot(now);
+            }
+            return;
+        }
+
+        // Paleta blanca: mismo doble toque con uso propio (4 por partido). Al
+        // teletransportarse anula su habilidad aleatoria activa hasta el siguiente rollo.
+        if (s.randomWhiteManager?.isWhitePlayer(player))
+        {
+            if (!s.randomWhiteManager.canUseRai()) return;
+            const now = s.time.now;
+            const doubled = s.randomWhiteManager.registerRaiTap(dir, now);
+            if (doubled && s.randomWhiteManager.consumeRaiUse())
+            {
+                this.abilities.suppressWhiteAbilityForRai();
+                s.rai.teleportRai((p) => s.randomWhiteManager.isWhitePlayer(p), player);
+                s.randomWhiteManager.armRaiShot();
+                console.log(`[Rai] teletransporte paleta blanca (usos restantes: ${s.randomWhiteManager.getRaiUsesRemaining()})`);
+            }
         }
     }
 
@@ -603,14 +624,29 @@ export class Game extends Scene
     public triggerRaiTeleport (playerHint: 1 | 2): void
     {
         const s = this;
-        if (s.isGameOver || s.isPaused || s.isCountdown || !s.blackAbilities.isEnabled()) return;
-        if (!s.blackAbilities.canUseRai()) return;
+        if (s.isGameOver || s.isPaused || s.isCountdown) return;
 
         const player: 1 | 2 = (s.mode === 'cpu') ? 1 : playerHint;
-        if (!s.blackAbilities.isBlackPlayer(player)) return;
 
-        if (s.blackAbilities.consumeRaiUse()) {
-            s.black.teleportRai(player);
+        if (s.blackAbilities.isEnabled() && s.blackAbilities.isBlackPlayer(player))
+        {
+            if (s.blackAbilities.consumeRaiUse())
+            {
+                s.rai.teleportRai((p) => s.blackAbilities.isBlackPlayer(p), player);
+                s.blackAbilities.armRaiShot(s.time.now);
+            }
+            return;
+        }
+
+        if (s.randomWhiteManager?.isWhitePlayer(player) && s.randomWhiteManager.canUseRai())
+        {
+            if (s.randomWhiteManager.consumeRaiUse())
+            {
+                this.abilities.suppressWhiteAbilityForRai();
+                s.rai.teleportRai((p) => s.randomWhiteManager.isWhitePlayer(p), player);
+                s.randomWhiteManager.armRaiShot();
+                console.log(`[Rai] teletransporte paleta blanca (usos restantes: ${s.randomWhiteManager.getRaiUsesRemaining()})`);
+            }
         }
     }
 
@@ -628,7 +664,7 @@ export class Game extends Scene
         this.tannhauserServe.destroy();
         this.yellow.destroy();
         this.gray.destroy();
-        this.black.destroy();
+        this.rai.destroy();
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -646,7 +682,7 @@ export class Game extends Scene
         this.tannhauserServe.destroy();
         this.yellow.destroy();
         this.gray.destroy();
-        this.black.destroy();
+        this.rai.destroy();
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -672,7 +708,7 @@ export class Game extends Scene
         this.yellow.clearEffects();
         this.red.clearBloodshotVisual();
         this.gray.clearEffects();
-        this.black.clearEffects();
+        this.rai.clearEffects();
         this.darkGreen.clearClones();
         this.blue.clearEffects();
         this.entaku.clearEffects();

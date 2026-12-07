@@ -2,16 +2,27 @@ import { test, expect } from '@playwright/test';
 
 test.describe('2 Players Mode Submenu, Simultaneous Paddle Selection and Abilities', () => {
   test('Flujo completo: 2 Players -> Modo Tennis -> Selección Simultánea P1 Verde & P2 Celeste -> Partida con Cristales de Hielo', async ({ page }) => {
-    test.setTimeout(30000);
+    test.setTimeout(90000);
 
-    const waitForConsole = (fragment: string) =>
-      page.waitForEvent('console', {
-        predicate: (msg) => msg.text().includes(fragment),
-        timeout: 15000
-      });
+    // Patrón robusto: recolectar TODOS los logs desde el inicio y consultar por
+    // polling (waitForEvent perdía el log del Preloader bajo carga en paralelo).
+    const allLogs: string[] = [];
+    page.on('console', (msg) => allLogs.push(msg.text()));
+    const hasLog = (fragment: string) => allLogs.some((t) => t.includes(fragment));
+    const waitForLog = async (fragment: string, timeoutMs: number) => {
+      const deadline = Date.now() + timeoutMs;
+      while (!hasLog(fragment) && Date.now() < deadline) {
+        await page.waitForTimeout(200);
+      }
+      if (!hasLog(fragment)) {
+        console.log(`[diag] log no encontrado: "${fragment}". Logs:\n${allLogs.join('\n')}`);
+        await page.screenshot({ path: 'test-screenshots/match-modes-diag-failure.png' });
+        throw new Error(`Log no encontrado tras ${timeoutMs}ms: ${fragment}`);
+      }
+    };
 
     await page.goto('http://localhost:8081');
-    await waitForConsole('[Preloader] create -> iniciando MainMenu');
+    await waitForLog('[Preloader] create -> iniciando MainMenu', 45000);
 
     const canvas = page.locator('#game-container canvas');
     await expect(canvas).toBeVisible();
@@ -42,7 +53,7 @@ test.describe('2 Players Mode Submenu, Simultaneous Paddle Selection and Abiliti
     await page.screenshot({ path: 'test-screenshots/3-simultaneous-p1-ready.png' });
 
     // P2 (ArrowUp/ArrowDown) selecciona CELESTE (index 2 por defecto) y confirma con Enter
-    const gameCreated = waitForConsole('[Game] create terminado');
+    const gameCreated = waitForLog('[Game] create terminado', 30000);
     await page.keyboard.press('Enter'); // P2 confirma CELESTE
     await page.waitForTimeout(200);
     await page.screenshot({ path: 'test-screenshots/4-simultaneous-both-ready.png' });

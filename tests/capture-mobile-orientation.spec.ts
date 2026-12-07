@@ -105,6 +105,9 @@ test.describe('MÓVIL HORIZONTAL — controles de navegación e In-Game', () => 
     await page.waitForTimeout(400);
     await btnOk.click();
     await page.waitForTimeout(800);
+    // Flujo 1P: submenú de modo de juego -> confirmar modo
+    await btnOk.click();
+    await page.waitForTimeout(800);
     // En submenú de dificultad, confirmar dificultad seleccionada
     await btnOk.click();
     await page.waitForTimeout(2500);

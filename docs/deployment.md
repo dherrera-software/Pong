@@ -48,7 +48,18 @@ The generated files are placed in `dist/`.
 
 ---
 
-## 4. Troubleshooting
+## 4. Security hardening (applied)
+
+- **Content-Security-Policy** in `index.html` via `<meta http-equiv>` (GitHub Pages cannot set custom headers). Verified with `tests/security-csp.spec.ts`: no CSP violations, no external requests, Phaser renders normally.
+- **`public/_headers`** is copied to `dist/` and is used automatically by **Cloudflare Pages** (`pnpm deploy:cf`). It adds `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, `Cross-Origin-Opener-Policy` and `frame-ancestors 'none'` (headers that a `<meta>` CSP cannot set). GitHub Pages ignores this file.
+- **Self-hosted font:** `Press Start 2P` lives in `public/fonts/` with `public/styles/fonts.css`; the Google Fonts links were removed, so the game makes no requests to third-party origins.
+- **CI supply chain:** GitHub Actions are pinned by commit SHA and `contents: read` is the workflow-level permission (write permissions are scoped to the `deploy` job only). `persist-credentials: false` on checkout.
+- **No build telemetry:** the Phaser `log.js` ping was removed; `dev`/`build` no longer contact third-party hosts.
+- **Secret scan:** no credentials or API keys in the repository. Production ships no source maps.
+
+Full report: [security-audit.md](security-audit.md).
+
+## 5. Troubleshooting
 
 | Symptom | Cause / fix |
 | --- | --- |

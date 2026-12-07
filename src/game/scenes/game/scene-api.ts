@@ -28,7 +28,7 @@ import type { RedController } from './red-controller';
 import type { PurpleController } from './purple-controller';
 import type { BrownController } from './brown-controller';
 import type { GrayController } from './gray-controller';
-import type { BlackController } from './black-controller';
+import type { RaiController } from './rai-controller';
 import type { DarkGreenController } from './dark-green-controller';
 import type { BlueController } from './blue-controller';
 
@@ -84,7 +84,7 @@ export interface GameScene extends Phaser.Scene
     purple: PurpleController;
     brown: BrownController;
     gray: GrayController;
-    black: BlackController;
+    rai: RaiController;
     darkGreen: DarkGreenController;
     blue: BlueController;
 

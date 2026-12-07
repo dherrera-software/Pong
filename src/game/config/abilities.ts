@@ -40,6 +40,8 @@ export const ABILITIES = {
     ICE: {
         /** NÃºmero de cristales siempre activos en cancha */
         CRYSTAL_COUNT: 7,
+        /** World of Ice de la paleta blanca: cristales en cancha (la celeste mantiene 7). */
+        CRYSTAL_COUNT_WHITE: 4,
         /** Radio de colisi�n del cristal (px). */
         CRYSTAL_RADIUS: 15,
         /** Tiempo que el rival permanece congelado (ms) */
@@ -202,6 +204,14 @@ export const ABILITIES = {
         RAI_SHOT_RETURN_BOOST: 0.50,
         /** Rai: usos máximos por partido. */
         RAI_MAX_USES: 14
+    },
+    WHITE: {
+        /** Rai (paleta blanca): usos máximos por partido. */
+        RAI_MAX_USES: 4,
+        /** Rai (paleta blanca): ventana de doble toque (ms). */
+        RAI_DOUBLE_TAP_WINDOW_MS: 400
+        // El rayo visual y el Rai Shot (+300%) reutilizan las constantes
+        // BLACK.RAI_LIGHTNING_* y BLACK.RAI_SHOT_*: es el mismo Rai.
     },
     DARK_GREEN: {
         /** Teni Muhō No Kiwami: +20% velocidad pasiva de la paleta (como Star Bible). */

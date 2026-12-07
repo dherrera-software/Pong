@@ -2,6 +2,8 @@ import type { GameScene } from './scene-api';
 import type { BallPhysics } from './ball-physics';
 import type { AbilityController } from './ability-controller';
 import type { TezukaController } from './tezuka-controller';
+import { ABILITIES } from '../../config/abilities';
+import { getWhiteHiddenIcePlayer } from './ice-ownership';
 import {
     COLORS,
     COUNTDOWN_DURATION_MS,
@@ -55,7 +57,7 @@ export class MatchController
         s.grayAbilities.resetRound();
         s.gray.resetRound();
         s.blackAbilities.resetRound();
-        s.black.clearEffects();
+        s.rai.clearEffects();
         s.darkGreenAbilities.resetRound();
         s.darkGreen.resetRound();
         s.entakuAbilities.resetRound();
@@ -73,16 +75,21 @@ export class MatchController
             this.abilities.applyWhitePaddleAbility(initialAbility);
         }
 
-        // Si World of Ice estaba activo, regenerar todos los cristales para la nueva ronda
+        // Si World of Ice estaba activo, regenerar los cristales para la nueva ronda
         if (s.iceAbilities.isEnabled())
         {
+            // La paleta blanca juega con 4 cristales; la celeste mantiene 7.
+            const crystalCount = getWhiteHiddenIcePlayer(s) !== null
+                ? ABILITIES.ICE.CRYSTAL_COUNT_WHITE
+                : ABILITIES.ICE.CRYSTAL_COUNT;
             s.iceAbilities.ensureCrystals(
                 s.ball.x,
                 s.ball.y,
                 s.leftPaddle.x,
                 s.leftPaddle.y,
                 s.rightPaddle.x,
-                s.rightPaddle.y
+                s.rightPaddle.y,
+                crystalCount
             );
         }
 
@@ -238,7 +245,7 @@ export class MatchController
         s.grayAbilities.onPointScored();
         s.gray.resetRound();
         s.blackAbilities.onPointScored();
-        s.black.clearEffects();
+        s.rai.clearEffects();
         s.darkGreenAbilities.onPointScored();
         s.darkGreen.resetRound();
         s.entakuAbilities.onPointScored();

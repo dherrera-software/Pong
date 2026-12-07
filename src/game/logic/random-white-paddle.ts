@@ -1,3 +1,4 @@
+import { ABILITIES } from '../config/abilities';
 import type { GameMode, PaddleSkin } from '../types';
 
 export type WhitePaddleAbility =
@@ -23,6 +24,11 @@ const RALLY_ABILITIES: readonly WhitePaddleAbility[] = [
  * Habilidades activas (de momento): Tezuka Zone y World of Ice.
  * Se reparten en bolsa aleatoria, sin repetir consecutivamente la misma.
  * La habilidad activa es secreta: no se muestra en el HUD ni tiñe la paleta.
+ *
+ * Además dispone del Rai (mismo que la paleta negra): doble toque arriba/abajo
+ * teletransporta en espejo vertical y arma el Rai Shot (+300%). Limitado a
+ * ABILITIES.WHITE.RAI_MAX_USES usos por partido; al usarlo se anula la
+ * habilidad aleatoria activa hasta el siguiente rollo.
  */
 export class RandomWhitePaddleManager
 {
@@ -33,6 +39,19 @@ export class RandomWhitePaddleManager
     private lastAbility: WhitePaddleAbility = 'none';
     /** Bolsa de habilidades restantes del ciclo actual (evita repetir antes de agotar el resto). */
     private remainingAbilities: WhitePaddleAbility[] = [];
+
+    /** Rai: usos restantes por partido. */
+    private raiUsesRemaining = ABILITIES.WHITE.RAI_MAX_USES;
+    /** Rai: dirección del último toque detectado. */
+    private raiLastTapDir: -1 | 1 | null = null;
+    /** Rai: timestamp del último toque detectado. */
+    private raiLastTapTime = 0;
+    /** Rai: el próximo golpe de la blanca sale potenciado tras teletransportarse. */
+    private raiShotArmed = false;
+    /** Rai Shot activo: la bola viaja con efecto de rayo tras el golpe. */
+    private raiShotActive = false;
+    /** Dueño del Rai Shot activo. */
+    private raiShotOwner: 1 | 2 | null = null;
 
     constructor (
         mode: GameMode,
@@ -64,6 +83,7 @@ export class RandomWhitePaddleManager
         this.currentAbility = 'none';
         this.lastAbility = 'none';
         this.remainingAbilities = [];
+        this.resetRaiState();
     }
 
     public isEnabled (): boolean
@@ -169,6 +189,129 @@ export class RandomWhitePaddleManager
     }
 
     public resetRound (): void
+    {
+        this.currentAbility = 'none';
+        this.raiLastTapDir = null;
+        this.raiLastTapTime = 0;
+        this.raiShotArmed = false;
+        this.raiShotActive = false;
+        this.raiShotOwner = null;
+    }
+
+    // ── Rai ─────────────────────────────────────────────────────────
+
+    /** Reinicia por completo el estado Rai (usos incluidos). */
+    private resetRaiState (): void
+    {
+        this.raiUsesRemaining = ABILITIES.WHITE.RAI_MAX_USES;
+        this.raiLastTapDir = null;
+        this.raiLastTapTime = 0;
+        this.raiShotArmed = false;
+        this.raiShotActive = false;
+        this.raiShotOwner = null;
+    }
+
+    public getRaiUsesRemaining (): number
+    {
+        return this.raiUsesRemaining;
+    }
+
+    public canUseRai (): boolean
+    {
+        return this.enabled && this.raiUsesRemaining > 0;
+    }
+
+    /** Consume un uso de Rai. Devuelve true si se pudo consumir. */
+    public consumeRaiUse (): boolean
+    {
+        if (!this.canUseRai()) return false;
+        this.raiUsesRemaining -= 1;
+        return true;
+    }
+
+    /**
+     * Registra un toque de flecha para Rai.
+     * Retorna true si se detectó doble toque (ventana de tiempo).
+     */
+    public registerRaiTap (dir: -1 | 1, nowMs: number): boolean
+    {
+        const windowMs = ABILITIES.WHITE.RAI_DOUBLE_TAP_WINDOW_MS;
+
+        if (this.raiLastTapDir === dir && nowMs - this.raiLastTapTime <= windowMs)
+        {
+            this.raiLastTapDir = null;
+            this.raiLastTapTime = 0;
+            return true;
+        }
+
+        this.raiLastTapDir = dir;
+        this.raiLastTapTime = nowMs;
+        return false;
+    }
+
+    public cancelRaiTap (): void
+    {
+        this.raiLastTapDir = null;
+        this.raiLastTapTime = 0;
+    }
+
+    /** Arma el tiro potenciado de Rai tras teletransportarse. */
+    public armRaiShot (): void
+    {
+        // Sin límite de tiempo: se cancela solo si el rival toca la bola antes.
+        this.raiShotArmed = true;
+    }
+
+    /** Consume el tiro potenciado de Rai si está activo. */
+    public consumeRaiShot (): boolean
+    {
+        if (this.enabled && this.raiShotArmed)
+        {
+            this.raiShotArmed = false;
+            return true;
+        }
+        return false;
+    }
+
+    public isRaiShotArmed (): boolean
+    {
+        return this.enabled && this.raiShotArmed;
+    }
+
+    /** Cancela el tiro potenciado de Rai (por ejemplo si el rival toca la bola antes). */
+    public cancelRaiShot (): void
+    {
+        this.raiShotArmed = false;
+    }
+
+    public beginRaiShot (owner: 1 | 2): void
+    {
+        this.raiShotActive = true;
+        this.raiShotOwner = owner;
+    }
+
+    public endRaiShot (): void
+    {
+        this.raiShotActive = false;
+        this.raiShotOwner = null;
+    }
+
+    public isRaiShotActive (): boolean
+    {
+        return this.enabled && this.raiShotActive;
+    }
+
+    public getRaiShotOwner (): 1 | 2 | null
+    {
+        return this.raiShotOwner;
+    }
+
+    /**
+     * Anula la habilidad aleatoria activa hasta el siguiente rollo.
+     * Solo marca el estado: la limpieza de efectos (Tezuka/hielo) la hace
+     * AbilityController.suppressWhiteAbilityForRai.
+     */
+    public suppressCurrentAbility (): void
     {
         this.currentAbility = 'none';
     }

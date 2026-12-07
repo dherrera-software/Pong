@@ -1,5 +1,26 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Seguridad: pentesting y endurecimiento (2026-12-07)
+
+- **Auditoría** (revisión de código, `pnpm audit` y pruebas HTTP reales contra `https://dherrera-software.github.io/Pong/`): **sin vulnerabilidades críticas ni altas**. Informe completo en `docs/security-audit.md`.
+- **Dependencias:** Terser `5.51.2 → 5.51.3` (CVE-2026-140012; no explotable aquí porque no se usan sourcemaps).
+- **Fuente autoalojada:** `Press Start 2P` en `public/fonts/*.woff2` con `public/styles/fonts.css`; se eliminaron los `<link>` de Google Fonts. Cero peticiones a orígenes externos en runtime.
+- **CSP:** política estricta por `<meta http-equiv="Content-Security-Policy">` en `index.html` + `<meta name="referrer" content="no-referrer">`.
+- **Cabeceras:** `public/_headers` (CSP con `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, `COOP`) para Cloudflare Pages; GitHub Pages no permite cabeceras y lo ignora.
+- **Telemetría:** eliminado `log.js`; `dev`/`build` ya no contactan `gryzor.co` (`dev-nolog`/`build-nolog` se conservan como alias).
+- **CI:** acciones fijadas por SHA, `persist-credentials: false` en checkout y permisos por job (`contents: read`; `pages: write` e `id-token: write` solo en `deploy`).
+- **Tests:** nuevo `tests/security-csp.spec.ts` (sin violaciones de CSP, fuente local, cero peticiones externas en menú y partida). Se actualizaron `tezuka-zone`, `capture-mobile-orientation` y `match-modes` (flujo 1P con modo de juego y polling robusto en vez de `waitForEvent` bajo paralelismo).
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm build-nolog` ✅ · suite Playwright **9/9** ✅.
+
+## Paleta blanca: Rai y World of Ice reducido (2026-12-07)
+
+- La paleta blanca incorpora **Rai** (teletransporte + tiro potenciado) con un límite de **4 usos por partido**; cada uso cancela la habilidad aleatoria activa hasta el siguiente sorteo.
+- El **World of Ice** de la paleta blanca usa **4 cristales** (la celeste mantiene 7).
+- El controlador visual de Rai pasa a ser compartido por ambas paletas (`rai-controller.ts`).
+- Archivos principales: `src/game/logic/random-white-paddle.ts`, `src/game/scenes/game/rai-controller.ts`, `src/game/scenes/Game.ts` y los controladores de partida implicados.
+- Tests: `tests/white-rai.spec.ts` y `tests/white-ice-crystals.spec.ts`.
+- Verificación: typecheck, build de producción y suite Playwright en verde.
+
 ## Rediseño del menú de selección de paletas 2P (2026-12-07)
 
 - **Estructura visual completa (`CHOOSE YOUR PADDLE`):**

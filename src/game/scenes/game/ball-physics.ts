@@ -483,9 +483,12 @@ export class BallPhysics
             s.blackAbilities.beginKaWeaken(targetPlayer, s.time.now);
         }
 
-        // Rai Shot: tras teletransportarse, el próximo golpe de la paleta negra
-        // sale potenciado con efecto de rayo. Si el rival toca antes, se anula.
-        const triggeredRaiShot = isBlackHitter && s.blackAbilities.consumeRaiShot(s.time.now);
+        // Rai Shot: tras teletransportarse (paleta negra o blanca), el próximo golpe
+        // de esa paleta sale potenciado con efecto de rayo. Si el rival toca antes, se anula.
+        const triggeredBlackRaiShot = isBlackHitter && s.blackAbilities.consumeRaiShot(s.time.now);
+        const triggeredWhiteRaiShot = isWhiteHitter
+            && (s.randomWhiteManager?.consumeRaiShot() ?? false);
+        const triggeredRaiShot = triggeredBlackRaiShot || triggeredWhiteRaiShot;
         if (triggeredRaiShot)
         {
             this.raiShotBoostPct = ABILITIES.BLACK.RAI_SHOT_SPEED_BOOST;
@@ -493,8 +496,15 @@ export class BallPhysics
             hitSpeed = hitSpeed * (1 + this.raiShotBoostPct);
             const boosted = 1 + this.raiShotBoostPct;
             body.setVelocity(body.velocity.x * boosted, body.velocity.y * boosted);
-            s.blackAbilities.beginRaiShot(player);
-            s.black.playRaiShotEffect(s.ball.x, s.ball.y);
+            if (triggeredBlackRaiShot)
+            {
+                s.blackAbilities.beginRaiShot(player);
+            }
+            else
+            {
+                s.randomWhiteManager?.beginRaiShot(player);
+            }
+            s.rai.playRaiShotEffect(s.ball.x, s.ball.y);
         }
         else
         {
@@ -502,10 +512,19 @@ export class BallPhysics
             {
                 s.blackAbilities.cancelRaiShot();
             }
+            if (!isWhiteHitter && (s.randomWhiteManager?.isRaiShotArmed() ?? false))
+            {
+                s.randomWhiteManager.cancelRaiShot();
+            }
             if (s.blackAbilities.isRaiShotActive())
             {
                 s.blackAbilities.endRaiShot();
-                s.black.clearEffects();
+                s.rai.clearEffects();
+            }
+            if (s.randomWhiteManager?.isRaiShotActive())
+            {
+                s.randomWhiteManager.endRaiShot();
+                s.rai.clearEffects();
             }
         }
 

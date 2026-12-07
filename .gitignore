@@ -14,6 +14,8 @@ dist-ssr
 
 # Test artifacts (auto-generated)
 test-results/
+test-screenshots/
+playwright-report/
 tests/_demo-*.js
 .last-run.json
 

@@ -26,6 +26,8 @@ export interface IceAbilitiesState {
 export class IceAbilitiesManager {
     private state: IceAbilitiesState;
     private crystals: IceCrystal[] = [];
+    /** Conteo objetivo para la regeneración programada (7 celeste / 4 blanca). */
+    private targetCrystalCount = ABILITIES.ICE.CRYSTAL_COUNT;
 
     constructor() {
         this.resetStates();
@@ -41,6 +43,7 @@ export class IceAbilitiesManager {
             respawnTimerMs: 0,
         };
         this.crystals = [];
+        this.targetCrystalCount = ABILITIES.ICE.CRYSTAL_COUNT;
     }
 
     /**
@@ -134,8 +137,10 @@ export class IceAbilitiesManager {
     }
 
     /**
-     * Genera cristales hasta completar CRYSTAL_COUNT, evitando bola, paletas,
-     * paredes y otros cristales. Siempre deja exactamente CRYSTAL_COUNT en cancha.
+     * Genera cristales hasta completar `crystalCount` (por defecto CRYSTAL_COUNT),
+     * evitando bola, paletas, paredes y otros cristales. Siempre deja exactamente
+     * `crystalCount` en cancha: además poda el excedente (p. ej. al pasar de 7 a 4).
+     * La paleta blanca usa ABILITIES.ICE.CRYSTAL_COUNT_WHITE; la celeste, 7.
      */
     public ensureCrystals(
         ballX: number,
@@ -143,10 +148,15 @@ export class IceAbilitiesManager {
         leftPaddleX: number,
         leftPaddleY: number,
         rightPaddleX: number,
-        rightPaddleY: number
+        rightPaddleY: number,
+        crystalCount: number = ABILITIES.ICE.CRYSTAL_COUNT
     ): void {
+        this.targetCrystalCount = crystalCount;
+        if (this.crystals.length > crystalCount) {
+            this.crystals.length = crystalCount;
+        }
+
         const {
-            CRYSTAL_COUNT,
             CRYSTAL_RADIUS,
             CRYSTAL_MIN_DIST_BALL,
             CRYSTAL_MIN_DIST_PADDLES,
@@ -169,7 +179,7 @@ export class IceAbilitiesManager {
         const safeMaxY = Math.floor(600 - ABILITIES.ICE.CRYSTAL_MIN_DIST_WALLS - CRYSTAL_RADIUS);
 
         let attempts = 0;
-        while (this.crystals.length < CRYSTAL_COUNT) {
+        while (this.crystals.length < crystalCount) {
             attempts++;
 
             // Si la zona base se satura, se amplía gradualmente sin romper la distancia mínima entre cristales.
@@ -217,10 +227,10 @@ export class IceAbilitiesManager {
         }
 
         // Fallback determinista: rellena en rejilla manteniendo la distancia mínima estricta.
-        if (this.crystals.length < CRYSTAL_COUNT) {
+        if (this.crystals.length < crystalCount) {
             const step = CRYSTAL_MIN_DIST_BETWEEN;
-            for (let y = safeMinY; y <= safeMaxY && this.crystals.length < CRYSTAL_COUNT; y += step) {
-                for (let x = safeMinX; x <= safeMaxX && this.crystals.length < CRYSTAL_COUNT; x += step) {
+            for (let y = safeMinY; y <= safeMaxY && this.crystals.length < crystalCount; y += step) {
+                for (let x = safeMinX; x <= safeMaxX && this.crystals.length < crystalCount; x += step) {
                     if (Math.hypot(x - ballX, y - ballY) < 60) continue;
                     if (Math.hypot(x - leftPaddleX, y - leftPaddleY) < 60) continue;
                     if (Math.hypot(x - rightPaddleX, y - rightPaddleY) < 60) continue;
@@ -236,6 +246,8 @@ export class IceAbilitiesManager {
                 }
             }
         }
+
+        console.log(`[Ice] ensureCrystals target=${crystalCount} final=${this.crystals.length}`);
     }
 
     /**
@@ -309,7 +321,7 @@ export class IceAbilitiesManager {
                 leftPaddleX !== undefined && leftPaddleY !== undefined &&
                 rightPaddleX !== undefined && rightPaddleY !== undefined
             ) {
-                this.ensureCrystals(ballX, ballY, leftPaddleX, leftPaddleY, rightPaddleX, rightPaddleY);
+                this.ensureCrystals(ballX, ballY, leftPaddleX, leftPaddleY, rightPaddleX, rightPaddleY, this.targetCrystalCount);
             }
         }
 

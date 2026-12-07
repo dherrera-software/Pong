@@ -1,4 +1,4 @@
-import { CPU_PADDLE_CHOICES } from '../../config/abilities';
+import { ABILITIES, CPU_PADDLE_CHOICES } from '../../config/abilities';
 import type { CpuPaddleChoice } from '../../types';
 import { updateRightTouchPaddleLabel } from '../../ui/touch-controls';
 import { getCyanIcePlayer } from './ice-ownership';
@@ -77,6 +77,7 @@ export class AbilityController
                 s.icePlayer = 1;
                 s.paddleSkinP1 = 'cyan';
                 s.paddleKiAuraP1.setSkin('cyan');
+                console.log('[Ice] World of Ice activada por paleta celeste (jugador 1)');
                 s.iceAbilities.ensureCrystals(
                     s.ball.x,
                     s.ball.y,
@@ -181,7 +182,7 @@ export class AbilityController
         s.grayAbilities.resetStates();
         s.gray.clearEffects();
         s.blackAbilities.resetStates();
-        s.black.clearEffects();
+        s.rai.clearEffects();
         s.darkGreenAbilities.resetStates();
         s.darkGreen.clearClones();
         s.blueAbilities.resetStates();
@@ -328,6 +329,39 @@ export class AbilityController
         s.iceAbilities.setEnabled(false);
     }
 
+    /**
+     * Rai (paleta blanca): al teletransportarse anula la habilidad aleatoria
+     * activa (Tezuka Zone o World of Ice). La paleta blanca no vuelve a recibir
+     * una habilidad hasta el siguiente rollo (o el siguiente punto).
+     */
+    public suppressWhiteAbilityForRai (): void
+    {
+        const s = this.scene;
+        const whitePlayer = s.randomWhiteManager?.getWhitePlayer();
+        if (!whitePlayer) return;
+
+        const before = s.randomWhiteManager.getCurrentAbility();
+        console.log(`[Rai] paleta blanca anula habilidad activa: ${before}`);
+
+        if (before === 'world_of_ice') {
+            this.deactivateWhiteIce();
+        }
+
+        if (before === 'tezuka_zone' || s.whitePendingAbility) {
+            s.tezukaZone.setEnabled(whitePlayer, false);
+            s.tezukaZone.setPhantomBounceEnabled(whitePlayer, true);
+            s.tezukaCyclone?.clearZone();
+            // Restaura el estado de Tezuka como lo deja applyWhitePaddleAbility:
+            // solo un rival verde conserva su propia zona.
+            const rivalPlayer: 1 | 2 = whitePlayer === 1 ? 2 : 1;
+            const rivalSkin = whitePlayer === 1 ? s.paddleSkinP2 : s.paddleSkinP1;
+            s.tezukaPlayer = rivalSkin === 'green' ? rivalPlayer : null;
+        }
+
+        s.whitePendingAbility = null;
+        s.randomWhiteManager.suppressCurrentAbility();
+    }
+
     public applyWhitePaddleAbility (ability: WhitePaddleAbility, previousAbility?: WhitePaddleAbility): void
     {
         const s = this.scene;
@@ -374,13 +408,16 @@ export class AbilityController
             case 'world_of_ice':
                 s.icePlayer = whitePlayer;
                 s.iceAbilities.setEnabled(true);
+                console.log(`[Ice] World of Ice activada por paleta blanca (jugador ${whitePlayer})`);
+                // La paleta blanca juega con menos cristales que la celeste.
                 s.iceAbilities.ensureCrystals(
                     s.ball.x,
                     s.ball.y,
                     s.leftPaddle.x,
                     s.leftPaddle.y,
                     s.rightPaddle.x,
-                    s.rightPaddle.y
+                    s.rightPaddle.y,
+                    ABILITIES.ICE.CRYSTAL_COUNT_WHITE
                 );
                 break;
 

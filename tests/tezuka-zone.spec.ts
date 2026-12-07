@@ -12,20 +12,27 @@ test.describe('TEZUKA ZONE — Física y Ciclón Anime', () => {
         timeout: 30000
       });
 
+    // Listener registrado ANTES del goto (evita perder el log con suite en paralelo).
+    const allLogs: string[] = [];
+    page.on('console', (msg) => allLogs.push(msg.text()));
+    const hasLog = (fragment: string) => allLogs.some((t) => t.includes(fragment));
+
+    const preloaderReady = waitForConsole('[Preloader] create -> iniciando MainMenu');
     await page.goto('http://localhost:8081');
-    await waitForConsole('[Preloader] create -> iniciando MainMenu');
+    await preloaderReady;
 
     const canvas = page.locator('#game-container canvas');
     await expect(canvas).toBeVisible();
 
-    // 1 PLAYER
+    // 1 PLAYER -> modo de juego -> dificultad. El menú tiene cooldown entre
+    // transiciones, así que se reintenta Enter hasta que arranque la partida.
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(400);
-
-    // Dificultad MEDIUM
-    await page.keyboard.press('Enter');
-    const gameCreated = waitForConsole('[Game] create terminado');
-    await gameCreated;
+    await page.waitForTimeout(700);
+    for (let i = 0; i < 6 && !hasLog('[Game] create terminado'); i++) {
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(700);
+    }
+    expect(hasLog('[Game] create terminado')).toBe(true);
 
     // Esperar a que termine el countdown (3s) y empiece el juego
     await page.waitForTimeout(3500);

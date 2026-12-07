@@ -23,11 +23,12 @@ interface ArcDef {
 }
 
 /**
- * Controlador visual de Rai (paleta negra):
+ * Controlador visual del Rai (paletas negra y blanca):
  * - Teletransporte vertical (espejo respecto al centro).
  * - Efecto de rayo/energía azul-blanca estilo remolino eléctrico.
+ * - Trayectoria eléctrica del Rai Shot mientras la bola viaja potenciada.
  */
-export class BlackController {
+export class RaiController {
     private readonly lightning: Phaser.GameObjects.Graphics;
     private bolts: LightningBolt[] = [];
     private trailAccumulator = 0;
@@ -45,17 +46,21 @@ export class BlackController {
         this.lightning.setBlendMode(1); // ADD
     }
 
-    /** Teletransporte Rai: espejo vertical respecto al centro del campo. */
-    public teleportRai(player?: 1 | 2): void {
+    /**
+     * Teletransporte Rai: espejo vertical respecto al centro del campo.
+     * @param isOwner indica qué jugador(es) controla(n) la paleta a teletransportar.
+     * @param player jugador concreto; si se omite se evalúan ambos lados.
+     */
+    public teleportRai(isOwner: (player: 1 | 2) => boolean, player?: 1 | 2): void {
         const s = this.scene;
         const duration = ABILITIES.BLACK.RAI_LIGHTNING_DURATION_MS;
         const halfH = PADDLE_HEIGHT / 2;
 
         const targets: Array<{ paddle: Phaser.Physics.Arcade.Image; player: 1 | 2 }> = [];
-        if ((player === undefined || player === 1) && s.blackAbilities.isBlackPlayer(1)) {
+        if ((player === undefined || player === 1) && isOwner(1)) {
             targets.push({ paddle: s.leftPaddle, player: 1 });
         }
-        if ((player === undefined || player === 2) && s.blackAbilities.isBlackPlayer(2)) {
+        if ((player === undefined || player === 2) && isOwner(2)) {
             targets.push({ paddle: s.rightPaddle, player: 2 });
         }
 
@@ -73,7 +78,6 @@ export class BlackController {
             this.spawnBolt(t.paddle.x, t.paddle.y, duration, t.player === 1 ? 1 : -1);
         }
 
-        s.blackAbilities.armRaiShot(s.time.now);
         s.cameras.main.shake(70, 0.002);
     }
 
@@ -111,14 +115,17 @@ export class BlackController {
 
     public update(delta: number): void {
         const s = this.scene;
-        if (s.isGameOver || s.isPaused || s.isCountdown || !s.blackAbilities.isEnabled()) {
+        const raiEnabled = s.blackAbilities.isEnabled() || (s.randomWhiteManager?.isEnabled() ?? false);
+        if (s.isGameOver || s.isPaused || s.isCountdown || !raiEnabled) {
             this.restoreMaxVelocity();
             this.clearBolts();
             return;
         }
 
         // Mientras el Rai Shot está activo, generar remolinos de rayo en la trayectoria de la bola.
-        if (s.blackAbilities.isRaiShotActive() && !s.isServing) {
+        const raiShotActive = s.blackAbilities.isRaiShotActive()
+            || (s.randomWhiteManager?.isRaiShotActive() ?? false);
+        if (raiShotActive && !s.isServing) {
             this.updateRaiTrajectory(delta);
 
             this.trailAccumulator += delta;

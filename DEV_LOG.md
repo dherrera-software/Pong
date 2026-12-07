@@ -1,5 +1,19 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Rediseño del menú de selección de paletas 2P (2026-12-07)
+
+- **Estructura visual completa (`CHOOSE YOUR PADDLE`):**
+  - Título superior en verde lima (`#c8ff00`) ocultando temporalmente el logo `PONG`, el subtítulo, el copyright y los actores decorativos de fondo mientras `menuState === 'paddleSelect'`.
+  - **Tarjetas P1 y P2 lado a lado:** borde cian (`#35d7ff`) para P1 y rosa (`#ff6fb1`) para P2, badge de jugador (`P1`/`P2`), badge dinámico de estado (`SELECTING` con contorno / `READY` en lima sólido `#c8ff00`), vista previa grande de la paleta con bandas horizontales retro, etiqueta `COLOR` + nombre de skin, y controles coloreados (`W/S MOVE · SPACE READY` y `UP/DOWN MOVE · ENTER READY`).
+  - **Roster 2×7 alineado:** 14 slots con nombres actualizados (`WHITE, BRONZE, YELLOW, SILVER, CYAN, PINK, EMERALD / RED, BLACK, VIOLET, GOLD, ORANGE, FOREST, COBALT`), vista previa retro por slot (incluyendo borde visible en `BLACK`), resaltado por jugador y badges flotantes `P1`/`P2` en el borde superior (con desplazamiento lateral si ambos apuntan al mismo slot).
+  - **Pie y acción:** mensaje automático inferior (`MATCH STARTS AUTOMATICALLY WHEN BOTH ARE READY`, conflicto si eligen la misma paleta, o inicio al confirmar ambos) y botón interactivo `BACK (ESC)` en lima sólido.
+- **Archivos:** `src/game/scenes/mainMenu/menuState.ts`, `src/game/scenes/mainMenu/PaddleSelectView.ts`, `src/game/scenes/mainMenu/PaddleSelectController.ts`, `src/game/scenes/mainMenu/MenuView.ts`, `src/game/scenes/mainMenu/MenuDecorations.ts`, `src/game/scenes/mainMenu/NavigationController.ts`, `src/game/scenes/MainMenu.ts`.
+- **Créditos (ajuste parte superior):** `MenuView.buildCreditsMenu()` conserva la parte inferior original (`PONG © 2026`, `Version 1.0.0`, `PRESS ESC / ENTER TO RETURN` + copyright del footer) y amplía la superior con `CREDITS` (`24px`, `#c8ff00`) seguido de bloques más grandes (`10px`/`15px`/`13px`) para `DESIGN, PROGRAMMING & ART / DIEGO HERRERA`, `BUILT WITH / PHASER 4 · TYPESCRIPT · VITE` y `FONT / PRESS START 2P (SIL OFL)`.
+- **Submenús de juego y dificultad sin recuadro:** eliminados los paneles redondeados (`addPanel`) alrededor de `SELECT GAME MODE` y `SELECT DIFFICULTY` en `MenuView.ts`.
+- **Botones táctiles en menús móviles uniformes (`--nav-btn-size`):** en `touch-orientation.css`, `touch-nav.css`, `touch-game.css` y `responsive.css`, el D-Pad de 3 columnas ocupa todo el ancho útil de `--black-zone-w` (`clamp(32px, calc((var(--black-zone-w) - 14px) / 3), 22dvh)` en móvil y `clamp(54px, ..., 72px)` en tablet); los contenedores (`.touch-nav-dpad`, `.touch-nav-actions`, `.touch-paddle-p1-controls`, `.touch-paddle-p2-controls`) se centran simétricamente dentro de `width: var(--black-zone-w)` con `justify-content: center`, el botón `READY` queda fijado al tamaño exacto `--pad-btn` sin ensancharse y `.touch-paddle-back-btn` iguala posición/tamaño/borde con `.fullscreen-btn-mobile`.
+- **Pausa y flechas verticales in-game (móvil):** `.pause-btn-mobile` iguala el tamaño (`var(--nav-btn-size)`), grosor y proporciones de `.fullscreen-btn-mobile`; las flechas verticales (`.touch-zone .touch-arrow-btn`) pasan a `flex: 1 1 0` con mayor altura (`84px–150px` en móvil, `110px–185px` en tablet) y reserva superior debajo de los botones de esquina.
+- **Verificación:** `pnpm exec tsc --noEmit` ✅, `pnpm run build-nolog` ✅.
+
 ## Paleta azul: Semigod + Yips (2026-12-06)
 
 - **Semigod:** igual que Star Bible (+20% velocidad paleta, +30% velocidad tiro).

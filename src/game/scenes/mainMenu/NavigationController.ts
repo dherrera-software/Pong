@@ -169,9 +169,12 @@ export class NavigationController {
         this.view.creditsContainer.setVisible(state === 'credits');
 
         // El título grande y el texto parpadeante solo tienen sentido en el menú principal
-        this.view.titleText.setVisible(state !== 'credits');
-        this.view.subtitleText.setVisible(state !== 'credits');
+        const showHeader = state !== 'credits' && state !== 'paddleSelect';
+        this.view.titleText.setVisible(showHeader);
+        this.view.subtitleText.setVisible(showHeader);
+        this.view.copyrightText?.setVisible(state !== 'paddleSelect');
         this.view.blinkText.setVisible(state === 'main');
+        this.decorations.setActorsVisible(state !== 'paddleSelect');
 
         if (state !== 'paddleSelect') {
             this.decorations.setAuraSkins('white', 'white');

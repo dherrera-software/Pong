@@ -59,11 +59,15 @@
 
 :root {
     --black-zone-w: max(100px, calc((100vw - (100dvh * 4 / 3)) / 2));
+    --nav-btn-gap: 4px;
+    --nav-action-gap: 10px;
+    --nav-btn-size: clamp(32px, calc((var(--black-zone-w) - 14px) / 3), 22dvh);
 }
 
 @supports not (height: 100dvh) {
     :root {
         --black-zone-w: max(100px, calc((100vw - (100vh * 4 / 3)) / 2));
+        --nav-btn-size: clamp(32px, calc((var(--black-zone-w) - 14px) / 3), 22vh);
     }
 }
 
@@ -90,18 +94,20 @@
    cuadrícula pequeña que nunca tapa el roster central. */
 .touch-paddle-p1-controls,
 .touch-paddle-p2-controls {
-    --pad-btn: clamp(34px, 11vh, 52px);
+    --pad-btn: var(--nav-btn-size);
     position: fixed;
     top: 0;
     bottom: 0;
-    width: auto;
+    width: var(--black-zone-w);
     display: grid;
     grid-template-columns: repeat(3, var(--pad-btn));
     grid-template-rows: repeat(3, var(--pad-btn));
-    gap: 4px;
+    gap: var(--nav-btn-gap);
     align-content: center;
     justify-content: center;
-    padding: 0 6px;
+    justify-items: center;
+    align-items: center;
+    padding: 0;
     box-sizing: border-box;
     pointer-events: none;
     touch-action: none;
@@ -151,31 +157,37 @@
     grid-row: 2;
 }
 
-/* Botones del selector: tamaño compacto y sin desbordar la columna lateral. */
+/* Botones del selector: tamaño compacto y simétrico dentro de la zona negra. */
 .touch-paddle-select-overlay .touch-arrow-btn {
+    box-sizing: border-box;
+    flex: none;
     width: var(--pad-btn);
     height: var(--pad-btn);
     min-width: 0;
-    max-width: none;
+    max-width: var(--pad-btn);
+    min-height: 0;
+    max-height: var(--pad-btn);
     border-width: 2px;
-    border-radius: 8px;
+    border-radius: 6px;
     background: rgba(12, 16, 24, 0.78);
 }
 
 .touch-paddle-select-overlay .touch-arrow-btn svg {
-    width: 58%;
-    height: 58%;
+    width: 54%;
+    height: 54%;
 }
 
 .touch-paddle-select-overlay .touch-paddle-confirm-btn {
+    box-sizing: border-box;
     width: var(--pad-btn);
     height: var(--pad-btn);
     min-width: 0;
-    max-width: none;
+    max-width: var(--pad-btn);
     padding: 0;
+    overflow: hidden;
     border-width: 2px;
-    border-radius: 8px;
-    font-size: clamp(5px, 1.6vh, 9px);
+    border-radius: 6px;
+    font-size: clamp(5px, calc(var(--pad-btn) * 0.14), 8px);
     letter-spacing: 0;
     line-height: 1.1;
     white-space: nowrap;
@@ -231,8 +243,9 @@
     top: 14px;
     right: 14px;
     z-index: 9999;
-    width: 48px;
-    height: 48px;
+    box-sizing: border-box;
+    width: var(--nav-btn-size);
+    height: var(--nav-btn-size);
     border: 3px solid rgba(255, 255, 255, 0.55);
     border-radius: 8px;
     background: rgba(30, 30, 36, 0.8);
@@ -246,8 +259,8 @@
 }
 
 .touch-paddle-back-btn svg {
-    width: 22px;
-    height: 22px;
+    width: 48%;
+    height: 48%;
 }
 
 .touch-paddle-back-btn:active {

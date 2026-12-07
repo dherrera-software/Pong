@@ -49,10 +49,12 @@
 
 /* Botones de flecha in-game – Ocupan casi toda la zona negra de ancho */
 .touch-arrow-btn {
+    flex: 1 1 0;
     width: calc(100% - 16px);
     max-width: 140px;
     min-width: 70px;
-    height: 76px;
+    min-height: 76px;
+    max-height: 160px;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -96,8 +98,9 @@
     top: 14px;
     right: 14px;
     z-index: 9999;
-    width: 48px;
-    height: 48px;
+    box-sizing: border-box;
+    width: var(--nav-btn-size);
+    height: var(--nav-btn-size);
     border: 3px solid rgba(255, 255, 255, 0.55);
     border-radius: 8px;
     background: rgba(30, 30, 36, 0.8);
@@ -116,8 +119,8 @@
 }
 
 .pause-btn-mobile svg {
-    width: 22px;
-    height: 22px;
+    width: 48%;
+    height: 48%;
 }
 
 .pause-btn-mobile:hover,
@@ -143,8 +146,8 @@
     top: 14px;
     left: 14px;
     z-index: 9999;
-    width: 48px;
-    height: 48px;
+    width: var(--nav-btn-size);
+    height: var(--nav-btn-size);
     border: 3px solid rgba(255, 255, 255, 0.55);
     border-radius: 8px;
     background: rgba(30, 30, 36, 0.8);
@@ -163,8 +166,8 @@
 }
 
 .fullscreen-btn-mobile svg {
-    width: 22px;
-    height: 22px;
+    width: 48%;
+    height: 48%;
 }
 
 .fullscreen-btn-mobile:hover,
@@ -191,6 +194,7 @@
 
 .touch-paddle-badge {
     display: none;
+    flex: 0 0 auto;
     min-width: 72px;
     max-width: 140px;
     padding: 6px 8px;

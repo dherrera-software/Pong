@@ -17,6 +17,7 @@ export class MenuDecorations {
     private decoBallTrail?: BallTrail;
     private decoBallSpin?: SpinServeEffect;
     private blinkText?: Phaser.GameObjects.Text;
+    private actorsVisible = true;
 
     constructor(private scene: Phaser.Scene, private store: MenuStateStore) {}
 
@@ -74,6 +75,19 @@ export class MenuDecorations {
         this.decoAuraRight?.setSkin(p2Skin);
     }
 
+    setActorsVisible(visible: boolean): void {
+        this.actorsVisible = visible;
+        this.decoPaddleLeft?.setVisible(visible);
+        this.decoPaddleRight?.setVisible(visible);
+        this.decoBall?.setVisible(visible);
+        if (!visible) {
+            this.decoAuraLeft?.clear();
+            this.decoAuraRight?.clear();
+            this.decoBallSpin?.clear();
+            this.decoBallTrail?.update(this.decoBall?.x ?? 0, this.decoBall?.y ?? 0, false);
+        }
+    }
+
     destroyAuras(): void {
         this.decoAuraLeft?.destroy();
         this.decoAuraRight?.destroy();
@@ -86,9 +100,11 @@ export class MenuDecorations {
 
     update(delta: number, menuState: MenuState): void {
         this.animateDecoBall(delta);
-        this.decoBallSpin?.update(this.decoBall.x, this.decoBall.y, delta, true);
-        this.decoAuraLeft?.update(this.decoPaddleLeft, true, false, delta);
-        this.decoAuraRight?.update(this.decoPaddleRight, true, false, delta);
+        if (this.actorsVisible) {
+            this.decoBallSpin?.update(this.decoBall.x, this.decoBall.y, delta, true);
+            this.decoAuraLeft?.update(this.decoPaddleLeft, true, false, delta);
+            this.decoAuraRight?.update(this.decoPaddleRight, true, false, delta);
+        }
 
         if (menuState !== 'main') {
             return;
@@ -151,6 +167,6 @@ export class MenuDecorations {
             this.decoPaddleRight.y = PhaserMath.Linear(this.decoPaddleRight.y, GAME_HEIGHT / 2, 0.02);
         }
         // Rastro histórico fluido (las posiciones pasadas se propagan naturalmente)
-        this.decoBallTrail!.update(this.decoBall.x, this.decoBall.y, true);
+        this.decoBallTrail!.update(this.decoBall.x, this.decoBall.y, this.actorsVisible);
     }
 }

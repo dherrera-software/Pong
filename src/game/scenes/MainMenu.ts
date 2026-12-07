@@ -63,7 +63,8 @@ export class MainMenu extends Scene {
         let paddle!: PaddleSelectController;
         const paddleView = new PaddleSelectView(this, this.view.paddleSelectContainer, {
             onP1OptionClick: (index) => paddle.selectP1Option(index),
-            onP2OptionClick: (index) => paddle.selectP2Option(index)
+            onP2OptionClick: (index) => paddle.selectP2Option(index),
+            onBackClick: () => this.handleBack(true)
         });
         paddle = new PaddleSelectController(
             this,

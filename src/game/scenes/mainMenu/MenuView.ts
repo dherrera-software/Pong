@@ -40,6 +40,7 @@ export class MenuView {
     matchTypeHintText!: Phaser.GameObjects.Text;
     matchTypeSubtitleText!: Phaser.GameObjects.Text;
     blinkText!: Phaser.GameObjects.Text;
+    copyrightText!: Phaser.GameObjects.Text;
 
     constructor(private scene: Phaser.Scene, private callbacks: MenuViewCallbacks) {
         this.titleText = this.scene.add.text(GAME_WIDTH / 2, 100, 'PONG', {
@@ -84,7 +85,7 @@ export class MenuView {
             letterSpacing: 2
         }).setOrigin(0.5);
 
-        this.scene.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 45, '\u00A9 2026 PHASER PONG', {
+        this.copyrightText = this.scene.add.text(GAME_WIDTH / 2, GAME_HEIGHT - 45, '\u00A9 2026 PHASER PONG', {
             fontFamily: RETRO_FONT,
             fontSize: 9,
             color: '#666666',
@@ -100,24 +101,7 @@ export class MenuView {
         text.on('pointerdown', () => this.callbacks.onItemClick(index));
     }
 
-    private addPanel(container: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number): Phaser.GameObjects.Graphics {
-        const g = this.scene.add.graphics();
-        g.fillStyle(0x060a0e, 0.58);
-        g.fillRoundedRect(x, y, w, h, 18);
-        g.lineStyle(2, 0x2f4650, 0.9);
-        g.strokeRoundedRect(x, y, w, h, 18);
-        g.lineStyle(1, 0xffffff, 0.04);
-        g.strokeRoundedRect(x + 6, y + 6, w - 12, h - 12, 14);
-        g.lineStyle(2, 0xc8ff00, 0.28);
-        g.lineBetween(x + 12, y + 12, x + 34, y + 12);
-        g.lineBetween(x + 12, y + 12, x + 12, y + 34);
-        g.lineBetween(x + w - 12, y + 12, x + w - 34, y + 12);
-        g.lineBetween(x + w - 12, y + 12, x + w - 12, y + 34);
-        container.add(g);
-        return g;
-    }
-
-    private addPanelHeader(container: Phaser.GameObjects.Container, title: string, subtitle: string, _panel: Phaser.GameObjects.Graphics): void {
+    private addPanelHeader(container: Phaser.GameObjects.Container, title: string, subtitle: string): void {
         const centerX = GAME_WIDTH / 2;
         const titleY = 232;
         container.add(this.scene.add.text(centerX, titleY, title, {
@@ -150,8 +134,7 @@ export class MenuView {
     }
 
     private buildDifficultyMenu(): void {
-        const panel = this.addPanel(this.difficultyContainer, 170, 198, 460, 320);
-        this.addPanelHeader(this.difficultyContainer, 'SELECT DIFFICULTY', '1 PLAYER SETUP', panel);
+        this.addPanelHeader(this.difficultyContainer, 'SELECT DIFFICULTY', '1 PLAYER SETUP');
 
         const diffOptions = [...DIFFICULTIES, 'BACK'];
         const startY = 292;
@@ -180,8 +163,7 @@ export class MenuView {
     }
 
     private buildMatchTypeMenu(): void {
-        const panel = this.addPanel(this.matchTypeContainer, 150, 198, 500, 320);
-        this.addPanelHeader(this.matchTypeContainer, 'SELECT GAME MODE', 'CHOOSE YOUR MATCH RULES', panel);
+        this.addPanelHeader(this.matchTypeContainer, 'SELECT GAME MODE', 'CHOOSE YOUR MATCH RULES');
 
         const options = ['CLASSIC (1 MIN)', 'BEST OF 3', 'TENNIS (FIRST TO 6)', 'BACK'];
         const startY = 292;
@@ -258,16 +240,13 @@ export class MenuView {
         const centerX = GAME_WIDTH / 2;
 
         const lines: Array<{ text: string; y: number; size: number; color: string }> = [
-            { text: 'CREDITS', y: 92, size: 14, color: '#c8ff00' },
-            { text: 'PONG', y: 142, size: 30, color: '#ffffff' },
-            { text: 'RETRO ARCADE EDITION', y: 178, size: 9, color: '#c8ff00' },
-            { text: 'DESIGN, PROGRAMMING & ART', y: 228, size: 9, color: '#c8ff00' },
-            { text: 'Diego Herrera', y: 250, size: 9, color: '#ffffff' },
-            { text: 'BUILT WITH', y: 292, size: 9, color: '#c8ff00' },
-            { text: 'Phaser 4 - TypeScript - Vite', y: 314, size: 8, color: '#ffffff' },
-            { text: 'FONT', y: 356, size: 9, color: '#c8ff00' },
-            { text: '"Press Start 2P"', y: 378, size: 8, color: '#ffffff' },
-            { text: 'SIL Open Font License', y: 396, size: 8, color: '#ffffff' },
+            { text: 'CREDITS', y: 76, size: 24, color: '#c8ff00' },
+            { text: 'DESIGN, PROGRAMMING & ART', y: 174, size: 10, color: '#888888' },
+            { text: 'DIEGO HERRERA', y: 200, size: 15, color: '#ffffff' },
+            { text: 'BUILT WITH', y: 256, size: 10, color: '#888888' },
+            { text: 'PHASER 4 \u00B7 TYPESCRIPT \u00B7 VITE', y: 282, size: 13, color: '#ffffff' },
+            { text: 'FONT', y: 338, size: 10, color: '#888888' },
+            { text: 'PRESS START 2P (SIL OFL)', y: 364, size: 13, color: '#ffffff' },
             { text: 'PONG \u00A9 2026', y: 444, size: 9, color: '#888888' },
             { text: `Version ${GAME_VERSION}`, y: 466, size: 9, color: '#888888' },
             { text: 'PRESS ESC / ENTER TO RETURN', y: 532, size: 8, color: '#666666' }

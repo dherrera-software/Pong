@@ -5,7 +5,7 @@ import { updatePaddleSelectTouchStatus } from '../../ui/touch-controls';
 import type { MenuStateStore } from './menuState';
 import { PADDLE_SKINS } from './menuState';
 import type { MenuDecorations } from './MenuDecorations';
-import type { PaddleSelectView } from './PaddleSelectView';
+import { P1_ACCENT, P2_ACCENT, type PaddleSelectView } from './PaddleSelectView';
 
 const SKINS: PaddleSkin[] = PADDLE_SKINS;
 const COLS = 7;
@@ -106,7 +106,12 @@ export class PaddleSelectController {
     }
 
     selectP1Option(index: number): void {
-        if (this.store.p1Confirmed) return;
+        if (this.store.p1Confirmed) {
+            if (!this.store.p2Confirmed) {
+                this.selectP2Option(index);
+            }
+            return;
+        }
         this.store.p1SkinIndex = index;
         playSfx(this.scene, 'button_hover');
         this.updateUI();
@@ -140,73 +145,60 @@ export class PaddleSelectController {
 
         this.decorations.setAuraSkins(p1Skin, p2Skin);
 
-        this.view.p1OptionTexts.forEach((text, i) => {
-            const isSelected = this.store.p1SkinIndex === i;
-            if (this.store.p1Confirmed && isSelected) {
-                text.setColor('#00ff88');
-            } else if (isSelected) {
-                text.setColor('#00ffff');
+        this.view.updateCardSkin(this.view.p1Card, p1Skin);
+        this.view.updateCardStatus(this.view.p1Card, this.store.p1Confirmed);
+        this.view.updateCardSkin(this.view.p2Card, p2Skin);
+        this.view.updateCardStatus(this.view.p2Card, this.store.p2Confirmed);
+
+        const sameSlot = this.store.p1SkinIndex === this.store.p2SkinIndex;
+
+        this.view.slots.forEach((slot, i) => {
+            const isP1 = this.store.p1SkinIndex === i;
+            const isP2 = this.store.p2SkinIndex === i;
+
+            if (isP1 && isP2) {
+                slot.box.setFillStyle(0x1f141d, 1);
+                slot.box.setStrokeStyle(2, 0xff4d00, 1);
+                slot.labelText.setColor('#ffffff');
+            } else if (isP1) {
+                slot.box.setFillStyle(0x0c1b24, 1);
+                slot.box.setStrokeStyle(1.5, P1_ACCENT, 1);
+                slot.labelText.setColor('#ffffff');
+            } else if (isP2) {
+                slot.box.setFillStyle(0x21111c, 1);
+                slot.box.setStrokeStyle(1.5, P2_ACCENT, 1);
+                slot.labelText.setColor('#ffffff');
             } else {
-                text.setColor('#888888');
+                slot.box.setFillStyle(0x0d1019, 1);
+                slot.box.setStrokeStyle(1, 0x2c3242, 1);
+                slot.labelText.setColor('#cbd5e1');
             }
         });
-        this.view.p1OptionHighlights.forEach((highlight, i) => {
-            const isSelected = this.store.p1SkinIndex === i;
-            const color = this.store.p1Confirmed && isSelected ? 0x00ff88 : 0x00ffff;
-            highlight.setFillStyle(color, isSelected ? 0.12 : 0);
-            highlight.setStrokeStyle(1, color, isSelected ? 0.45 : 0);
-        });
-        const p1Highlight = this.view.p1OptionHighlights[this.store.p1SkinIndex];
-        if (p1Highlight && this.view.p1CursorArrow) {
-            this.view.p1CursorArrow.setPosition(p1Highlight.x - (p1Highlight.width / 2) - 14, p1Highlight.y);
-            this.view.p1CursorArrow.setColor(this.store.p1Confirmed ? '#00ff88' : '#00ffff');
+
+        const p1Slot = this.view.slots[this.store.p1SkinIndex];
+        const p2Slot = this.view.slots[this.store.p2SkinIndex];
+        if (p1Slot) {
+            this.view.p1SlotBadge.setPosition(
+                sameSlot ? p1Slot.x - 15 : p1Slot.x,
+                p1Slot.y - this.view.slotHalfH
+            );
         }
-        if (this.view.p1ReadyText) {
-            this.view.p1ReadyText.setText(this.store.p1Confirmed ? 'CONFIRMED!' : 'READY: SPACE');
-            this.view.p1ReadyText.setColor(this.store.p1Confirmed ? '#00ff88' : '#888888');
+        if (p2Slot) {
+            this.view.p2SlotBadge.setPosition(
+                sameSlot ? p2Slot.x + 15 : p2Slot.x,
+                p2Slot.y - this.view.slotHalfH
+            );
         }
 
-        this.view.p2OptionTexts.forEach((text, i) => {
-            const isSelected = this.store.p2SkinIndex === i;
-            if (this.store.p2Confirmed && isSelected) {
-                text.setColor('#00ff88');
-            } else if (isSelected) {
-                text.setColor('#ff0055');
-            } else {
-                text.setColor('#888888');
-            }
-        });
-        this.view.p2OptionHighlights.forEach((highlight, i) => {
-            const isSelected = this.store.p2SkinIndex === i;
-            const color = this.store.p2Confirmed && isSelected ? 0x00ff88 : 0xff0055;
-            highlight.setFillStyle(color, isSelected ? 0.12 : 0);
-            highlight.setStrokeStyle(1, color, isSelected ? 0.45 : 0);
-        });
-        const p2Highlight = this.view.p2OptionHighlights[this.store.p2SkinIndex];
-        if (p2Highlight && this.view.p2CursorArrow) {
-            this.view.p2CursorArrow.setPosition(p2Highlight.x - (p2Highlight.width / 2) - 14, p2Highlight.y);
-            this.view.p2CursorArrow.setColor(this.store.p2Confirmed ? '#00ff88' : '#ff0055');
-        }
-        if (this.view.p2ReadyText) {
-            this.view.p2ReadyText.setText(this.store.p2Confirmed ? 'CONFIRMED!' : 'READY: ENTER');
-            this.view.p2ReadyText.setColor(this.store.p2Confirmed ? '#00ff88' : '#888888');
-        }
-
-        if (this.store.p1SkinIndex === this.store.p2SkinIndex) {
-            this.view.simultaneousBottomPrompt?.setText('CANNOT CHOOSE THE SAME PADDLE STYLE!');
-            this.view.simultaneousBottomPrompt?.setColor('#ff4d00');
-        } else if (this.store.p1Confirmed && !this.store.p2Confirmed) {
-            this.view.simultaneousBottomPrompt?.setText('WAITING FOR PLAYER 2...');
-            this.view.simultaneousBottomPrompt?.setColor('#c8ff00');
-        } else if (!this.store.p1Confirmed && this.store.p2Confirmed) {
-            this.view.simultaneousBottomPrompt?.setText('WAITING FOR PLAYER 1...');
-            this.view.simultaneousBottomPrompt?.setColor('#c8ff00');
+        if (sameSlot) {
+            this.view.simultaneousBottomPrompt.setText('CANNOT CHOOSE THE SAME PADDLE STYLE!');
+            this.view.simultaneousBottomPrompt.setColor('#ff4d00');
         } else if (this.store.p1Confirmed && this.store.p2Confirmed) {
-            this.view.simultaneousBottomPrompt?.setText('BOTH READY! STARTING MATCH...');
-            this.view.simultaneousBottomPrompt?.setColor('#00ff88');
+            this.view.simultaneousBottomPrompt.setText('BOTH READY! STARTING MATCH...');
+            this.view.simultaneousBottomPrompt.setColor('#00ff88');
         } else {
-            this.view.simultaneousBottomPrompt?.setText('PRESS ESC TO GO BACK');
-            this.view.simultaneousBottomPrompt?.setColor('#666666');
+            this.view.simultaneousBottomPrompt.setText('MATCH STARTS AUTOMATICALLY WHEN BOTH ARE READY');
+            this.view.simultaneousBottomPrompt.setColor('#9aa3b2');
         }
 
         // Sincronizar estado en los botones táctiles de móvil

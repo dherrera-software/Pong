@@ -9,19 +9,19 @@ export const PADDLE_SKINS: PaddleSkin[] = ['white', 'brown', 'yellow', 'gray', '
 
 export const PADDLE_SKIN_LABELS: Record<PaddleSkin, string> = {
     white: 'WHITE',
-    brown: 'BROWN',
+    brown: 'BRONZE',
     yellow: 'YELLOW',
-    gray: 'GRAY',
+    gray: 'SILVER',
     cyan: 'CYAN',
     pink: 'PINK',
-    green: 'GREEN',
+    green: 'EMERALD',
     red: 'RED',
     black: 'BLACK',
-    purple: 'PURPLE',
+    purple: 'VIOLET',
     gold: 'GOLD',
     orange: 'ORANGE',
-    dark_green: 'DARK GREEN',
-    blue: 'BLUE'
+    dark_green: 'FOREST',
+    blue: 'COBALT'
 };
 
 export const SETTINGS_MUSIC = 0;

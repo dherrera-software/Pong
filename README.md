@@ -21,18 +21,21 @@ https://dherrera-software.github.io/Pong/
   (deuce / advantage scoring).
 - **Simultaneous paddle selection** for local matches. Both players must choose
   different styles.
-- **Five paddle styles** with their own abilities:
+- **Paddle styles** with their own abilities:
   - **WHITE**: pure retro look; in 2P local it secretly activates random abilities.
-  - **GREEN**: Tezuka Zone and Tezuka Phantom.
+  - **BLACK**: Fu serve, Ka shot and Rai teleport (secret shortcut `G`).
+  - **DARK GREEN**: Teni Muhō No Kiwami and Clone Technique (shortcut `T`).
+  - **BLUE**: Semigod and Yips (shortcut `Y`).
   - **CYAN**: Tannhäuser Serve and World of Ice.
   - **YELLOW**: Moon Volley, Spin Serve and Synchro.
   - **PINK**: selectable in 2P and toggleable with `M` in 1P vs CPU. Abilities are pending specification.
+  - **BROWN**: shortcut `C` (was `F`).
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
-- **World of Ice**: five crystals on court. When an ice owner hits one, all crystals
-  shatter and respawn after two seconds. The rival's paddle is frozen visually and
-  physically, but its abilities are not cancelled.
+- **World of Ice**: seven crystals (15 px collision radius) on court. When an ice
+  owner hits one, all crystals shatter and respawn after two seconds. The rival's
+  paddle is frozen visually and physically, but its abilities are not cancelled.
 - **Tezuka Zone / Phantom**: the ball curves toward the paddle or glides along the wall
   depending on the activated effect.
 - **Tannhäuser Serve**: the serve travels flat along a glowing rail and skips wall
@@ -59,6 +62,33 @@ https://dherrera-software.github.io/Pong/
 - **World of Ice**: always available. Breaking a crystal freezes the opponent.
   The cyan paddle keeps ownership of the ice even if the white paddle secretly
   activates World of Ice during the same point.
+
+### Black paddle
+
+- **Fu**: +30 % serve speed on serve.
+- **Ka**: +20 % normal-hit speed and weakens opponent effects by 15 % for 3 s.
+- **Rai**: double-tap up/down within 400 ms to teleport by vertical mirror with a
+  lightning visual. After teleport, the next black hit is a **Rai Shot** (+300 %
+  speed, strong electric zigzag trajectory). Cancelled if the opponent hits first.
+  Max 14 uses per match. Shortcut `G`. On mobile, double-tap the same ↑ or ↓
+  touch button of the black-paddle side.
+- Return speed reduction stays at `0.50`.
+
+### Dark green paddle
+
+- **Teni Muhō No Kiwami**: +20 % paddle speed and +30 % shot speed (like Star
+  Bible). Shortcut `T`.
+- **Clone Technique**: when the opponent hits the ball, a clone spawns at random
+  on the owner's side; clones disappear if they hit the ball or the original
+  returns; clones also spawn over time, max 4 clones (5 including original),
+  always leaving openings.
+
+### Blue paddle
+
+- **Semigod**: +20 % paddle speed and +30 % shot speed (like Star Bible).
+- **Yips** (match time): after 10 s opponent controls invert; after 20 s each blue
+  hit triggers an eye-blink screen animation; after 30 s music/SFX mute
+  temporarily (no saved-settings change). Shortcut `Y`.
 
 ### Yellow paddle
 
@@ -119,6 +149,8 @@ HUD label, no sound on change, no visual hint.
 | Pause menu navigation | `Up` / `Down` or `W` / `S` |
 | Pause menu confirm | `Enter` or `Space` |
 | Fullscreen | `F` |
+| Paddle ability shortcuts (1P) | `G` Black, `C` Brown, `T` Dark Green, `Y` Blue |
+| Rai teleport (1P/2P) | Double-tap `W`/`S` or `↑`/`↓` within 400 ms (mobile: double-tap the same ↑/↓ touch button) |
 
 ### Touch controls
 
@@ -128,6 +160,7 @@ On phones and tablets the game shows:
 - Dedicated **P1 / P2 up and down buttons** during gameplay.
 - A floating **pause button** and a **fullscreen button**.
 - A full-screen orientation overlay while the device is in portrait.
+- **Rai teleport**: double-tap the same ↑ or ↓ touch button (within 400 ms) on the side using the black paddle.
 
 Desktop browsers never show the touch overlay. For development and testing, touch
 mode can be forced with `?touch` or `#touch` in the URL.

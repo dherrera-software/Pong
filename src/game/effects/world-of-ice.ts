@@ -37,7 +37,7 @@ export class WorldOfIceEffect {
         this.ensureCrystalTextures(scene);
 
         for (let i = 0; i < ABILITIES.ICE.CRYSTAL_COUNT; i++) {
-            const img = scene.add.image(0, 0, `ice-crystal-${i % CRYSTAL_VARIANTS}`);
+            const img = scene.add.image(0, 0, `ice-crystal-v2-${i % CRYSTAL_VARIANTS}`);
             img.setDepth(3);
             img.setVisible(false);
             this.crystalSprites.push(img);
@@ -55,7 +55,7 @@ export class WorldOfIceEffect {
      */
     private ensureCrystalTextures(scene: Phaser.Scene): void {
         for (let variant = 0; variant < CRYSTAL_VARIANTS; variant++) {
-            const key = `ice-crystal-${variant}`;
+            const key = `ice-crystal-v2-${variant}`;
             if (scene.textures.exists(key)) continue;
 
             const g = scene.make.graphics({}, false);
@@ -71,15 +71,15 @@ export class WorldOfIceEffect {
         cy: number,
         variant: number
     ): void {
-        // 15% más pequeño que el tamaño anterior.
+                // Tamaño reducido para ajustarse al radio de colisión (15px).
         const configs = [
-            { scale: 0.80, tilt: 0.06, tipY: -35, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
-            { scale: 0.72, tilt: -0.08, tipY: -32, tipX: -1, leftSpike: false, rightSpike: true, base: 'narrow' },
-            { scale: 0.77, tilt: 0.02, tipY: -38, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
-            { scale: 0.75, tilt: -0.05, tipY: -34, tipX: 1, leftSpike: false, rightSpike: true, base: 'mid' },
-            { scale: 0.70, tilt: 0.10, tipY: -31, tipX: -2, leftSpike: true, rightSpike: true, base: 'split' },
-            { scale: 0.78, tilt: -0.03, tipY: -36, tipX: 2, leftSpike: false, rightSpike: false, base: 'tall' },
-            { scale: 0.74, tilt: 0.00, tipY: -33, tipX: 0, leftSpike: true, rightSpike: true, base: 'low' },
+            { scale: 0.58, tilt: 0.06, tipY: -35, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
+            { scale: 0.52, tilt: -0.08, tipY: -32, tipX: -1, leftSpike: false, rightSpike: true, base: 'narrow' },
+            { scale: 0.56, tilt: 0.02, tipY: -38, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
+            { scale: 0.54, tilt: -0.05, tipY: -34, tipX: 1, leftSpike: false, rightSpike: true, base: 'mid' },
+            { scale: 0.50, tilt: 0.10, tipY: -31, tipX: -2, leftSpike: true, rightSpike: true, base: 'split' },
+            { scale: 0.57, tilt: -0.03, tipY: -36, tipX: 2, leftSpike: false, rightSpike: false, base: 'tall' },
+            { scale: 0.53, tilt: 0.00, tipY: -33, tipX: 0, leftSpike: true, rightSpike: true, base: 'low' },
         ] as const;
         const cfg = configs[variant % configs.length];
         const cos = Math.cos(cfg.tilt);

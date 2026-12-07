@@ -42,6 +42,7 @@ function setupPlayerTouchZone(
 
     // Control tÃ¡ctil EXCLUSIVO en los botones (sin tocar canvas ni zonas vacÃ­as)
     const bindButton = (btn: HTMLElement, isUp: boolean) => {
+        let lastTapAt = 0;
         const start = (e: Event) => {
             e.preventDefault();
             e.stopPropagation();
@@ -51,12 +52,31 @@ function setupPlayerTouchZone(
                 const now = Date.now();
                 if (e.type === 'touchstart') {
                     lastTouchTriggerAt = now;
-                } else if (e.type === 'mousedown' && now - lastTouchTriggerAt < 500) {
+                } else if (e.type === 'mousedown' && now - lastTouchTriggerAt < 700) {
                     return;
                 }
                 btn.classList.add('is-active');
                 touchUiState.gameCallbacks?.onPaddleCycle?.(isUp ? -1 : 1);
                 return;
+            }
+
+            // Evitar doble disparo touchstart + mousedown sintético en móvil.
+            const now = Date.now();
+            const isTouch = e.type === 'touchstart';
+            if (isTouch) {
+                lastTouchTriggerAt = now;
+            } else if (e.type === 'mousedown' && now - lastTouchTriggerAt < 700) {
+                return;
+            }
+
+            // Doble toque para Rai (paleta negra) en controles normales (solo toque real).
+            if (isTouch) {
+                if (now - lastTapAt <= 400) {
+                    touchUiState.gameCallbacks?.onRaiTap?.(player, isUp ? -1 : 1);
+                    lastTapAt = 0;
+                } else {
+                    lastTapAt = now;
+                }
             }
 
             applyState(isUp, !isUp);

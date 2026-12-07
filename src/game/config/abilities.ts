@@ -40,8 +40,8 @@ export const ABILITIES = {
     ICE: {
         /** NÃºmero de cristales siempre activos en cancha */
         CRYSTAL_COUNT: 7,
-        /** Radio de colisiÃ³n del cristal (px) - 15% mÃ¡s pequeÃ±o que el tamaÃ±o anterior */
-        CRYSTAL_RADIUS: 20,
+        /** Radio de colisi�n del cristal (px). */
+        CRYSTAL_RADIUS: 15,
         /** Tiempo que el rival permanece congelado (ms) */
         FREEZE_DURATION_MS: 1000,
         /** Tiempo de retraso para regenerar los cristales tras romperse todos (ms) */

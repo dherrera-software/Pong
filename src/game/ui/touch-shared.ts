@@ -20,6 +20,8 @@ export interface TouchControlCallbacks {
     initialCpuPaddle?: CpuPaddleChoice;
     /** Se llama al pulsar arriba/abajo en el selector de paleta móvil (modo 1P). */
     onPaddleCycle?: (direction: -1 | 1) => void;
+    /** Doble toque arriba/abajo para habilidad Rai (paleta negra). */
+    onRaiTap?: (player: 1 | 2, dir: -1 | 1) => void;
 }
 
 export type NavDirection = 'up' | 'down' | 'left' | 'right';

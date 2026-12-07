@@ -456,6 +456,9 @@ export class Game extends Scene
             onPaddleCycle: (dir: -1 | 1) => {
                 this.cycleCpuPaddle(dir);
             },
+            onRaiTap: (player: 1 | 2, _dir: -1 | 1) => {
+                this.triggerRaiTeleport(player);
+            },
         };
         initOrientationLock(touchCb);
         initTouchControls(touchCb);
@@ -592,6 +595,21 @@ export class Game extends Scene
         const now = s.time.now;
         const doubled = s.blackAbilities.registerRaiTap(dir, now);
         if (doubled && s.blackAbilities.consumeRaiUse()) {
+            s.black.teleportRai(player);
+        }
+    }
+
+    /** Rai desde control táctil (la UI ya detectó el doble toque). */
+    public triggerRaiTeleport (playerHint: 1 | 2): void
+    {
+        const s = this;
+        if (s.isGameOver || s.isPaused || s.isCountdown || !s.blackAbilities.isEnabled()) return;
+        if (!s.blackAbilities.canUseRai()) return;
+
+        const player: 1 | 2 = (s.mode === 'cpu') ? 1 : playerHint;
+        if (!s.blackAbilities.isBlackPlayer(player)) return;
+
+        if (s.blackAbilities.consumeRaiUse()) {
             s.black.teleportRai(player);
         }
     }

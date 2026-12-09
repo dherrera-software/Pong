@@ -7,9 +7,9 @@ import { setAudioSuppressed } from '../../audio/sound';
  * Controlador de la paleta azul:
  * - Semigod: boost de velocidad (como Star Bible) aplicado en input/physics.
  * - Yips:
- *   - 10s: invierte controles del rival.
- *   - 20s: al golpear la paleta azul, parpadeo tipo ojo.
- *   - 30s: apaga música y SFX.
+ *   - 0s: al golpear la paleta azul, parpadeo tipo ojo.
+ *   - 20s: apaga música y SFX.
+ *   - 40s: invierte controles del rival.
  */
 export class BlueController
 {
@@ -67,7 +67,8 @@ export class BlueController
         this.blinking = true;
         const s = this.scene;
         const duration = ABILITIES.BLUE.YIPS_BLINK_DURATION_MS;
-        const half = duration / 2;
+        const hold = 40;
+        const half = Math.max(0, (duration - hold) / 2);
 
         this.topLid.setVisible(true);
         this.bottomLid.setVisible(true);
@@ -80,7 +81,7 @@ export class BlueController
             duration: half,
             ease: 'Sine.In',
             yoyo: true,
-            hold: 40
+            hold
         });
         s.tweens.add({
             targets: this.bottomLid,
@@ -88,7 +89,7 @@ export class BlueController
             duration: half,
             ease: 'Sine.In',
             yoyo: true,
-            hold: 40,
+            hold,
             onComplete: () => {
                 this.blinking = false;
                 if (this.topLid) { this.topLid.setVisible(false); this.topLid.y = -GAME_HEIGHT / 4; }

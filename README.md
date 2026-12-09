@@ -34,10 +34,12 @@ https://dherrera-software.github.io/Pong/
 - **Secret white-paddle abilities**: Tannhäuser Serve, Tezuka Zone, Tezuka Phantom
   and World of Ice. They are never announced in the HUD and never change the
   paddle color or aura.
-- **World of Ice**: seven crystals (15 px collision radius) on court — four when
-  the white paddle owns the ice. When an ice
-  owner hits one, all crystals shatter and respawn after two seconds. The rival's
-  paddle is frozen visually and physically, but its abilities are not cancelled.
+- **World of Ice**: six crystals (10 px collision radius; 20 px diameter) — four
+  when the white paddle owns the ice. When the rival hits past halfway, missing
+  crystals are added while existing crystals and minimum-distance rules are kept.
+  When an ice owner hits one, all crystals shatter and respawn after two seconds.
+  The rival's paddle is frozen visually and physically, but its abilities are not
+  cancelled.
 - **Tezuka Zone / Phantom**: the ball curves toward the paddle or glides along the wall
   depending on the activated effect.
 - **Tannhäuser Serve**: the serve travels flat along a glowing rail and skips wall
@@ -88,9 +90,10 @@ https://dherrera-software.github.io/Pong/
 ### Blue paddle
 
 - **Semigod**: +20 % paddle speed and +30 % shot speed (like Star Bible).
-- **Yips** (match time): after 10 s opponent controls invert; after 20 s each blue
-  hit triggers an eye-blink screen animation; after 30 s music/SFX mute
-  temporarily (no saved-settings change). Shortcut `Y`.
+- **Yips** (match time):
+  - from **0 s**, each blue hit triggers a **700 ms** eye-blink screen animation;
+  - after **20 s**, music/SFX mute temporarily (no saved-settings change);
+  - after **40 s**, opponent controls invert. Shortcut `Y`.
 
 ### Yellow paddle
 
@@ -130,7 +133,7 @@ HUD label, no sound on change, no visual hint.
   the rival returns the ball, all crystals shatter without freezing anyone and
   without respawning; they appear again only if World of Ice is activated again.
   If a cyan paddle is present, its permanent ice stays active instead. The white
-  paddle plays with **4 crystals** (the cyan paddle keeps 7).
+  paddle plays with **4 crystals** (the cyan paddle keeps 6).
 - **Moon Volley**: while active, every real hit by the white paddle launches the
   high arc toward the return side.
 - **Rai**: double-tap up/down within 400 ms teleports the white paddle by vertical

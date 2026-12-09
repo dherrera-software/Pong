@@ -67,8 +67,10 @@ export class InputController
             : 1;
         const kaMultP1 = s.blackAbilities.getKaWeakenMultiplier(1, now);
         const kaMultP2 = s.blackAbilities.getKaWeakenMultiplier(2, now);
-        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.2 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * darkGreenBoostP1 * blueBoostP1 * kaMultP1 * s.redAbilities.getOpponentSlowMultiplier(1);
-        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.2 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * darkGreenBoostP2 * blueBoostP2 * kaMultP2 * s.redAbilities.getOpponentSlowMultiplier(2);
+        const hadoukyuSpeedP1 = s.getHadoukyuPaddleSpeedMultiplier(1);
+        const hadoukyuSpeedP2 = s.getHadoukyuPaddleSpeedMultiplier(2);
+        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.3 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * darkGreenBoostP1 * blueBoostP1 * kaMultP1 * hadoukyuSpeedP1 * s.redAbilities.getOpponentSlowMultiplier(1);
+        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.3 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * darkGreenBoostP2 * blueBoostP2 * kaMultP2 * hadoukyuSpeedP2 * s.redAbilities.getOpponentSlowMultiplier(2);
 
         if (s.mode === 'cpu')
         {

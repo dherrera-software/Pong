@@ -1,5 +1,69 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Fix World of Ice blanca: no generar cristales antes de shatter (2026-12-08)
+
+- **Síntoma:** con paleta blanca, al tocar paleta rival los cristales se generaban y rompían en el mismo evento.
+- **Causa:** `ensureCrystalsOnRivalHit()` se ejecutaba antes de `AbilityController.onRivalPaddleHit()`. La paleta blanca puede escoger otra habilidad; `applyWhitePaddleAbility()` con `before === 'world_of_ice' && ability !== 'world_of_ice'` llama `deactivateWhiteIce()`, que `shatterAllWithoutRespawn()` + `setEnabled(false)` (o devuelve hielo a celeste). Los cristales recién insertados podían ser rotos inmediatamente.
+- **Cambio:** `BallPhysics.handlePaddleHit()` llama `ensureCrystalsOnRivalHit()` **después** de `onRivalPaddleHit()`, con `s.ball.x` ya ajustada al salir de paleta. Reevalúa `iceAbilities.isEnabled`, `getCyanIcePlayer`, `getWhiteHiddenIcePlayer`, `s.icePlayer`, `iceOwner` y `crystalCount` contra el estado resultante. Si World of Ice blanca acaba de terminar y no hay celeste, no se genera nada; si `world_of_ice` sigue/se aplica o hay celeste, `ensureCrystals` rellena solo faltantes.
+- **No cambian:** paleta celeste, condición rival + mitad del campo, conteo `6`/`4`, tamaño `20`, `ensureCrystals`, distancias mínimas, reset/shatter/respawn ni scheduling.
+- **Verificación:** typecheck ✅; build de producción ✅; pruebas puras de condiciones + orden `onRivalPaddleHit → ensureCrystalsOnRivalHit` ✅; **Playwright no ejecutado**.
+
+## Paleta azul: Yips reordenado 0s / 20s / 40s (2026-12-08)
+
+- **Orden Yips (tiempo de partido):**
+  - `YIPS_BLINK_AFTER_MS = 0`; `YIPS_BLINK_DURATION_MS = 700`. Cada golpe de paleta azul dispara parpadeo tipo ojo; animación real total `half + hold + half`, con `hold = 40`, `half = max(0, (700 - 40) / 2) = 330`, `Sine.In`, `yoyo`, reset al completar. `YIPS_BLINK_AFTER_MS=0` no dispara nada por sí solo; requiere golpe azul.
+  - `YIPS_SILENCE_AFTER_MS = 20000`; `setAudioSuppressed(true)`, música/SFX temporales sin tocar ajustes guardados.
+  - `YIPS_INVERT_AFTER_MS = 40000`; inversión de controles del rival.
+  - No hay umbral activo a 10 s. **Semigod no cambia.**
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/scenes/game/blue-controller.ts`, `src/game/scenes/game/ball-physics.ts`, `README.md`.
+- **Verificación:** typecheck ✅; build de producción ✅; **Playwright no ejecutado**.
+
+## World of Ice: diámetro 20, celeste 6 y generación progresiva (2026-12-08)
+
+- **Tamaño:** `ABILITIES.ICE.CRYSTAL_RADIUS` `15 → 10`; diámetro de colisión `30 → 20`. `BALL_RADIUS + CRYSTAL_RADIUS` pasa de `25` a `20` para contacto. `CRYSTAL_TEX_SIZE=72` no cambia; `sprite.scale` aplica `CRYSTAL_RENDER_SCALES[variant]`. Por variante, `scale = min(20 / anchoOriginal, 20 / altoOriginal)`, usando bounds originales medidos, para que el lado mayor renderizado quepa en diámetro `20` sin deformar proporciones; pulse `0.98…1.04`.
+- **Celeste:** `ABILITIES.ICE.CRYSTAL_COUNT` `7 → 6`. `CRYSTAL_COUNT_WHITE` permanece `4`. `CRYSTAL_VARIANTS=7` permanece como variantes visuales pre-renderizadas, no cantidad activa. Pool render pre-cargado pasa de 7 a 6 sprites.
+- **Generación:** se elimina `ensureCrystals` al iniciar punto, activar World of Ice, World of Ice blanca y reset de ronda. En cada `handlePaddleHit`, si `iceAbilities.isEnabled`, hay `iceOwner`, **el jugador no es dueño** y la pelota está pasada la mitad (`x >= 400` P1 dueño; `x <= 400` P2 dueño), `ensureCrystalsOnRivalHit()` llama `ensureCrystals()`.
+- **Solo faltantes:** `ensureCrystals` conserva `crystals` existentes y añade únicamente hasta completar `crystalCount`. No resetea posiciones. Cuenta celeste `6`; blanca `4`. `resetRound` conserva `crystals`, pero limpia transitorios; `resetStates`, `setEnabled(false)`, shatter sin respawn y demás limpieza explícita siguen vaciando.
+- **Distancias:** `CRYSTAL_MIN_DIST_BETWEEN`, `CRYSTAL_MIN_DIST_BALL`, `CRYSTAL_MIN_DIST_PADDLES`, `CRYSTAL_MIN_DIST_WALLS`, `CRYSTAL_ZONE_*`, `CRYSTAL_MIN_DIST_*` no cambian. El mismo `ensureCrystals` sigue validando todas las distancias; no hay relajación nueva.
+- **Regeneración existente:** `shatterAllAndScheduleRespawn`, `respawnTimerMs`, `shatterSingleWithoutRespawn`, `shatterAllWithoutRespawn`, respawn tras 2 s y `ice-ownership` no cambian.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/logic/ice-abilities.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/match-controller.ts`, `src/game/scenes/game/ability-controller.ts`, `src/game/effects/world-of-ice.ts`, `README.md`.
+- **Verificación:** typecheck ✅; build de producción ✅; pruebas puras de condiciones/objetivo de generación ✅; **Playwright no ejecutado**.
+
+## Paleta naranja: Hadoukyū ángulo + rival ralentizado + devolución 50% (2026-12-08)
+
+- **Ángulo:** `ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST = Math.PI / 18`; en cada golpe de paleta naranja, `hadoukyuAngleOffset = PhaserMath.FloatBetween(-Math.PI / 18, Math.PI / 18)`, por lo que varía entre **-10° y +10°**; `angle = baseAngle + hadoukyuAngleOffset`. `baseAngle`, speed boost Hadoukyū (`1.08 * centerFactor`, máx. +108 %) y dirección horizontal no cambian. *(Ajuste posterior: offset fijo +10° convertido en variación ±10°.)*
+- **Rival ralentizado al devolver:** `ABILITIES.ORANGE.HADOUKYU_RIVAL_PADDLE_SLOWDOWN = 0.25`. `getHadoukyuPaddleSpeedMultiplier(player)` devuelve `0.75` para la paleta rival mientras `hadoukyuShotActive`; `InputController` lo multiplica en velocidad P1/P2. No afecta a la paleta naranja ni es permanente.
+- **Devolución:** `hadoukyuShotActive` rastrea el tiro independientemente de si `hadoukyuBoostPct = 0` en bordes. Si el rival devuelve, `hitSpeed = max(BALL_BASE_SPEED * 0.6, hadoukyuLaunchedSpeed * 0.5)`; **50 %** de velocidad lanzada con piso actual `300`. No acumula si la paleta naranja vuelve a golpear.
+- **Limpieza:** rival devuelve, paleta naranja rehace golpe, `stopBall`, `serveBall`, reset de punto/match.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/input-controller.ts`, `src/game/scenes/game/scene-api.ts`, `src/game/scenes/Game.ts`.
+- **Verificación:** typecheck ✅; build de producción ✅; **Playwright no ejecutado** por indicación del usuario.
+
+## Paleta rosa: Temporal Difference Hell +30%, Tightrope +50% y Wonder Castle +30% (2026-12-08)
+
+- **Temporal Difference Hell:** `TEMPORAL_DIFFERENCE_HELL_SPEED_MULTIPLIER` pasa de `1.0` implícito a `1.30`; la velocidad de salida recibe +30 %. Ángulos `HELL_LAUNCH_ANGLE`/`HELL_END_ANGLE`, `CURVE_RATE`, condiciones y cancelaciones no cambian.
+- **Tightrope Walking:** `WALK_SPEED` permanece en `300` px/s; `resumeSpeed` recibe `TIGHTROPE_OUTPUT_SPEED_MULTIPLIER = 1.50`, aplicando +50 % a la velocidad de entrada para la salida. `WALK_DURATION_MS`, `ZONE_HALF_WIDTH`, `ZONE_CENTER_X`, ángulos de salida y `CURVE_RATE` base no cambian; la `curveRate` efectiva de Tightrope se multiplica por `1.50` para que la curva se aplane al ritmo de la velocidad sin truncarse prematuramente. *(Ajuste tras observar paseo/centrado excesivo: se revierte el +50 % del paseo; se conserva el +50 % de salida.)*
+- **Wonder Castle:** multiplicador de velocidad pasiva de paleta pasa de `1.2` a `1.3`; la velocidad pasiva sube de +20 % a +30 % para P1 y P2. Condiciones de activación no cambian.
+- **Archivos:** `src/game/scenes/game/pink-trajectory.ts`, `src/game/scenes/game/input-controller.ts`.
+- **Verificación:** typecheck ✅; build de producción ✅; **Playwright no ejecutado** por indicación del usuario.
+
+## Paleta dorada: Entaku Shot +500%, activación anticipada y Star Bible +30% (2026-12-08)
+
+- **Entaku Shot:** `ENTAKU_SPEED_BOOST` pasa de `0` a `5.0`; `forwardSpeed` incluye un +500 % de velocidad, sujeto a `ENTAKU_MAX_FORWARD_SPEED`. `ENTAKU_MAX_VELOCITY`, trayectoria, estela y condiciones de finalización no cambian. *(Ajuste posterior: valor actualizado de `2.0` a `5.0`.)*
+- **Tope de velocidad:** `ENTAKU_MAX_FORWARD_SPEED` pasa de `480` a `960`, permitiendo `forwardSpeed` hasta el doble; `ENTAKU_MAX_VELOCITY` permanece en `1600`. Primera prueba sin otros cambios.
+- **Forma de curva:** `ENTAKU_LOOP_STRENGTH` pasa de `2.0` a `1.5`, reduciendo amplitud/profundidad y cadencia sin modificar `ENTAKU_SPEED_BOOST`, `ENTAKU_MAX_FORWARD_SPEED`, `ENTAKU_LOOP_RADIUS`, activación ni límites de velocidad.
+- **Activación anticipada:** `ENTAKU_ACTIVATION_X_P1` pasa de `GAME_WIDTH / 2` (`400`) a `300`. `ENTAKU_ACTIVATION_X_P2` pasa de `GAME_WIDTH / 2` (`400`) a `500`, simétrico para P2; ambos lados se activan 100 px antes de la mitad. Sigue requiriendo pared superior/inferior y un golpe previo de la paleta dorada que no sea saque.
+- **Star Bible:** `PADDLE_SPEED_BOOST_STAR_BIBLE` pasa de `0.20` a `0.30`; la velocidad pasiva de paleta sube de +20 % a +30 %. `SHOT_SPEED_BOOST_STAR_BIBLE` permanece en `0.30`.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/scenes/game/entaku-controller.ts`.
+- **Verificación:** typecheck ✅; build de producción ✅; **Playwright no ejecutado** por indicación del usuario.
+
+## Paleta marron: Tsubame Gaeshi +20% y rebotes previos (2026-12-08)
+
+- **Tsubame Gaeshi:** al confirmar la pared pasada la mitad, la salida horizontal recibe un buff de velocidad del **20%** (`ABILITIES.BROWN.TSUBAME_SPEED_BOOST = 0.20`); se sigue cancelando el rebote vertical y no se registra un rebote adicional por Tsubame.
+- **Activación:** `willHitWallAfterCenter()` revisa rebotes sucesivos superior/inferior antes de salir por los lados. Un rebote anterior a la mitad ya no cancela la habilidad; Tsubame permanece pendiente si alguna pared posterior ocurre con la X pasada la mitad del campo. `applyTsubameWallSlide()` no cancela en una pared anterior.
+- **Condición conservada:** la pared debe contactarse habiendo pasado la línea central en dirección del golpe; la exclusión mutua con otras habilidades marrones y las condiciones de Hakugei no cambian.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/scenes/game/brown-controller.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/logic/brown-abilities.ts`.
+- **Verificación:** `node node_modules\typescript\bin\tsc --noEmit` ✅; build de producción ✅; pruebas aisladas de predicción/velocidad ✅; Playwright **9/9** con `--workers=1` ✅.
+
 ## Seguridad: pentesting y endurecimiento (2026-12-07)
 
 - **Auditoría** (revisión de código, `pnpm audit` y pruebas HTTP reales contra `https://dherrera-software.github.io/Pong/`): **sin vulnerabilidades críticas ni altas**. Informe completo en `docs/security-audit.md`.

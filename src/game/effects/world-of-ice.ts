@@ -18,6 +18,18 @@ export interface ShatterInstance {
 const CRYSTAL_TEX_SIZE = 72;
 const CRYSTAL_TEX_CENTER = CRYSTAL_TEX_SIZE / 2;
 const CRYSTAL_VARIANTS = 7;
+const CRYSTAL_RENDER_TARGET_DIAMETER = ABILITIES.ICE.CRYSTAL_RADIUS * 2;
+// Bounding boxes originales medidos en las texturas 72px; escala por variante
+// para que el lado mayor quepa en diámetro 20 sin deformar las proporciones.
+const CRYSTAL_RENDER_BASE_BOUNDS = [
+    [26, 38], [20, 31], [25, 38], [24, 34], [23, 31], [24, 37], [24, 34]
+] as const;
+const CRYSTAL_RENDER_SCALES = CRYSTAL_RENDER_BASE_BOUNDS.map(([width, height]) =>
+    Math.min(
+        CRYSTAL_RENDER_TARGET_DIAMETER / width,
+        CRYSTAL_RENDER_TARGET_DIAMETER / height
+    )
+);
 
 /**
  * Renderizado optimizado de cristales de hielo estilo racimo / aguja pixel-art
@@ -71,7 +83,7 @@ export class WorldOfIceEffect {
         cy: number,
         variant: number
     ): void {
-                // Tamaño reducido para ajustarse al radio de colisión (15px).
+                // Tamaño reducido para ajustarse al diámetro de colisión (20px).
         const configs = [
             { scale: 0.58, tilt: 0.06, tipY: -35, tipX: 0, leftSpike: true, rightSpike: false, base: 'wide' },
             { scale: 0.52, tilt: -0.08, tipY: -32, tipX: -1, leftSpike: false, rightSpike: true, base: 'narrow' },
@@ -168,8 +180,9 @@ export class WorldOfIceEffect {
             if (i < crystals.length) {
                 const c = crystals[i];
                 const pulse = Math.sin(c.pulse) * 0.5 + 0.5;
+                const variant = i % CRYSTAL_RENDER_SCALES.length;
                 sprite.setPosition(c.x, c.y);
-                sprite.setScale(0.98 + 0.04 * pulse);
+                sprite.setScale(CRYSTAL_RENDER_SCALES[variant] * (0.98 + 0.04 * pulse));
                 sprite.setVisible(true);
             } else if (sprite.visible) {
                 sprite.setVisible(false);

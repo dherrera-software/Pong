@@ -93,6 +93,11 @@ export class Game extends Scene
         return pinkActive && this.pinkWonderCastleActive && !this.ballPhysics.isOpponentWallBounceActive();
     }
 
+    public getHadoukyuPaddleSpeedMultiplier (player: 1 | 2): number
+    {
+        return this.ballPhysics.getHadoukyuPaddleSpeedMultiplier(player);
+    }
+
     private court!: CourtObjects;
     private leftPaddle!: Phaser.Physics.Arcade.Image;
     private rightPaddle!: Phaser.Physics.Arcade.Image;

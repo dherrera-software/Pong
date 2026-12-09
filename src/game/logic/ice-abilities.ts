@@ -1,5 +1,5 @@
 import { Math as PhaserMath } from 'phaser';
-import { BALL_RADIUS } from '../config/gameplay';
+import { BALL_RADIUS, GAME_WIDTH } from '../config/gameplay';
 import { ABILITIES } from '../config/abilities';
 
 export interface IceCrystal {
@@ -26,7 +26,7 @@ export interface IceAbilitiesState {
 export class IceAbilitiesManager {
     private state: IceAbilitiesState;
     private crystals: IceCrystal[] = [];
-    /** Conteo objetivo para la regeneración programada (7 celeste / 4 blanca). */
+    /** Conteo objetivo para la regeneración programada (6 celeste / 4 blanca). */
     private targetCrystalCount = ABILITIES.ICE.CRYSTAL_COUNT;
 
     constructor() {
@@ -56,7 +56,7 @@ export class IceAbilitiesManager {
         this.state.tannhauserServeActive = false;
         this.state.lastBallHitter = null;
         this.state.respawnTimerMs = 0;
-        this.crystals = [];
+        // Conservar cristales en cancha; ensureCrystals solo añade los faltantes.
     }
 
     public toggle(): void {
@@ -140,7 +140,7 @@ export class IceAbilitiesManager {
      * Genera cristales hasta completar `crystalCount` (por defecto CRYSTAL_COUNT),
      * evitando bola, paletas, paredes y otros cristales. Siempre deja exactamente
      * `crystalCount` en cancha: además poda el excedente (p. ej. al pasar de 7 a 4).
-     * La paleta blanca usa ABILITIES.ICE.CRYSTAL_COUNT_WHITE; la celeste, 7.
+     * La paleta blanca usa ABILITIES.ICE.CRYSTAL_COUNT_WHITE; la celeste, 6.
      */
     public ensureCrystals(
         ballX: number,
@@ -248,6 +248,40 @@ export class IceAbilitiesManager {
         }
 
         console.log(`[Ice] ensureCrystals target=${crystalCount} final=${this.crystals.length}`);
+    }
+
+    /**
+     * World of Ice: cada golpe del rival pasada la mitad rellena solo los
+     * cristales faltantes, conservando posiciones y distancias mínimas actuales.
+     */
+    public ensureCrystalsOnRivalHit(
+        player: 1 | 2,
+        iceOwner: 1 | 2 | null,
+        ballX: number,
+        ballY: number,
+        leftPaddleX: number,
+        leftPaddleY: number,
+        rightPaddleX: number,
+        rightPaddleY: number,
+        crystalCount: number
+    ): void {
+        if (!this.state.enabled) return;
+        if (iceOwner === null || player === iceOwner) return;
+
+        const pastHalfway = iceOwner === 1
+            ? ballX >= GAME_WIDTH / 2
+            : ballX <= GAME_WIDTH / 2;
+        if (!pastHalfway) return;
+
+        this.ensureCrystals(
+            ballX,
+            ballY,
+            leftPaddleX,
+            leftPaddleY,
+            rightPaddleX,
+            rightPaddleY,
+            crystalCount
+        );
     }
 
     /**

@@ -30,11 +30,13 @@ export class PinkTrajectory
     // Curva de Temporal Difference Hell: un poco menor que la de Tightrope.
     public static readonly HELL_LAUNCH_ANGLE = 0.92; // rad ≈ 53°
     public static readonly HELL_END_ANGLE = 0.22;    // rad ≈ 13°
+    public static readonly TEMPORAL_DIFFERENCE_HELL_SPEED_MULTIPLIER = 1.30;
+    public static readonly TIGHTROPE_OUTPUT_SPEED_MULTIPLIER = 1.50;
     public static readonly CURVE_RATE = 1.5;         // rad/s de giro progresivo
 
     // Paseo sobre la red durante Tightrope Walking. La velocidad del paseo es
-    // fija (para que se vea como "caminar") y al salir recupera la velocidad
-    // que traía la bola.
+    // fija (para que se vea como "caminar") y al salir usa +50% de la
+    // velocidad que traía la bola.
     public static readonly WALK_DURATION_MS = 900;
     public static readonly WALK_SPEED = 300;
 
@@ -42,6 +44,7 @@ export class PinkTrajectory
     private curveDirection: Sign = 1;
     private curveHorizontalSign: Sign = 1;
     private curveRemaining = 0;
+    private curveRate = PinkTrajectory.CURVE_RATE;
 
     private walking = false;
     private walkRemainingMs = 0;
@@ -86,14 +89,16 @@ export class PinkTrajectory
         horizontalSign: Sign
     ): void
     {
-        const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
+        const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y))
+            * PinkTrajectory.TEMPORAL_DIFFERENCE_HELL_SPEED_MULTIPLIER;
         this.launchArc(
             body,
             direction,
             horizontalSign,
             speed,
             PinkTrajectory.HELL_LAUNCH_ANGLE,
-            PinkTrajectory.HELL_END_ANGLE
+            PinkTrajectory.HELL_END_ANGLE,
+            PinkTrajectory.CURVE_RATE
         );
     }
 
@@ -115,7 +120,8 @@ export class PinkTrajectory
         this.walking = true;
         this.walkDirection = direction;
         this.walkHorizontalSign = horizontalSign;
-        this.resumeSpeed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
+        this.resumeSpeed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y))
+            * PinkTrajectory.TIGHTROPE_OUTPUT_SPEED_MULTIPLIER;
         this.walkRemainingMs = PinkTrajectory.WALK_DURATION_MS;
 
         ball.setX(PinkTrajectory.ZONE_CENTER_X);
@@ -199,7 +205,8 @@ export class PinkTrajectory
                 this.walkHorizontalSign,
                 this.resumeSpeed,
                 PinkTrajectory.LAUNCH_ANGLE,
-                PinkTrajectory.END_ANGLE
+                PinkTrajectory.END_ANGLE,
+                PinkTrajectory.CURVE_RATE * PinkTrajectory.TIGHTROPE_OUTPUT_SPEED_MULTIPLIER
             );
             return;
         }
@@ -215,7 +222,8 @@ export class PinkTrajectory
         horizontalSign: Sign,
         speed: number,
         launchAngleMagnitude: number,
-        endAngleMagnitude: number
+        endAngleMagnitude: number,
+        curveRate: number
     ): void
     {
         const launchAngle = direction * launchAngleMagnitude;
@@ -227,6 +235,7 @@ export class PinkTrajectory
 
         this.curving = true;
         this.curveHorizontalSign = horizontalSign;
+        this.curveRate = curveRate;
         // Girar hacia la horizontal: si sale hacia abajo (1) el ángulo baja;
         // si sale hacia arriba (-1) el ángulo sube.
         this.curveDirection = direction === 1 ? -1 : 1;
@@ -244,7 +253,7 @@ export class PinkTrajectory
         }
 
         const dt = Math.min(Math.max(deltaMs, 0), 50) / 1000;
-        const step = Math.min(PinkTrajectory.CURVE_RATE * dt, this.curveRemaining);
+        const step = Math.min(this.curveRate * dt, this.curveRemaining);
 
         if (step <= 0)
         {

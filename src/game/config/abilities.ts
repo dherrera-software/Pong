@@ -37,13 +37,23 @@ export const CPU_PADDLE_LABELS: Record<CpuPaddleChoice, string> = {
 };
 
 export const ABILITIES = {
+    ORANGE: {
+        /** Hadoukyu: cambio de angulo aleatorio: +10 / -10 grados. */
+        HADOUKYU_ANGLE_BOOST: Math.PI / 18,
+        /** Hadoukyu: reduccion de velocidad pasiva del rival al devolver. */
+        HADOUKYU_RIVAL_PADDLE_SLOWDOWN: 0.25
+    },
+    BROWN: {
+        /** Tsubame Gaeshi: buff de velocidad al cancelar el rebote en pared (+20%). */
+        TSUBAME_SPEED_BOOST: 0.20
+    },
     ICE: {
         /** NÃºmero de cristales siempre activos en cancha */
-        CRYSTAL_COUNT: 7,
-        /** World of Ice de la paleta blanca: cristales en cancha (la celeste mantiene 7). */
+        CRYSTAL_COUNT: 6,
+        /** World of Ice de la paleta blanca: cristales en cancha (la celeste mantiene 6). */
         CRYSTAL_COUNT_WHITE: 4,
         /** Radio de colisi�n del cristal (px). */
-        CRYSTAL_RADIUS: 15,
+        CRYSTAL_RADIUS: 10,
         /** Tiempo que el rival permanece congelado (ms) */
         FREEZE_DURATION_MS: 1000,
         /** Tiempo de retraso para regenerar los cristales tras romperse todos (ms) */
@@ -158,18 +168,22 @@ export const ABILITIES = {
         DUPLICATE_COLOR: 0x9aa3ad
     },
     GOLD: {
-        /** Star Bible: +20% velocidad pasiva de la paleta dorada. */
-        PADDLE_SPEED_BOOST_STAR_BIBLE: 0.20,
+        /** Star Bible: +30% velocidad pasiva de la paleta dorada. */
+        PADDLE_SPEED_BOOST_STAR_BIBLE: 0.30,
         /** Star Bible: +30% velocidad en tiros normales (sin Entaku Shot). */
         SHOT_SPEED_BOOST_STAR_BIBLE: 0.30,
+        /** Entaku Shot: X de activacion anticipada; P1 avanza hacia la derecha. */
+        ENTAKU_ACTIVATION_X_P1: 300,
+        /** Entaku Shot: X de activacion anticipada; P2 avanza hacia la izquierda. */
+        ENTAKU_ACTIVATION_X_P2: 500,
         /** Radio (px) del bucle de Entaku Shot (misma geometría que Habu). */
         ENTAKU_LOOP_RADIUS: 62,
         /** Fuerza del bucle (>1 genera lazos; 2.0 da bucles amplios y redondos). */
-        ENTAKU_LOOP_STRENGTH: 2.0,
+        ENTAKU_LOOP_STRENGTH: 1.5,
         /** Incremento de velocidad media al activar Entaku Shot. */
-        ENTAKU_SPEED_BOOST: 0,
+        ENTAKU_SPEED_BOOST: 5.0,
         /** Velocidad media máxima hacia el rival mientras Entaku Shot está activo. */
-        ENTAKU_MAX_FORWARD_SPEED: 480,
+        ENTAKU_MAX_FORWARD_SPEED: 960,
         /** Velocidad máxima permitida mientras Entaku Shot está activo. */
         ENTAKU_MAX_VELOCITY: 1600,
         /** Puntos máximos de la estela dorada/naranja. */
@@ -232,13 +246,13 @@ export const ABILITIES = {
         PADDLE_SPEED_BOOST: 0.20,
         /** Semigod: +30% velocidad en tiros normales (como Star Bible). */
         SHOT_SPEED_BOOST: 0.30,
-        /** Yips: segundos para invertir controles del rival. */
-        YIPS_INVERT_AFTER_MS: 10000,
-        /** Yips: segundos para activar parpadeo de pantalla al golpear. */
-        YIPS_BLINK_AFTER_MS: 20000,
-        /** Yips: segundos para apagar m�sica y SFX. */
-        YIPS_SILENCE_AFTER_MS: 30000,
+        /** Yips: milisegundos para invertir controles del rival. */
+        YIPS_INVERT_AFTER_MS: 40000,
+        /** Yips: milisegundos para activar parpadeo de pantalla al golpear. */
+        YIPS_BLINK_AFTER_MS: 0,
+        /** Yips: milisegundos para apagar m�sica y SFX. */
+        YIPS_SILENCE_AFTER_MS: 20000,
         /** Yips: duraci�n del parpadeo tipo ojo (ms). */
-        YIPS_BLINK_DURATION_MS: 650
+        YIPS_BLINK_DURATION_MS: 700
     }
 };

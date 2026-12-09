@@ -2,8 +2,6 @@ import type { GameScene } from './scene-api';
 import type { BallPhysics } from './ball-physics';
 import type { AbilityController } from './ability-controller';
 import type { TezukaController } from './tezuka-controller';
-import { ABILITIES } from '../../config/abilities';
-import { getWhiteHiddenIcePlayer } from './ice-ownership';
 import {
     COLORS,
     COUNTDOWN_DURATION_MS,
@@ -75,23 +73,8 @@ export class MatchController
             this.abilities.applyWhitePaddleAbility(initialAbility);
         }
 
-        // Si World of Ice estaba activo, regenerar los cristales para la nueva ronda
-        if (s.iceAbilities.isEnabled())
-        {
-            // La paleta blanca juega con 4 cristales; la celeste mantiene 7.
-            const crystalCount = getWhiteHiddenIcePlayer(s) !== null
-                ? ABILITIES.ICE.CRYSTAL_COUNT_WHITE
-                : ABILITIES.ICE.CRYSTAL_COUNT;
-            s.iceAbilities.ensureCrystals(
-                s.ball.x,
-                s.ball.y,
-                s.leftPaddle.x,
-                s.leftPaddle.y,
-                s.rightPaddle.x,
-                s.rightPaddle.y,
-                crystalCount
-            );
-        }
+        // World of Ice no rellena al iniciar punto; se genera en golpes del
+        // rival pasada la mitad, conservando cristales existentes.
 
         s.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
         s.ball.setVisible(true);

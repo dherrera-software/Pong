@@ -8,7 +8,7 @@ export interface BrownAbilitiesState {
     disappearingServeArmedOwner: 1 | 2 | null;
     disappearingServeActive: boolean;
     disappearingServeOwner: 1 | 2 | null;
-    // Tsubame Gaeshi (Tannhauser-like wall slide, sin buff de velocidad)
+    // Tsubame Gaeshi (wall slide sin rebote vertical; +20% velocidad)
     tsubameActive: boolean;
     tsubameOwner: 1 | 2 | null;
     // Hakugei

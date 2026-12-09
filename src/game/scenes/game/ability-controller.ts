@@ -1,4 +1,4 @@
-import { ABILITIES, CPU_PADDLE_CHOICES } from '../../config/abilities';
+import { CPU_PADDLE_CHOICES } from '../../config/abilities';
 import type { CpuPaddleChoice } from '../../types';
 import { updateRightTouchPaddleLabel } from '../../ui/touch-controls';
 import { getCyanIcePlayer } from './ice-ownership';
@@ -78,14 +78,6 @@ export class AbilityController
                 s.paddleSkinP1 = 'cyan';
                 s.paddleKiAuraP1.setSkin('cyan');
                 console.log('[Ice] World of Ice activada por paleta celeste (jugador 1)');
-                s.iceAbilities.ensureCrystals(
-                    s.ball.x,
-                    s.ball.y,
-                    s.leftPaddle.x,
-                    s.leftPaddle.y,
-                    s.rightPaddle.x,
-                    s.rightPaddle.y
-                );
                 break;
             case 'yellow':
                 s.yellow.setEnabled(true, 1);
@@ -409,16 +401,8 @@ export class AbilityController
                 s.icePlayer = whitePlayer;
                 s.iceAbilities.setEnabled(true);
                 console.log(`[Ice] World of Ice activada por paleta blanca (jugador ${whitePlayer})`);
-                // La paleta blanca juega con menos cristales que la celeste.
-                s.iceAbilities.ensureCrystals(
-                    s.ball.x,
-                    s.ball.y,
-                    s.leftPaddle.x,
-                    s.leftPaddle.y,
-                    s.rightPaddle.x,
-                    s.rightPaddle.y,
-                    ABILITIES.ICE.CRYSTAL_COUNT_WHITE
-                );
+                // La paleta blanca juega con menos cristales que la celeste;
+                // se rellenan en golpes del rival pasada la mitad.
                 break;
 
             default:

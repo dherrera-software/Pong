@@ -4,18 +4,17 @@ import {
     BALL_MAX_SPEED,
     BALL_RADIUS,
     GAME_HEIGHT,
-    GAME_WIDTH,
     SUDDEN_DEATH_MAX_SPEED
 } from '../../config/gameplay';
 
 /**
  * Controlador de "Entaku Shot" y Star Bible (paleta dorada).
  *
- * - Star Bible: +20% pasivo a la velocidad de la paleta (aplicado en InputController)
+ * - Star Bible: +30% pasivo a la velocidad de la paleta (aplicado en InputController)
  *   y +30% de velocidad a los tiros normales de la paleta dorada.
  * - Entaku Shot: se arma en golpes de peloteo (no en saque);
- *   al rebotar contra la pared superior o inferior habiendo cruzado la mitad
- *   del campo, describe bucles estilo Habu hacia el rival con estela dorada/naranja.
+ *   al rebotar contra la pared superior o inferior pasando el umbral
+ *   anticipado de mitad, describe bucles estilo Habu con estela dorada/naranja.
  */
 export class EntakuController
 {
@@ -71,9 +70,9 @@ export class EntakuController
         if (s.entakuAbilities.isEntakuArmed()) {
             const owner = s.entakuAbilities.getEntakuOwner();
             const pastMidfield = owner === 1
-                ? s.ball.x >= GAME_WIDTH / 2
+                ? s.ball.x >= ABILITIES.GOLD.ENTAKU_ACTIVATION_X_P1
                 : owner === 2
-                    ? s.ball.x <= GAME_WIDTH / 2
+                    ? s.ball.x <= ABILITIES.GOLD.ENTAKU_ACTIVATION_X_P2
                     : false;
             if (!pastMidfield) {
                 return;

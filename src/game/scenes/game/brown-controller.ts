@@ -1,10 +1,11 @@
 ﻿import type { GameScene } from './scene-api';
 import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH } from '../../config/gameplay';
+import { ABILITIES } from '../../config/abilities';
 
 /**
  * Controlador de habilidades de la paleta marrón:
  * - Disappearing Serve: oculta la bola 0.5s durante el saque.
- * - Tsubame Gaeshi: al rebotar en pared, la bola sigue horizontal (sin rebote vertical).
+ * - Tsubame Gaeshi: al rebotar en pared pasada la mitad, sigue horizontal (+20% velocidad).
  * - Hakugei: curva forzada a pared, cruce al lado opuesto y salida en ángulo contrario.
  */
 export class BrownController {
@@ -96,7 +97,7 @@ export class BrownController {
         this.updateHakugei(delta);
     }
 
-    /** Tsubame Gaeshi: en pared, continúa horizontal (sin rebote vertical, sin buff). */
+    /** Tsubame Gaeshi: en pared, continúa horizontal (sin rebote vertical); +20% velocidad. */
     public applyTsubameWallSlide(body: Phaser.Physics.Arcade.Body): boolean {
         const s = this.scene;
         if (!s.brownAbilities.isTsubameActive()) return false;
@@ -106,18 +107,20 @@ export class BrownController {
         const forwardSign: 1 | -1 = owner === 1 ? 1 : -1;
         const crossedCenter = (s.ball.x - (GAME_WIDTH / 2)) * forwardSign >= 0;
         if (!crossedCenter) {
-            s.brownAbilities.endTsubame();
+            // Puede haber rebotado antes del centro. No cancelar: Tsubame sigue
+            // pendiente para una pared posterior que sí esté pasada la mitad.
             return false;
         }
 
-        // Mantiene X, anula rebote vertical: sigue horizontal.
-        body.setVelocityY(0);
-        // Mantener velocidad horizontal actual; si es 0, empujar hacia el rival.
-        if (Math.abs(body.velocity.x) < 1) {
-            const owner = s.brownAbilities.getTsubameOwner();
-            const dir = owner === 1 ? 1 : -1;
-            body.setVelocityX(Math.max(200, Math.abs(s.currentBallSpeed)) * dir);
+        // Anula rebote vertical; mantiene el sentido horizontal (o empuja hacia
+        // el rival si es 0) y aplica el buff de velocidad de Tsubame Gaeshi.
+        let vx = body.velocity.x;
+        if (Math.abs(vx) < 1) {
+            vx = Math.max(200, Math.abs(s.currentBallSpeed)) * forwardSign;
         }
+        const speedMultiplier = 1 + ABILITIES.BROWN.TSUBAME_SPEED_BOOST;
+        body.setVelocityX(vx * speedMultiplier);
+        body.setVelocityY(0);
         s.brownAbilities.endTsubame();
         return true;
     }
@@ -144,7 +147,10 @@ export class BrownController {
         return this.predictWallImpactX(ballX, ballY, vx, vy) !== null;
     }
 
-    /** True si el impacto contra la pared ocurre ya cruzada la línea del centro. */
+    /**
+     * True si algún impacto contra la pared superior/inferior ocurre pasada
+     * la mitad del campo. Revisa rebotes previos antes de salir por los lados.
+     */
     public willHitWallAfterCenter(
         ballX: number,
         ballY: number,
@@ -152,9 +158,50 @@ export class BrownController {
         vy: number,
         forwardSign: 1 | -1
     ): boolean {
-        const xAtWall = this.predictWallImpactX(ballX, ballY, vx, vy);
-        if (xAtWall === null) return false;
-        return forwardSign === 1 ? xAtWall > GAME_WIDTH / 2 : xAtWall < GAME_WIDTH / 2;
+        const epsilon = 0.01;
+        if (Math.abs(vy) < epsilon) return false;
+
+        const topWall = BALL_RADIUS;
+        const bottomWall = GAME_HEIGHT - BALL_RADIUS;
+        const leftWall = BALL_RADIUS;
+        const rightWall = GAME_WIDTH - BALL_RADIUS;
+        const centerX = GAME_WIDTH / 2;
+        let x = ballX;
+        let y = ballY;
+        let verticalVelocity = vy;
+        const horizontalVelocity = vx;
+
+        // Límite de seguridad; normalmente se sale antes por una pared lateral.
+        for (let bounce = 0; bounce < 32; bounce++) {
+            const goingUp = verticalVelocity < 0;
+            const yTarget = goingUp ? topWall : bottomWall;
+            const dy = yTarget - y;
+            const timeToWall = dy / verticalVelocity;
+            if (timeToWall <= 0) return false;
+
+            let timeToSide = Infinity;
+            if (horizontalVelocity > epsilon) {
+                timeToSide = (rightWall - x) / horizontalVelocity;
+            } else if (horizontalVelocity < -epsilon) {
+                timeToSide = (leftWall - x) / horizontalVelocity;
+            }
+
+            if (timeToSide >= 0 && timeToSide <= timeToWall) return false;
+
+            const xAtWall = x + (horizontalVelocity * timeToWall);
+            if (xAtWall <= leftWall || xAtWall >= rightWall) return false;
+
+            const pastCenter = forwardSign === 1 ? xAtWall > centerX : xAtWall < centerX;
+            if (pastCenter) return true;
+
+            // Rebote previo en pared: revertir solo la vertical y seguir
+            // buscando otra pared posterior que esté pasada la mitad.
+            x = xAtWall;
+            y = yTarget;
+            verticalVelocity = -verticalVelocity;
+        }
+
+        return false;
     }
 
     /**

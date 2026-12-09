@@ -1,7 +1,7 @@
 import { Math as PhaserMath } from 'phaser';
 import type { GameScene } from './scene-api';
 import type { AbilityController } from './ability-controller';
-import { getNaturalIceOwner } from './ice-ownership';
+import { getCyanIcePlayer, getNaturalIceOwner, getWhiteHiddenIcePlayer } from './ice-ownership';
 import {
     BALL_BASE_SPEED,
     BALL_MAX_SPEED,
@@ -37,6 +37,7 @@ export class BallPhysics
     private hadoukyuBoostPct = 0;
     private hadoukyuOwner: 1 | 2 | null = null;
     private hadoukyuLaunchedSpeed = 0;
+    private hadoukyuShotActive = false;
     /** Rai Shot (negra): boost activo para reducirlo al devolver. */
     private raiShotBoostPct = 0;
     private raiShotOwner: 1 | 2 | null = null;
@@ -109,7 +110,7 @@ export class BallPhysics
             {
                 this.opponentWallBounce = true;
             }
-            // Tsubame Gaeshi no rebota ni gana velocidad: no cuenta como rebote.
+            // Tsubame Gaeshi no rebota en pared; +20% velocidad; no cuenta como rebote.
             if (!tsubameSlide)
             {
                 this.registerBounce();
@@ -146,7 +147,7 @@ export class BallPhysics
             {
                 this.opponentWallBounce = true;
             }
-            // Tsubame Gaeshi no rebota ni gana velocidad: no cuenta como rebote.
+            // Tsubame Gaeshi no rebota en pared; +20% velocidad; no cuenta como rebote.
             if (!tsubameSlide)
             {
                 this.registerBounce();
@@ -398,19 +399,22 @@ export class BallPhysics
             const centerFactor = 1 - Math.abs(relativeImpact); // 1 centro, 0 bordes
             this.hadoukyuBoostPct = 1.08 * centerFactor; // maximo 108% en el centro (guino anime)
             this.hadoukyuOwner = player;
+            this.hadoukyuShotActive = true;
             hitSpeed = s.currentBallSpeed * (1 + this.hadoukyuBoostPct);
             this.hadoukyuLaunchedSpeed = hitSpeed;
-        } else if (this.hadoukyuBoostPct > 0 && this.hadoukyuOwner !== player) {
+        } else if (this.hadoukyuShotActive && this.hadoukyuOwner !== null && this.hadoukyuOwner !== player) {
             // El oponente devuelve a la mitad de la velocidad total con que fue lanzada.
             hitSpeed = Math.max(BALL_BASE_SPEED * 0.6, this.hadoukyuLaunchedSpeed * 0.5);
             this.hadoukyuBoostPct = 0;
             this.hadoukyuOwner = null;
             this.hadoukyuLaunchedSpeed = 0;
-        } else if (this.hadoukyuBoostPct > 0 && this.hadoukyuOwner === player) {
+            this.hadoukyuShotActive = false;
+        } else if (this.hadoukyuShotActive && this.hadoukyuOwner === player) {
             // Mismo dueño golpea de nuevo: no acumula, reinicia.
             this.hadoukyuBoostPct = 0;
             this.hadoukyuOwner = null;
             this.hadoukyuLaunchedSpeed = 0;
+            this.hadoukyuShotActive = false;
         }
 
         // El golpe siempre usa la física normal de la paleta. Tannhäuser se
@@ -452,8 +456,8 @@ export class BallPhysics
                 const predictedVy = Math.sin(predictedAngle) * hitSpeed;
                 const predictedX = direction === 1 ? paddle.x + ((PADDLE_WIDTH / 2) + BALL_RADIUS + 1) : paddle.x - ((PADDLE_WIDTH / 2) + BALL_RADIUS + 1);
                 const predictedY = s.ball.y;
-                // Tsubame solo si la pared se golpea habiendo cruzado el centro;
-                // Hakugei solo si la bola no golpeará ninguna pared en el campo.
+                // Tsubame si alguna pared se golpea habiendo cruzado el centro,
+                // incluso tras rebotes previos; Hakugei solo si no golpeará ninguna pared.
                 const willHit = s.brown.willHitWall(predictedX, predictedY, predictedVx, predictedVy);
                 const wallAfterCenter = s.brown.willHitWallAfterCenter(predictedX, predictedY, predictedVx, predictedVy, direction);
                 if (wallAfterCenter) brownTsubamePlanned = true;
@@ -545,7 +549,7 @@ export class BallPhysics
             }
         }
 
-        // Blue: Semigod (+30% tiro) + Yips (parpadeo al golpear tras 20s).
+        // Blue: Semigod (+30% tiro) + Yips (parpadeo al golpear).
         const isBlueHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'blue'
             && s.blueAbilities.isBluePlayer(player);
         if (isBlueHitter)
@@ -554,7 +558,14 @@ export class BallPhysics
             s.blue.onBluePaddleHit();
         }
 
-        const angle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
+        const baseAngle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
+        const hadoukyuAngleOffset = isOrangeHitter
+            ? PhaserMath.FloatBetween(
+                -ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST,
+                ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST
+            )
+            : 0;
+        const angle = baseAngle + hadoukyuAngleOffset;
         body.setVelocity(
             Math.cos(angle) * hitSpeed * direction,
             Math.sin(angle) * hitSpeed
@@ -695,6 +706,28 @@ export class BallPhysics
         {
             this.abilities.onRivalPaddleHit();
         }
+
+        // World of Ice: cada golpe del rival pasada la mitad rellena solo los
+        // cristales que faltan; no recrea los existentes ni relaja distancias.
+        // Importante: evaluar DESPUES de onRivalPaddleHit para no generar
+        // cristales si World of Ice blanca acaba de terminar / shatter.
+        const cyanIcePlayer = getCyanIcePlayer(s);
+        const whiteHiddenIcePlayer = getWhiteHiddenIcePlayer(s);
+        const iceOwner = cyanIcePlayer ?? whiteHiddenIcePlayer ?? s.icePlayer;
+        const crystalCount = whiteHiddenIcePlayer !== null && cyanIcePlayer === null
+            ? ABILITIES.ICE.CRYSTAL_COUNT_WHITE
+            : ABILITIES.ICE.CRYSTAL_COUNT;
+        s.iceAbilities.ensureCrystalsOnRivalHit(
+            player,
+            iceOwner,
+            s.ball.x,
+            s.ball.y,
+            s.leftPaddle.x,
+            s.leftPaddle.y,
+            s.rightPaddle.x,
+            s.rightPaddle.y,
+            crystalCount
+        );
 
         // 3. Efectos visuales del rebote
         const sparkColor = direction === 1 ? COLORS.player1 : COLORS.player2;
@@ -878,6 +911,7 @@ export class BallPhysics
         this.hadoukyuBoostPct = 0;
         this.hadoukyuOwner = null;
         this.hadoukyuLaunchedSpeed = 0;
+        this.hadoukyuShotActive = false;
         this.raiShotBoostPct = 0;
         this.raiShotOwner = null;
         this.phantomAnimating = false;
@@ -1010,6 +1044,14 @@ export class BallPhysics
         s.currentBallSpeed = boosted;
     }
 
+    /** Multiplicador de velocidad de paleta por Hadoukyū; la rival baja al devolver. */
+    public getHadoukyuPaddleSpeedMultiplier(player: 1 | 2): number
+    {
+        if (!this.hadoukyuShotActive) return 1;
+        if (this.hadoukyuOwner === null || this.hadoukyuOwner === player) return 1;
+        return 1 - ABILITIES.ORANGE.HADOUKYU_RIVAL_PADDLE_SLOWDOWN;
+    }
+
     public stopBall (): void
     {
         const s = this.scene;
@@ -1017,6 +1059,10 @@ export class BallPhysics
         body.setVelocity(0, 0);
         this.pinkTrajectory.cancel();
         this.opponentWallBounce = false;
+        this.hadoukyuBoostPct = 0;
+        this.hadoukyuOwner = null;
+        this.hadoukyuLaunchedSpeed = 0;
+        this.hadoukyuShotActive = false;
     }
 
     /** Efectos impresos en la bola (para Higuma Otoshi de la paleta marron). */

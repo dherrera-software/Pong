@@ -1,5 +1,60 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## SC-01 + Cloudflare Worker: Wrangler pinned + deploy script (2026-12-09)
+
+- `wrangler@4.172.1` devDependency; `pnpm-lock.yaml`; `deploy:cf` `npx`→`pnpm exec` + `--project-name pong-4lf`; añade `deploy:worker` alternativo para `proxy/cloudflare-worker/wrangler.toml`.
+- Wrangler verified `4.172.1`, `engines.node >=22.12.0`; repo GitHub Pages Node20 unchanged. pnpm `10.31.0`. No `npx wrangler`.
+- `pnpm audit`, `pnpm audit signatures`, `pnpm install --frozen-lockfile`, `pnpm exec tsc`, build, proxy/PENT tests. `wrangler deploy --dry-run` bundles `worker.mjs` + bindings, no actual deploy.
+- **Cloudflare no conectado:** `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, project, `routes` / public hostname no configurados; `CLOUDFLARE_API_TOKEN=not set`, `CLOUDFLARE_ACCOUNT_ID=not set`. No secrets. No Playwright.
+- PENT-02 + PENT-03 still pending actual Cloudflare + response header + iframe verification. SC-01 repo-side ready.
+
+## PENT-05: `clampVolume(NaN)` (2026-12-09)
+
+- `clampVolume`: `if (Number.isNaN(value)) return 0;`; `NaN→0`, `Infinity→100`, `-Infinity→0`, `Math.round`, clamp `0..100`; ordinary values unchanged.
+- `setMusicVolume(NaN)`, `setSfxVolume(NaN)` verificados Vite SSR: memoria + JSON `0`, no `NaN`, no `null`. `loadAudioSettings`, `saveAudioSettings`, `applyMusicVolume`, `playMusic`, `playSfx`, `NavigationController`, `VOLUME_STEP` revisados.
+- `tests/clamp-volume-pent05.test.js`, Node `node --test`, **4 tests**; cubre `NaN`, `Infinity`, `-Infinity`, `0`, `100`, `50`, `50.4`, `50.5`, `-1`, `101`, `-50.4`, JSON `null`. No Playwright.
+- `README`, `docs/PENTEST_REPORT`, PENT-05 marcado corregido. No explotación remota. SC-01 no aplicado.
+
+## PENT-04: query strings Content-Type regression (2026-12-09)
+
+- PENT-01 hardening `_capture-server.js` ya usa `URL.pathname`, query separada, `filePath` final, recalc `ext`, `Content-Type`, `Content-Length`, SPA fallback correcto.
+- Nueva `tests/capture-server-pent04.test.js`, Node `node --test`, **14 tests**; no Playwright.
+- Cubre `/`, `/?x=1`, `/?touch`, `/index.html?x`, `/index.html?x=1`, `/index.html?touch`, `/styles/base.css?x=1`, `/styles/base.css?x=1...`, `/nonexistent`, `/nonexistent?x=1`, `/nonexistent.css`, `/nonexistent.css?x=1`, `/assets/logo.png?x=1`, HTML/CSS/PNG Content-Type, `Content-Length`, fallback.
+- PENT-04 marcado corregido. **No producción.**
+
+## PENT-03: proxy headers hardening (2026-12-09)
+
+- `proxy/cloudflare-worker` añade `X-Content-Type-Options: nosniff`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, `Cross-Origin-Opener-Policy: same-origin`, `Referrer-Policy: no-referrer`.
+- Incluye PENT-02 `X-Frame-Options`, `frame-ancestors`. No `X-XSS-Protection`, `COEP`, `CORP`, `HSTS includeSubDomains`. No desactivar `fullscreen`, `autoplay`, `gamepad`, wake lock.
+- `nosniff` requiere Content-Type correcto; verificar audio/fonts/JS/CSS/images/woff2; `fullscreen`, `screen.orientation`, `audio`, `gamepad`. COOP `same-origin`.
+- `public/_headers` ya tiene protecciones; efectivo Cloudflare Pages, no GitHub Pages.
+- Verificación repo **10 tests Node**, `node --check`, `tsc`, build. Playwright no ejecutado; proxy no desplegado; PENT-03 pendiente verificar headers reales + regresión. **No PENT-03 production.**
+
+## PENT-02: proxy reverse proxy patch preparado (2026-12-09)
+
+- `proxy/cloudflare-worker/worker.mjs`: Cloudflare Worker reverse proxy GitHub Pages + `X-Frame-Options: DENY` + `Content-Security-Policy: frame-ancestors 'none'`; preserva CSP existente (`append`); `X-Frame-Options` reemplazado; query/method/body; `ORIGIN_URL`, `ORIGIN_BASE_PATH`; `ORIGIN_URL=https://dherrera-software.github.io`, `ORIGIN_BASE_PATH=/Pong`.
+- `wrangler.toml`, `README`, `worker.test.mjs`. **Patch opcional no aplicado a producción GitHub Pages.**
+- Verificación `node --check`, **9 tests Node**, `tsc`, build; no Playwright; no Cloudflare deploy; PENT-02 pendiente hasta verificar response headers + iframe en proxy real.
+- No JS frame-busting. No PENT-03.
+
+## PENT-01: hardening `tests/_capture-server.js` (2026-12-09)
+
+- Reemplaza `decodeURI`, `fs.exists`, `path.join`, `createReadStream` sin recuperación por `URL`, `decodeURIComponent`, `realpath`, `path.resolve`, `stat.isFile`, containment `root + sep`, `try/catch`, stream `error`, `400/403/404/500`, query separada, `Content-Type`, `Content-Length`, `nosniff`, SPA fallback correcto y `mimeMap` `.woff2`.
+- `server` permanece vivo ante URL malformada, `URIError`, `EISDIR`, `EACCES`, `ENOENT`, stream/filesystem, directorios y requests inválidas; no `process.exit` por request.
+- Rechaza `..`, `\`, NUL, rutas Windows, escape; valida `realpath` destino real / symlinks; rechaza symlinks hacia fuera; no fallback para prohibidos.
+- `Content-Type` desde `filePath` final; query `?x`, `/`, `/index.html`, `/styles/base.css`, `/nonexistent`, `/nonexistent.css`; `GET` / `HEAD`.
+- Soporta `.woff`, `.woff2`, `.json`, `.wasm`, `.webp`, `.avif`, `.mp3`, `.wav`, `.mjs`, `.otf`, `.ttf`, etc.
+- Verificación: `node --check`, `pnpm exec tsc --noEmit`, `pnpm build-nolog`, test Node custom + vivo; **Playwright no ejecutado**.
+- `docs/PENTEST_REPORT.md` PENT-01 marcado corregido. **No producción.**
+
+## Controles táctiles móvil: reducir flechas in-game (2026-12-09)
+
+- **Tamaño:** `.touch-zone .touch-arrow-btn` aplica `scale: 0.75`, dejando las flechas arriba/abajo de paleta al **3/4** del tamaño actual. Un botón `W × H` renderiza `0.75W × 0.75H`; el icono SVG interior escala proporcionalmente. El D-pad de elección de paleta, navegación y controles de escritorio no cambian.
+- **1 Player:** no hay override especial. `.touch-zone--selector` (right zone en `mode === 'cpu'`) hereda `scale: 0.75`; los botones derechos (`#game-btn-p2-up` / `#game-btn-p2-down`) tienen el mismo tamaño que los demás.
+- **Ejemplo medido:** móvil 1P `844×390`, escala `1`, P1 arriba/abajo pasan de ~`134.0 × 141.3 px` a ~`100.5 × 106.0 px`.
+- **Archivo:** `public/styles/touch-game.css`.
+- **Verificación:** typecheck; build. No se ejecuta Playwright para esta rectificación por indicación del usuario.
+
 ## Fix World of Ice blanca: no generar cristales antes de shatter (2026-12-08)
 
 - **Síntoma:** con paleta blanca, al tocar paleta rival los cristales se generaban y rompían en el mismo evento.

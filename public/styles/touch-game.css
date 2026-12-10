@@ -305,4 +305,9 @@
     color: #3fbf7a;
 }
 
+/* Controles de paleta in-game (móvil), incluido 1 Player: 3/4 del tamaño actual. */
+.touch-zone .touch-arrow-btn {
+    scale: 0.75;
+}
+
 

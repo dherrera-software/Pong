@@ -17,6 +17,9 @@ const STORAGE_KEY = 'pong.audio-settings.v1';
 
 export function clampVolume (value: number): number
 {
+    // NaN no puede llegar a Phaser ni serializarse como `null`; devolver `0`.
+    if (Number.isNaN(value)) return 0;
+
     return Math.min(100, Math.max(0, Math.round(value)));
 }
 

@@ -1,0 +1,12 @@
+name = "pong-frame-protection"
+main = "worker.mjs"
+compatibility_date = "2024-01-01"
+
+# Put your proxied domain route here; no domain is invented by this repo.
+# routes = [
+#   { pattern = "pong.example.com/*", zone_name = "example.com" }
+# ]
+
+[vars]
+ORIGIN_URL = "https://dherrera-software.github.io"
+ORIGIN_BASE_PATH = "/Pong"

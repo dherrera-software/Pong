@@ -8,6 +8,10 @@ export interface BlackAbilitiesState {
     kaWeakenedPlayer: 1 | 2 | null;
     /** Ka: timestamp hasta cuando dura el debilitamiento. */
     kaWeakenedUntil: number;
+    /** Ka: tiro ígneo activo mientras la bola viaja tras un golpe Ka. */
+    kaShotActive: boolean;
+    /** Ka: signo alternado del angulo (+1/-1) para dificultar la lectura. */
+    kaAngleSign: 1 | -1;
     /** Rai: dirección del último toque detectado. */
     raiLastTapDir: -1 | 1 | null;
     /** Rai: timestamp del último toque detectado. */
@@ -56,6 +60,8 @@ export class BlackAbilitiesManager {
             blackPlayer: null,
             kaWeakenedPlayer: null,
             kaWeakenedUntil: 0,
+            kaShotActive: false,
+            kaAngleSign: 1,
             raiLastTapDir: null,
             raiLastTapTime: 0,
             raiShotArmedUntil: 0,
@@ -70,6 +76,7 @@ export class BlackAbilitiesManager {
     public resetRound(): void {
         this.state.kaWeakenedPlayer = null;
         this.state.kaWeakenedUntil = 0;
+        this.state.kaShotActive = false;
         this.state.raiLastTapDir = null;
         this.state.raiLastTapTime = 0;
         this.state.raiShotArmedUntil = 0;
@@ -115,6 +122,25 @@ export class BlackAbilitiesManager {
     public endKaWeaken(): void {
         this.state.kaWeakenedPlayer = null;
         this.state.kaWeakenedUntil = 0;
+    }
+
+    public beginKaShot(): void {
+        this.state.kaShotActive = true;
+    }
+
+    public endKaShot(): void {
+        this.state.kaShotActive = false;
+    }
+
+    public isKaShotActive(): boolean {
+        return this.state.enabled && this.state.kaShotActive;
+    }
+
+    /** Devuelve el signo actual del angulo Ka y lo alterna para el siguiente disparo. */
+    public consumeKaAngleSign(): 1 | -1 {
+        const sign = this.state.kaAngleSign;
+        this.state.kaAngleSign = sign === 1 ? -1 : 1;
+        return sign;
     }
 
     public isKaWeakened(player: 1 | 2, nowMs: number): boolean {

@@ -1,5 +1,32 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta negra: visualización curva de Rai y trayectoria de rayo (2026-12-17)
+
+- **Ka en llamas (`src/game/effects/ka-fire.ts`):** cada vez que se activa Ka en un golpe normal de la paleta negra (`!isServeHit && !triggeredRaiShot`), la bola se enciende en fuego con estallido inicial (`playIgnite`), corona ígnea parpadeante, lenguas de fuego curvas hacia atrás, estela de partículas (núcleo amarillo → naranja → rojo) y brasas. Se apaga al devolver el rival, en saque, fin de partido o cambio de paleta.
+  - **Archivos:** `src/game/effects/ka-fire.ts`, `src/game/logic/black-abilities.ts`, `src/game/scenes/game/scene-api.ts`, `src/game/scenes/Game.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/ability-controller.ts`.
+
+
+- **Arcos de Rai curvos (`src/game/effects/rai-lightning.ts`):** se reemplazó el ruido aleatorio por vértice (que generaba puntas en los bordes de las cintas) por una ondulación armónica suave sobre curvas Bézier cúbicas con perfil redondeado (`sin^0.72`), manteniendo las 3 pasadas aditivas (`0x1f4fff`, `0x35e9ff`, `0xffffff`).
+- **Trayectoria curva del Rai Shot (`src/game/scenes/game/rai-controller.ts`):** se sustituyó el cambio brusco de dirección vertical (`raiFlipMs >= 85` con `±1`) por una onda armónica continua (`Math.cos(raiWaveAngle)`, `RAI_WAVE_OMEGA = Math.PI / 0.095`), haciendo que cada cresta y valle sea una curva fluida sin puntas y con rebote suave en bordes.
+- **Estela visual tipo rayo:** se eliminó el estampado repetido de remolinos de paleta sobre la bola; ahora la trayectoria registra `trailPoints` suavizados con spline cuadrática de punto medio, 3 capas de plasma (azul/cian/blanco), dos filamentos eléctricos serpenteantes, bifurcaciones curvas tipo rayo y corona eléctrica en la bola.
+- **Archivos:** `src/game/effects/rai-lightning.ts` (473 líneas), `src/game/scenes/game/rai-controller.ts` (223 líneas).
+
+
+## Ka (paleta negra): activación por centro + desvío 15° alternado (2026-12-17)
+
+- **Activación:** Ka ya no se dispara en cualquier golpe de la paleta negra; solo se activa cuando el impacto es centrado (`Math.abs(relativeImpact) <= ABILITIES.BLACK.KA_CENTER_THRESHOLD`, default `0.22`).
+- **Efecto al activar:** mantiene boost de velocidad de Ka (+20%) y debilitación del rival, y además aplica un desvío angular de `ABILITIES.BLACK.KA_ANGLE_DEG` (15°) cuyo signo se alterna en cada activación (`BlackAbilitiesManager.consumeKaAngleSign()`) para dificultar la lectura/recepción.
+- **Consistencia:** Ka no se activa en saque ni cuando se dispara Rai Shot; el efecto de fuego (`ka-fire.ts`, trabajo en curso presente en el árbol) queda enganchado a `kaActivated` (centro) en `src/game/scenes/game/ball-physics.ts`.
+- **Config:** añadidos `KA_CENTER_THRESHOLD` y `KA_ANGLE_DEG` en `src/game/config/abilities.ts`.
+- **Verificación:** `pnpm run build-nolog` OK.
+
+## Fix Rai en 2 jugadores + auditoría de activación por lado (2026-12-17)
+
+- **Bug (2P, paleta negra, Rai):** en `src/game/scenes/Game.ts` los listeners de Rai para flechas estaban registrados como `keydown-ArrowUp/ArrowDown` (nombres no válidos en Phaser), por lo que el doble toque con flechas nunca disparaba `onRaiKey`. En 2 jugadores esto bloqueaba a P2 (flechas) y en 1P también bloqueaba activar Rai con flechas. Corregido a `keydown-UP/DOWN` (mismo patrón que la navegación de pausa).
+- **Efecto:** Rai (teletransporte + arm/shot) queda activable por ambos lados: P1 con `W/S` y P2 con `↑/↓` en 2P; en 1P siguen funcionando ambas teclas porque `onRaiKey` mapea a P1 cuando `mode === 'cpu'`.
+- **Auditoría lateral (habilidades):** revisados managers/constructores de black/red/purple/brown/gray/dark_green/blue/entaku/yellow + white random; todos habilitan por `skinP1/skinP2` en local o se habilitan explícitamente en `Game.create()` (Tezuka/ice). No se encontró otra activación manual con gating por lado; triggers pasivos (hit/serve/update) usan el `player`/owner calculado y son simétricos. Touch de Rai (`onRaiTap` -> `triggerRaiTeleport(player)`) ya era side-agnóstico.
+- **Verificación:** `pnpm run build-nolog` OK.
+
 ## SC-01 + Cloudflare Worker: Wrangler pinned + deploy script (2026-12-09)
 
 - `wrangler@4.172.1` devDependency; `pnpm-lock.yaml`; `deploy:cf` `npx`→`pnpm exec` + `--project-name pong-4lf`; añade `deploy:worker` alternativo para `proxy/cloudflare-worker/wrangler.toml`.

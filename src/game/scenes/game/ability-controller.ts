@@ -175,6 +175,7 @@ export class AbilityController
         s.gray.clearEffects();
         s.blackAbilities.resetStates();
         s.rai.clearEffects();
+        s.kaFire.clearEffects();
         s.darkGreenAbilities.resetStates();
         s.darkGreen.clearClones();
         s.blueAbilities.resetStates();

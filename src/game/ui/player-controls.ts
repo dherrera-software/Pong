@@ -1,4 +1,4 @@
-import { PLAYER_SPEED } from '../config/gameplay';
+import { PLAYER_MAX_SPEED, PLAYER_SPEED } from '../config/gameplay';
 
 export type GameKeys = Record<'W' | 'S' | 'UP' | 'DOWN', Phaser.Input.Keyboard.Key>;
 
@@ -22,7 +22,8 @@ export function updatePlayerPaddle (
     const body = paddle.body as Phaser.Physics.Arcade.Body;
     const direction = Number(down) - Number(up);
 
-    body.setVelocityY(direction * PLAYER_SPEED * speedMultiplier);
+    const speed = Math.min(PLAYER_MAX_SPEED, PLAYER_SPEED * speedMultiplier);
+    body.setVelocityY(direction * speed);
 }
 
 /**

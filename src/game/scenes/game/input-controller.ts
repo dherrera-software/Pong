@@ -1,6 +1,7 @@
 import type { GameScene } from './scene-api';
 import { combineInputs, updatePlayerPaddle } from '../../ui/player-controls';
 import { ABILITIES } from '../../config/abilities';
+import { MATCH_DURATION_MS, PLAYER_MAX_SPEED, PLAYER_SPEED } from '../../config/gameplay';
 
 /** Traducción de teclado + táctil a movimiento de paletas (incluye congelación/buffs/stun). */
 export class InputController
@@ -42,6 +43,11 @@ export class InputController
         const now = s.time.now;
         s.redAbilities.clearExpiredStun(now);
 
+        const timeProgress = s.isSuddenDeath
+            ? 1
+            : Math.min(1, Math.max(0, s.elapsedMs / MATCH_DURATION_MS));
+        const baseRamp = 1 + ((PLAYER_MAX_SPEED / PLAYER_SPEED) - 1) * timeProgress;
+
         const wonderBoost = s.isPinkWonderCastleBoostActive();
         const redBoostP1 = s.paddleSkinP1 === 'red' && s.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1;
         const redBoostP2 = s.paddleSkinP2 === 'red' && s.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1;
@@ -69,8 +75,8 @@ export class InputController
         const kaMultP2 = s.blackAbilities.getKaWeakenMultiplier(2, now);
         const hadoukyuSpeedP1 = s.getHadoukyuPaddleSpeedMultiplier(1);
         const hadoukyuSpeedP2 = s.getHadoukyuPaddleSpeedMultiplier(2);
-        const p1BoostBase = (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.3 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * darkGreenBoostP1 * blueBoostP1 * kaMultP1 * hadoukyuSpeedP1 * s.redAbilities.getOpponentSlowMultiplier(1);
-        const p2BoostBase = (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.3 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * darkGreenBoostP2 * blueBoostP2 * kaMultP2 * hadoukyuSpeedP2 * s.redAbilities.getOpponentSlowMultiplier(2);
+        const p1BoostBase = baseRamp * (wonderBoost && s.paddleSkinP1 === 'pink' ? 1.3 : 1) * redBoostP1 * grayBoostP1 * goldBoostP1 * darkGreenBoostP1 * blueBoostP1 * kaMultP1 * hadoukyuSpeedP1 * s.redAbilities.getOpponentSlowMultiplier(1);
+        const p2BoostBase = baseRamp * (wonderBoost && s.paddleSkinP2 === 'pink' ? 1.3 : 1) * redBoostP2 * grayBoostP2 * goldBoostP2 * darkGreenBoostP2 * blueBoostP2 * kaMultP2 * hadoukyuSpeedP2 * s.redAbilities.getOpponentSlowMultiplier(2);
 
         if (s.mode === 'cpu')
         {

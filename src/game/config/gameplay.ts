@@ -21,7 +21,8 @@ export const COLORS = {
 export const PADDLE_WIDTH = 14;
 export const PADDLE_HEIGHT = 110;
 export const PADDLE_MARGIN = 32;
-export const PLAYER_SPEED = 506; // +15% sobre 440
+export const PLAYER_SPEED = 500;
+export const PLAYER_MAX_SPEED = 700;
 
 export const BALL_RADIUS = 10;
 export const BALL_BASE_SPEED = 500;

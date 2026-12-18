@@ -60,6 +60,7 @@ import { PurpleController } from './game/purple-controller';
 import { BrownController } from './game/brown-controller';
 import { GrayController } from './game/gray-controller';
 import { RaiController } from './game/rai-controller';
+import { KaFireEffect } from '../effects/ka-fire';
 import { DarkGreenController } from './game/dark-green-controller';
 import { BlueController } from './game/blue-controller';
 
@@ -137,6 +138,7 @@ export class Game extends Scene
     public brown!: BrownController;
     public gray!: GrayController;
     public rai!: RaiController;
+    public kaFire!: KaFireEffect;
     public darkGreen!: DarkGreenController;
     public blue!: BlueController;
 
@@ -362,6 +364,7 @@ export class Game extends Scene
         this.brown = new BrownController(this.api);
         this.gray = new GrayController(this.api);
         this.rai = new RaiController(this.api);
+        this.kaFire = new KaFireEffect(this);
         this.darkGreen = new DarkGreenController(this.api);
         this.blue = new BlueController(this.api);
         this.entaku = new EntakuController(this.api);
@@ -430,8 +433,8 @@ export class Game extends Scene
         // (funciona en modo 1 Player y 2 Jugadores).
         this.input.keyboard!.on('keydown-W', () => this.onRaiKey(-1, 1));
         this.input.keyboard!.on('keydown-S', () => this.onRaiKey(1, 1));
-        this.input.keyboard!.on('keydown-ArrowUp', () => this.onRaiKey(-1, 2));
-        this.input.keyboard!.on('keydown-ArrowDown', () => this.onRaiKey(1, 2));
+        this.input.keyboard!.on('keydown-UP', () => this.onRaiKey(-1, 2));
+        this.input.keyboard!.on('keydown-DOWN', () => this.onRaiKey(1, 2));
 
         bindFullscreenKey(this);
 
@@ -530,8 +533,17 @@ export class Game extends Scene
         // â”€â”€ Gris: bolas fantasma de "Eighth Consciousness" â”€â”€
         this.gray.update(delta);
 
-        // â”€â€” Negro: Rai y efectos visuales de teletransporte â”€â€”
+        // ── Negro: Rai y efectos visuales de teletransporte ──
         this.rai.update(delta);
+        const ballBody = this.ball.body as Phaser.Physics.Arcade.Body;
+        this.kaFire.update(
+            delta,
+            this.blackAbilities.isKaShotActive() && this.ball.visible && !this.isServing && !this.isPaused && !this.isCountdown && !this.isGameOver,
+            this.ball.x,
+            this.ball.y,
+            ballBody.velocity.x,
+            ballBody.velocity.y
+        );
 
         // â”€â€” Verde oscuro: clones + Teni Muhō No Kiwami â”€â€”
         this.darkGreen.update(delta);
@@ -670,6 +682,7 @@ export class Game extends Scene
         this.yellow.destroy();
         this.gray.destroy();
         this.rai.destroy();
+        this.kaFire.destroy();
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -688,6 +701,7 @@ export class Game extends Scene
         this.yellow.destroy();
         this.gray.destroy();
         this.rai.destroy();
+        this.kaFire.destroy();
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -714,6 +728,7 @@ export class Game extends Scene
         this.red.clearBloodshotVisual();
         this.gray.clearEffects();
         this.rai.clearEffects();
+        this.kaFire.clearEffects();
         this.darkGreen.clearClones();
         this.blue.clearEffects();
         this.entaku.clearEffects();

@@ -29,6 +29,7 @@ import type { PurpleController } from './purple-controller';
 import type { BrownController } from './brown-controller';
 import type { GrayController } from './gray-controller';
 import type { RaiController } from './rai-controller';
+import type { KaFireEffect } from '../../effects/ka-fire';
 import type { DarkGreenController } from './dark-green-controller';
 import type { BlueController } from './blue-controller';
 
@@ -85,6 +86,7 @@ export interface GameScene extends Phaser.Scene
     brown: BrownController;
     gray: GrayController;
     rai: RaiController;
+    kaFire: KaFireEffect;
     darkGreen: DarkGreenController;
     blue: BlueController;
 

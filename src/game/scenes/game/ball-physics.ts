@@ -472,27 +472,33 @@ export class BallPhysics
         const maxHitSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
         hitSpeed = s.entaku.onPaddleHit(player, isServeHit, hitSpeed, maxHitSpeed);
 
-        // Ka: si el golpeador estÃ¡ debilitado, sus efectos salen con menor potencia.
+        // Ka: si el golpeador esta debilitado, sus efectos salen con menor potencia.
         const kaMult = s.blackAbilities.getKaWeakenMultiplier(player, s.time.now);
         hitSpeed = hitSpeed * kaMult;
 
-        // Ka (paleta negra): +20% de velocidad en tiros normales (no saque) y
-        // debilita al rival para que sus efectos salgan con menor potencia.
         const isBlackHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'black'
             && s.blackAbilities.isEnabled();
-        if (isBlackHitter && !isServeHit)
-        {
-            hitSpeed = hitSpeed * (1 + ABILITIES.BLACK.KA_SHOT_SPEED_BOOST);
-            const targetPlayer = player === 1 ? 2 : 1;
-            s.blackAbilities.beginKaWeaken(targetPlayer, s.time.now);
-        }
 
-        // Rai Shot: tras teletransportarse (paleta negra o blanca), el próximo golpe
+        // Rai Shot: tras teletransportarse (paleta negra o blanca), el proximo golpe
         // de esa paleta sale potenciado con efecto de rayo. Si el rival toca antes, se anula.
         const triggeredBlackRaiShot = isBlackHitter && s.blackAbilities.consumeRaiShot(s.time.now);
         const triggeredWhiteRaiShot = isWhiteHitter
             && (s.randomWhiteManager?.consumeRaiShot() ?? false);
         const triggeredRaiShot = triggeredBlackRaiShot || triggeredWhiteRaiShot;
+
+        // Ka (paleta negra): se activa solo si el golpe es desde el centro de la paleta.
+        // Al activar, aumenta velocidad, debilita al rival y desvia el tiro 15 grados (alternando).
+        const kaCenterHit = Math.abs(relativeImpact) <= ABILITIES.BLACK.KA_CENTER_THRESHOLD;
+        let kaActivated = false;
+        let kaAngleOffset = 0;
+        if (isBlackHitter && !isServeHit && kaCenterHit && !triggeredRaiShot)
+        {
+            hitSpeed = hitSpeed * (1 + ABILITIES.BLACK.KA_SHOT_SPEED_BOOST);
+            const targetPlayer = player === 1 ? 2 : 1;
+            s.blackAbilities.beginKaWeaken(targetPlayer, s.time.now);
+            kaAngleOffset = PhaserMath.DegToRad(ABILITIES.BLACK.KA_ANGLE_DEG) * s.blackAbilities.consumeKaAngleSign();
+            kaActivated = true;
+        }
         if (triggeredRaiShot)
         {
             this.raiShotBoostPct = ABILITIES.BLACK.RAI_SHOT_SPEED_BOOST;
@@ -565,7 +571,7 @@ export class BallPhysics
                 ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST
             )
             : 0;
-        const angle = baseAngle + hadoukyuAngleOffset;
+        const angle = baseAngle + hadoukyuAngleOffset + kaAngleOffset;
         body.setVelocity(
             Math.cos(angle) * hitSpeed * direction,
             Math.sin(angle) * hitSpeed
@@ -601,6 +607,18 @@ export class BallPhysics
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
         s.ball.setX(direction === 1 ? paddle.x + edgeOffset : paddle.x - edgeOffset);
+
+        // Ka (fuego): se activa solo en golpe centrado (no saque / no Rai Shot).
+        if (kaActivated && !triggeredRaiShot)
+        {
+            s.blackAbilities.beginKaShot();
+            s.kaFire.playIgnite(s.ball.x, s.ball.y, body.velocity.x, body.velocity.y);
+        }
+        else
+        {
+            s.blackAbilities.endKaShot();
+            s.kaFire.clearEffects();
+        }
 
         // --- Habilidad paleta gris: Eighth Consciousness ---
         // Si la bola real toca una paleta, las bolas fantasma activas desaparecen.
@@ -920,6 +938,8 @@ export class BallPhysics
         s.redAbilities.endKnuckleServe();
         s.entakuAbilities.endShot();
         s.entaku.clearEffects();
+        s.blackAbilities.endKaShot();
+        s.kaFire.clearEffects();
         s.spinServe?.end();
 
         // El Disappearing Serve no se dispara al lanzar la bola: se arma en el

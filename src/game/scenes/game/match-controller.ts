@@ -46,6 +46,8 @@ export class MatchController
         s.tezukaCyclone?.clear();
         s.worldOfIce.clear();
         s.tannhauserServe.endServe();
+        s.fuWind.clear();
+        s.hadoukyuAura.end(s.ball);
         s.randomWhiteManager?.resetRound();
         s.yellow.resetRound();
         s.redAbilities.resetRound();

@@ -176,6 +176,8 @@ export class AbilityController
         s.blackAbilities.resetStates();
         s.rai.clearEffects();
         s.kaFire.clearEffects();
+        s.fuWind.clear();
+        s.hadoukyuAura.end(s.ball);
         s.darkGreenAbilities.resetStates();
         s.darkGreen.clearClones();
         s.blueAbilities.resetStates();

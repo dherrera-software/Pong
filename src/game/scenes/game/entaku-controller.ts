@@ -6,6 +6,13 @@ import {
     GAME_HEIGHT,
     SUDDEN_DEATH_MAX_SPEED
 } from '../../config/gameplay';
+import {
+    EntakuVisuals,
+    evalEntakuCurve,
+    type EntakuLatticeCurve
+} from '../../effects/entaku-visuals';
+
+const ENTAKU_CHARGE_DURATION_MS = 220;
 
 /**
  * Controlador de "Entaku Shot" y Star Bible (paleta dorada).
@@ -13,23 +20,33 @@ import {
  * - Star Bible: +30% pasivo a la velocidad de la paleta (aplicado en InputController)
  *   y +30% de velocidad a los tiros normales de la paleta dorada.
  * - Entaku Shot: se arma en golpes de peloteo (no en saque);
- *   al rebotar contra la pared superior o inferior pasando el umbral
- *   anticipado de mitad, describe bucles estilo Habu con estela dorada/naranja.
+ *   al rebotar en la pared pasada la línea anticipada:
+ *   1) Carga brevemente en la pared con el anillo giratorio de bolas fantasma.
+ *   2) Dispara el vórtice espiral y construye la malla de 8 curvas doradas.
+ *   3) La pelota viaja por una de las 8 curvas al azar; la malla permanece dibujada
+ *      hasta que el rival devuelva la bola (o termine el punto).
  */
 export class EntakuController
 {
-    private readonly trail: Phaser.GameObjects.Graphics;
-    private trailPoints: Array<{ x: number; y: number }> = [];
+    private readonly visuals: EntakuVisuals;
     private maxVelocityRaised = false;
+    private charging = false;
+    private launched = false;
+    private chargeMs = 0;
+    private flightMs = 0;
+    private flightDurationMs = 450;
+    private launchSpeed = 700;
+    private launchVx = 0;
+    private launchVy = 0;
+    private chosenCurve: EntakuLatticeCurve | null = null;
 
     constructor(private readonly scene: GameScene) {
-        this.trail = scene.add.graphics();
-        this.trail.setDepth(4.6);
+        this.visuals = new EntakuVisuals(scene);
     }
 
     /**
      * Evalúa el golpe de paleta para Star Bible (+30% tiro normal) y arma
-     * Entaku Shot si corresponde. Devuelve la velocidad final del golpe.
+     * Entaku Shot si corresponde. Aquí también se limpia la malla al ser devuelta la bola.
      */
     public onPaddleHit(
         player: 1 | 2,
@@ -56,8 +73,8 @@ export class EntakuController
     }
 
     /**
-     * Al rebotar en pared: si Entaku estaba armado, lo activa con la dirección
-     * post-rebote; si ya estaba activo, lo cancela limpiamente.
+     * Al rebotar en pared: si Entaku estaba armado, inicia la breve carga del giro
+     * en la pared. Si ya está lanzado, la malla NO se cancela: permanece hasta la devolución.
      */
     public onWallBounce(body: Phaser.Physics.Arcade.Body, top: boolean): void {
         const s = this.scene;
@@ -81,16 +98,30 @@ export class EntakuController
                 this.raiseMaxVelocity(body);
                 s.ball.y = top ? BALL_RADIUS + 2 : GAME_HEIGHT - BALL_RADIUS - 2;
                 body.updateFromGameObject();
-            }
-            return;
-        }
 
-        if (s.entakuAbilities.isEntakuActive()) {
-            this.cancelActiveOnWall(body, top);
+                const base = s.entakuAbilities.getEntakuBase();
+                const cfg = ABILITIES.GOLD;
+                this.launchSpeed = Math.min(
+                    base.speed * (1 + cfg.ENTAKU_SPEED_BOOST),
+                    cfg.ENTAKU_MAX_FORWARD_SPEED
+                );
+                const dx = base.vx / base.speed;
+                const dy = base.vy / base.speed;
+                this.launchVx = dx * this.launchSpeed;
+                this.launchVy = dy * this.launchSpeed;
+
+                this.charging = true;
+                this.launched = false;
+                this.chargeMs = 0;
+                this.flightMs = 0;
+                this.chosenCurve = null;
+                body.setVelocity(0, 0);
+                this.visuals.startCharge(s.ball.x, s.ball.y);
+            }
         }
     }
 
-    /** Actualiza los bucles estilo Habu y la estela dorada/naranja cada frame. */
+    /** Actualiza la carga breve y el recorrido por la curva elegida de la malla. */
     public update(delta: number): void {
         const s = this.scene;
         if (s.isGameOver || s.isServing || s.isCountdown) {
@@ -107,68 +138,74 @@ export class EntakuController
         }
 
         if (!s.entakuAbilities.isEntakuActive()) {
-            this.stopVisual();
-            return;
-        }
-
-        const base = s.entakuAbilities.getEntakuBase();
-        if (base.speed <= 0) {
-            this.stopVisual();
+            this.charging = false;
+            this.launched = false;
+            this.restoreMaxVelocity();
+            this.visuals.update(delta, 'idle', s.ball.x, s.ball.y);
             return;
         }
 
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
 
-        const hitTop = s.ball.y <= BALL_RADIUS && body.velocity.y < 0;
-        const hitBottom = s.ball.y >= GAME_HEIGHT - BALL_RADIUS && body.velocity.y > 0;
-        if (hitTop || hitBottom) {
-            s.ball.y = hitTop ? BALL_RADIUS : GAME_HEIGHT - BALL_RADIUS;
-            this.cancelActiveOnWall(body, hitTop);
+        if (this.charging) {
+            this.chargeMs += delta;
+            body.setVelocity(0, 0);
+            if (this.chargeMs < ENTAKU_CHARGE_DURATION_MS) {
+                this.visuals.update(
+                    delta,
+                    'charging',
+                    s.ball.x,
+                    s.ball.y,
+                    this.chargeMs / ENTAKU_CHARGE_DURATION_MS
+                );
+                return;
+            }
+
+            // Fin de la carga: generar malla fija y elegir una de sus 8 curvas al azar.
+            this.charging = false;
+            this.launched = true;
+            this.flightMs = 0;
+            const curves = this.visuals.triggerLaunch(s.ball.x, s.ball.y, this.launchVx, this.launchVy);
+            this.chosenCurve = curves[Math.floor(Math.random() * curves.length)] ?? null;
+
+            const approxLen = this.chosenCurve ? this.estimateCurveLength(this.chosenCurve) : 400;
+            this.flightDurationMs = Math.max(260, (approxLen / Math.max(200, this.launchSpeed)) * 1000);
+            this.visuals.update(delta, 'launched', s.ball.x, s.ball.y, 1, 0.08);
             return;
         }
 
-        const cfg = ABILITIES.GOLD;
-        const forwardSpeed = Math.min(
-            base.speed * (1 + cfg.ENTAKU_SPEED_BOOST),
-            cfg.ENTAKU_MAX_FORWARD_SPEED
-        );
-        const radius = cfg.ENTAKU_LOOP_RADIUS;
-        const strength = cfg.ENTAKU_LOOP_STRENGTH;
-        const omega = (strength * forwardSpeed) / radius;
-        const phase = s.entakuAbilities.addEntakuPhase((omega * delta) / 1000);
+        if (this.launched && this.chosenCurve) {
+            this.flightMs += delta;
+            const t = Math.min(1, this.flightMs / this.flightDurationMs);
+            const dtSec = Math.max(0.001, delta / 1000);
 
-        const dirX = base.vx / base.speed;
-        const dirY = base.vy / base.speed;
-        const sideSign = dirX >= 0 ? 1 : -1;
-        const verticalSign = dirY === 0 ? sideSign : (dirY > 0 ? 1 : -1);
-        const loopSign = sideSign * verticalSign;
-        const nx = -dirY * loopSign;
-        const ny = dirX * loopSign;
+            if (t < 1) {
+                const target = evalEntakuCurve(this.chosenCurve, t);
+                body.setVelocity((target.x - s.ball.x) / dtSec, (target.y - s.ball.y) / dtSec);
+            } else {
+                // Al llegar al extremo de la curva, continúa con la tangente final hacia la paleta.
+                const prev = evalEntakuCurve(this.chosenCurve, 0.94);
+                const end = evalEntakuCurve(this.chosenCurve, 1);
+                const tx = end.x - prev.x;
+                const ty = end.y - prev.y;
+                const mag = Math.hypot(tx, ty) || 1;
+                body.setVelocity((tx / mag) * this.launchSpeed, (ty / mag) * this.launchSpeed);
+            }
 
-        const along = forwardSpeed * (1 + strength * Math.cos(phase));
-        const perp = strength * forwardSpeed * Math.sin(phase);
-        body.setVelocity(dirX * along + nx * perp, dirY * along + ny * perp);
-
-        this.pushTrailPoint(s.ball.x, s.ball.y);
-        this.drawTrail();
+            this.visuals.update(delta, 'launched', s.ball.x, s.ball.y, 1, t);
+        }
     }
 
-    private cancelActiveOnWall(body: Phaser.Physics.Arcade.Body, top: boolean): void {
-        const s = this.scene;
-        const base = s.entakuAbilities.getEntakuBase();
-        s.entakuAbilities.endShot();
-        this.stopVisual();
-        if (base.speed <= 0) return;
-
-        const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
-        const speed = Math.min(s.currentBallSpeed, maxSpeed);
-        const dx = base.vx / base.speed;
-        let dy = base.vy / base.speed;
-        if (top ? dy < 0 : dy > 0) {
-            dy = -dy;
+    private estimateCurveLength(curve: EntakuLatticeCurve): number {
+        let len = 0;
+        let prev = evalEntakuCurve(curve, 0);
+        const steps = 12;
+        for (let i = 1; i <= steps; i++) {
+            const cur = evalEntakuCurve(curve, i / steps);
+            len += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+            prev = cur;
         }
-        body.setVelocity(dx * speed, dy * speed);
-        s.currentBallSpeed = speed;
+        return len;
     }
 
     private raiseMaxVelocity(body: Phaser.Physics.Arcade.Body): void {
@@ -178,70 +215,26 @@ export class EntakuController
         this.maxVelocityRaised = true;
     }
 
+    private restoreMaxVelocity(): void {
+        if (!this.maxVelocityRaised) return;
+        const body = this.scene.ball.body as Phaser.Physics.Arcade.Body;
+        const maxSpeed = this.scene.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+        this.maxVelocityRaised = false;
+    }
+
     private stopVisual(): void {
-        if (this.maxVelocityRaised) {
-            const body = this.scene.ball.body as Phaser.Physics.Arcade.Body;
-            const maxSpeed = this.scene.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
-            body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
-            this.maxVelocityRaised = false;
-        }
-        if (this.trailPoints.length > 0) {
-            this.trailPoints.length = 0;
-            this.trail.clear();
-        }
-    }
-
-    private pushTrailPoint(x: number, y: number): void {
-        const points = this.trailPoints;
-        const last = points[points.length - 1];
-        if (last && Math.hypot(x - last.x, y - last.y) < 1.5) return;
-
-        points.push({ x, y });
-        const max = ABILITIES.GOLD.ENTAKU_TRAIL_POINTS;
-        if (points.length > max) {
-            points.splice(0, points.length - max);
-        }
-    }
-
-    private drawTrail(): void {
-        const g = this.trail;
-        g.clear();
-
-        const points = this.trailPoints;
-        const total = points.length;
-        if (total < 2) return;
-
-        const color = ABILITIES.GOLD.ENTAKU_TRAIL_COLOR;
-        const core = ABILITIES.GOLD.ENTAKU_TRAIL_CORE_COLOR;
-
-        for (let i = 1; i < total; i++) {
-            const t = i / (total - 1);
-            g.lineStyle(3 + t * 9, color, 0.08 + t * 0.34);
-            g.beginPath();
-            g.moveTo(points[i - 1].x, points[i - 1].y);
-            g.lineTo(points[i].x, points[i].y);
-            g.strokePath();
-        }
-
-        for (let i = 1; i < total; i++) {
-            const t = i / (total - 1);
-            g.lineStyle(2.5, core, 0.2 + t * 0.8);
-            g.beginPath();
-            g.moveTo(points[i - 1].x, points[i - 1].y);
-            g.lineTo(points[i].x, points[i].y);
-            g.strokePath();
-        }
-
-        const head = points[total - 1];
-        g.fillStyle(color, 0.22);
-        g.fillCircle(head.x, head.y, 20);
-        g.fillStyle(core, 0.45);
-        g.fillCircle(head.x, head.y, 10);
+        this.charging = false;
+        this.launched = false;
+        this.chargeMs = 0;
+        this.flightMs = 0;
+        this.chosenCurve = null;
+        this.restoreMaxVelocity();
+        this.visuals.clear();
     }
 
     public destroy(): void {
-        this.trail.destroy();
-        this.trailPoints.length = 0;
+        this.visuals.destroy();
     }
 
     public clearEffects(): void {

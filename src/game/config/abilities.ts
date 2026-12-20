@@ -41,7 +41,13 @@ export const ABILITIES = {
         /** Hadoukyu: cambio de angulo aleatorio: +10 / -10 grados. */
         HADOUKYU_ANGLE_BOOST: Math.PI / 18,
         /** Hadoukyu: reduccion de velocidad pasiva del rival al devolver. */
-        HADOUKYU_RIVAL_PADDLE_SLOWDOWN: 0.25
+        HADOUKYU_RIVAL_PADDLE_SLOWDOWN: 0.25,
+        /** Hadoukyu: color celeste de la bola mientras el tiro esta activo. */
+        HADOUKYU_TINT: 0x7dd3fc,
+        /** Hadoukyu: color exterior del aura de velocidad. */
+        HADOUKYU_GLOW: 0x38bdf8,
+        /** Hadoukyu: color del nucleo del aura. */
+        HADOUKYU_CORE: 0xffffff
     },
     BROWN: {
         /** Tsubame Gaeshi: buff de velocidad al cancelar el rebote en pared (+20%). */
@@ -183,7 +189,7 @@ export const ABILITIES = {
         /** Incremento de velocidad media al activar Entaku Shot. */
         ENTAKU_SPEED_BOOST: 5.0,
         /** Velocidad media m├íxima hacia el rival mientras Entaku Shot est├í activo. */
-        ENTAKU_MAX_FORWARD_SPEED: 960,
+        ENTAKU_MAX_FORWARD_SPEED: 600,
         /** Velocidad m├íxima permitida mientras Entaku Shot est├í activo. */
         ENTAKU_MAX_VELOCITY: 1600,
         /** Puntos m├íximos de la estela dorada/naranja. */
@@ -194,16 +200,24 @@ export const ABILITIES = {
         ENTAKU_TRAIL_CORE_COLOR: 0xffe699
     },
     BLACK: {
-        /** Fu: boost de velocidad en el saque (+30%). */
+        /** Fu: boost de velocidad si la negra hace el primer golpe del saque (+30%). */
         FU_SERVE_SPEED_BOOST: 0.30,
+        /** Fu: duracion del corte de viento al golpear el saque (ms). */
+        FU_WIND_DURATION_MS: 520,
+        /** Fu: color exterior de las estelas de viento. */
+        FU_WIND_OUTER: 0x9ca3af,
+        /** Fu: color interior de las estelas de viento. */
+        FU_WIND_MID: 0xd1d5db,
+        /** Fu: color del nucleo del corte. */
+        FU_WIND_CORE: 0xffffff,
         /** Ka: boost de velocidad en tiros normales (no saque) (+20%). */
         KA_SHOT_SPEED_BOOST: 0.20,
         /** Ka: reducci├│n de potencia de efectos del oponente mientras est├í debilitado (15%). */
         KA_WEAKEN_POWER_REDUCTION: 0.15,
         /** Ka: duraci├│n del debilitamiento al rival (ms). */
         KA_WEAKEN_DURATION_MS: 3000,
-        /** Ka: zona central de la paleta que activa Ka (0 = centro, 1 = borde). */
-        KA_CENTER_THRESHOLD: 0.22,
+        /** Ka: zona central de la paleta que activa Ka (0 = centro, 1 = borde). 0.40 = 40% central. */
+        KA_CENTER_THRESHOLD: 0.40,
         /** Ka: desviacion angular aplicada al activar (grados). */
         KA_ANGLE_DEG: 15,
         /** Rai: ventana de doble toque (ms). */
@@ -242,8 +256,12 @@ export const ABILITIES = {
         CLONE_MARGIN_Y: 70,
         /** Clone Technique: margen m├¡nimo desde la l├¡nea central. */
         CLONE_CENTER_MARGIN: 70,
-        /** Clone Technique: intervalo para generar clones por tiempo (ms). */
-        CLONE_SPAWN_INTERVAL_MS: 6000
+        /** Clone Technique: a partir de este tiempo, cada golpe del rival crea 2 clones (ms). */
+        DOUBLE_CLONE_AFTER_MS: 40000,
+        /** Clone Technique: a partir de este tiempo, al devolver se crea un clon en nuestra posicion (ms). */
+        ECHO_CLONE_AFTER_MS: 20000,
+        /** Clone Technique: espacio libre minimo (px) entre bordes de clones y de la paleta original. */
+        CLONE_MIN_GAP: 40
     },
     BLUE: {
         /** Semigod: +20% velocidad pasiva de la paleta (como Star Bible). */

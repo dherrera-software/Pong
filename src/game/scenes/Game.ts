@@ -61,6 +61,8 @@ import { BrownController } from './game/brown-controller';
 import { GrayController } from './game/gray-controller';
 import { RaiController } from './game/rai-controller';
 import { KaFireEffect } from '../effects/ka-fire';
+import { FuWindEffect } from '../effects/fu-wind';
+import { HadoukyuAuraEffect } from '../effects/hadoukyu-aura';
 import { DarkGreenController } from './game/dark-green-controller';
 import { BlueController } from './game/blue-controller';
 
@@ -139,6 +141,8 @@ export class Game extends Scene
     public gray!: GrayController;
     public rai!: RaiController;
     public kaFire!: KaFireEffect;
+    public fuWind!: FuWindEffect;
+    public hadoukyuAura!: HadoukyuAuraEffect;
     public darkGreen!: DarkGreenController;
     public blue!: BlueController;
 
@@ -365,6 +369,8 @@ export class Game extends Scene
         this.gray = new GrayController(this.api);
         this.rai = new RaiController(this.api);
         this.kaFire = new KaFireEffect(this);
+        this.fuWind = new FuWindEffect(this);
+        this.hadoukyuAura = new HadoukyuAuraEffect(this);
         this.darkGreen = new DarkGreenController(this.api);
         this.blue = new BlueController(this.api);
         this.entaku = new EntakuController(this.api);
@@ -544,6 +550,13 @@ export class Game extends Scene
             ballBody.velocity.x,
             ballBody.velocity.y
         );
+        this.fuWind.update(delta, this.ball.x, this.ball.y);
+        this.hadoukyuAura.update(
+            delta,
+            this.ball,
+            ballBody.velocity.x,
+            ballBody.velocity.y
+        );
 
         // â”€â€” Verde oscuro: clones + Teni Muhō No Kiwami â”€â€”
         this.darkGreen.update(delta);
@@ -683,6 +696,8 @@ export class Game extends Scene
         this.gray.destroy();
         this.rai.destroy();
         this.kaFire.destroy();
+        this.fuWind.destroy();
+        this.hadoukyuAura.destroy(this.ball);
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -702,6 +717,8 @@ export class Game extends Scene
         this.gray.destroy();
         this.rai.destroy();
         this.kaFire.destroy();
+        this.fuWind.destroy();
+        this.hadoukyuAura.destroy(this.ball);
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -729,6 +746,8 @@ export class Game extends Scene
         this.gray.clearEffects();
         this.rai.clearEffects();
         this.kaFire.clearEffects();
+        this.fuWind.clear();
+        this.hadoukyuAura.end(this.ball);
         this.darkGreen.clearClones();
         this.blue.clearEffects();
         this.entaku.clearEffects();

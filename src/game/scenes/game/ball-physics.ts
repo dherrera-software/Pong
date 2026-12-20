@@ -394,6 +394,8 @@ export class BallPhysics
         // activa despu+�s del golpe inicial y altera +�nicamente el rebote en pared.
                 const isOrangeHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'orange';
         let hitSpeed = s.currentBallSpeed;
+        let hadoukyuVisualStart = false;
+        let hadoukyuVisualEnd = false;
         if (isOrangeHitter) {
             // Hadoukyū: aplica en toda la paleta; más cerca del centro => más potencia.
             const centerFactor = 1 - Math.abs(relativeImpact); // 1 centro, 0 bordes
@@ -402,6 +404,7 @@ export class BallPhysics
             this.hadoukyuShotActive = true;
             hitSpeed = s.currentBallSpeed * (1 + this.hadoukyuBoostPct);
             this.hadoukyuLaunchedSpeed = hitSpeed;
+            hadoukyuVisualStart = true;
         } else if (this.hadoukyuShotActive && this.hadoukyuOwner !== null && this.hadoukyuOwner !== player) {
             // El oponente devuelve a la mitad de la velocidad total con que fue lanzada.
             hitSpeed = Math.max(BALL_BASE_SPEED * 0.6, this.hadoukyuLaunchedSpeed * 0.5);
@@ -409,12 +412,14 @@ export class BallPhysics
             this.hadoukyuOwner = null;
             this.hadoukyuLaunchedSpeed = 0;
             this.hadoukyuShotActive = false;
+            hadoukyuVisualEnd = true;
         } else if (this.hadoukyuShotActive && this.hadoukyuOwner === player) {
             // Mismo dueño golpea de nuevo: no acumula, reinicia.
             this.hadoukyuBoostPct = 0;
             this.hadoukyuOwner = null;
             this.hadoukyuLaunchedSpeed = 0;
             this.hadoukyuShotActive = false;
+            hadoukyuVisualEnd = true;
         }
 
         // El golpe siempre usa la física normal de la paleta. Tannhäuser se
@@ -478,6 +483,14 @@ export class BallPhysics
 
         const isBlackHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'black'
             && s.blackAbilities.isEnabled();
+
+        // Fu: +30% en el primer golpe del saque SOLO si lo hace la negra.
+        // Si la negra sirve, quien golpea primero es el rival y Fu no aplica.
+        const isFuServeHit = isServeHit && isBlackHitter;
+        if (isFuServeHit)
+        {
+            hitSpeed = Math.min(maxHitSpeed, hitSpeed * (1 + ABILITIES.BLACK.FU_SERVE_SPEED_BOOST));
+        }
 
         // Rai Shot: tras teletransportarse (paleta negra o blanca), el proximo golpe
         // de esa paleta sale potenciado con efecto de rayo. Si el rival toca antes, se anula.
@@ -607,6 +620,22 @@ export class BallPhysics
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
         s.ball.setX(direction === 1 ? paddle.x + edgeOffset : paddle.x - edgeOffset);
+
+        // Fu: la bola "corta el viento" cuando la negra golpea el saque.
+        if (isFuServeHit)
+        {
+            s.fuWind.playSlash(s.ball.x, s.ball.y, body.velocity.x, body.velocity.y);
+        }
+
+        // Hadoukyū: celeste y aura sobrehumana; se apaga al devolver la bola.
+        if (hadoukyuVisualEnd)
+        {
+            s.hadoukyuAura.end(s.ball);
+        }
+        if (hadoukyuVisualStart)
+        {
+            s.hadoukyuAura.begin(s.ball, body.velocity.x, body.velocity.y);
+        }
 
         // Ka (fuego): se activa solo en golpe centrado (no saque / no Rai Shot).
         if (kaActivated && !triggeredRaiShot)
@@ -905,13 +934,8 @@ export class BallPhysics
         const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
         let serveSpeed = maxSpeed / 2;
 
-        // Fu (paleta negra): saque con +30% de velocidad.
-        const isServerBlack = (direction === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'black'
-            && s.blackAbilities.isEnabled();
-        if (isServerBlack)
-        {
-            serveSpeed = serveSpeed * (1 + ABILITIES.BLACK.FU_SERVE_SPEED_BOOST);
-        }
+        // Fu no altera la velocidad del saque: aumenta el primer golpe de pelota
+        // (handlePaddleHit, isServeHit) cuando el saque es de la paleta negra.
 
         this.resetPaddles();
         s.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
@@ -930,6 +954,7 @@ export class BallPhysics
         this.hadoukyuOwner = null;
         this.hadoukyuLaunchedSpeed = 0;
         this.hadoukyuShotActive = false;
+        s.hadoukyuAura.end(s.ball);
         this.raiShotBoostPct = 0;
         this.raiShotOwner = null;
         this.phantomAnimating = false;
@@ -1083,6 +1108,7 @@ export class BallPhysics
         this.hadoukyuOwner = null;
         this.hadoukyuLaunchedSpeed = 0;
         this.hadoukyuShotActive = false;
+        s.hadoukyuAura.end(s.ball);
     }
 
     /** Efectos impresos en la bola (para Higuma Otoshi de la paleta marron). */

@@ -30,6 +30,8 @@ import type { BrownController } from './brown-controller';
 import type { GrayController } from './gray-controller';
 import type { RaiController } from './rai-controller';
 import type { KaFireEffect } from '../../effects/ka-fire';
+import type { FuWindEffect } from '../../effects/fu-wind';
+import type { HadoukyuAuraEffect } from '../../effects/hadoukyu-aura';
 import type { DarkGreenController } from './dark-green-controller';
 import type { BlueController } from './blue-controller';
 
@@ -87,6 +89,8 @@ export interface GameScene extends Phaser.Scene
     gray: GrayController;
     rai: RaiController;
     kaFire: KaFireEffect;
+    fuWind: FuWindEffect;
+    hadoukyuAura: HadoukyuAuraEffect;
     darkGreen: DarkGreenController;
     blue: BlueController;
 

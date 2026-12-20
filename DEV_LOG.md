@@ -1,5 +1,51 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta morada: rediseño visual de Habu / Ohabu (2026-12-19)
+
+- **Renderizador (`src/game/effects/habu-visuals.ts`):**
+  - Cinta amarilla cónica y fluida suavizada con spline cuadrática de punto medio en 3 capas aditivas (halo `0xffe033`, cuerpo `0xfff352` y núcleo `0xffffdd`).
+  - Destellos estelares asimétricos de 12 rayos con halo/cuerpo/núcleo blanco en cada quiebre/impacto (más amplios al iniciar: `44`, y `38` en cada giro).
+  - Bola estirada en óvalo dorado brillante orientada según la dirección de velocidad.
+- **Controlador (`src/game/scenes/game/purple-controller.ts`):** delega el renderizado a `HabuVisuals` y añade ligero retroceso longitudinal en los giros (`along = forwardSpeed * (0.16 + 1.05 * sin(u*π) - 0.24 * sin(2u*π))`) para lograr horquillas y lazos más marcados estilo *Ohabu!*.
+
+
+## Paleta dorada: visualización de Entaku Shot (2026-12-18)
+
+- **Secuencia en 3 fases y eliminación del resorte (`src/game/effects/entaku-visuals.ts`, `src/game/scenes/game/entaku-controller.ts`):** se eliminó el movimiento de bucle tipo resorte (`along`/`perp` con cicloide) y se ordenó el efecto en el orden exacto de referencia:
+  1. **Carga breve en pared (`charging`, `220 ms`):** la bola se detiene momentáneamente al rebotar pasada la línea anticipada mientras gira el anillo de 10 ecos amarillos con neblina luminosa y acelera su rotación.
+  2. **Salida con vórtice espiral (`launched` inicial):** al terminar la carga, la bola sale disparada en línea recta a velocidad potenciada (`ENTAKU_MAX_FORWARD_SPEED`) y se dispara el vórtice espiral dorado de 8 brazos.
+  3. **Malla persistente y recorrido por curva aleatoria (`launched` continuo):** la malla de 8 curvas Bézier cúbicas (2 familias opuestas × 4) se ancla en espacio de mundo desde el punto de rebote hasta el lado rival (`PADDLE_MARGIN`) y permanece dibujada hasta que la bola sea devuelta por una paleta (`onPaddleHit`). Al salir, la pelota elige aleatoriamente 1 de las 8 curvas y viaja sobre ella mediante `evalEntakuCurve`, mientras todas muestran cabezas brillantes simulando la división.
+- **Velocidad de salida a la mitad:** `ABILITIES.GOLD.ENTAKU_MAX_FORWARD_SPEED` pasa de `960` a `480` en `src/game/config/abilities.ts`.
+- **Área de dibujo al 75%:** en `src/game/effects/entaku-visuals.ts` (`buildWorldLattice`), el rango vertical y la amplitud `arch` de la malla se escalan a `0.75` centrado verticalmente en la cancha.
+
+
+## Paleta naranja: aura celeste de Hadoukyū (2026-12-18)
+
+- **Animación (`src/game/effects/hadoukyu-aura.ts`, nuevo):** al golpear Hadoukyū la bola se tiñe de celeste (`HADOUKYU_TINT = 0x7dd3fc`) y se envuelve en pulsos concéntricos, destellos radiales giratorios, núcleo sobreexpuesto, estelas alineadas con la trayectoria y un anillo perpendicular: sensación de velocidad y potencia desproporcionada. Blend aditivo, depth 5.8 (bajo la bola).
+- **Ciclo de vida:** se enciende en `handlePaddleHit()` cuando golpea la naranja (`hadoukyuVisualStart`); se apaga (`end()` → `ball.clearTint()`) cuando el rival devuelve (`hadoukyuVisualEnd`, mismo punto donde `hadoukyuShotActive` pasa a `false`), al servir, en `stopBall()` (punto/cuenta regresiva), al cambiar de paleta y al salir de escena. La física de Hadoukyū (+boost proporcional al centro, ángulo aleatorio y ralentización de la rival) no se modificó.
+- **Config:** `ORANGE.HADOUKYU_TINT`, `HADOUKYU_GLOW` y `HADOUKYU_CORE`.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/effects/hadoukyu-aura.ts` (nuevo), `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/Game.ts`, `src/game/scenes/game/scene-api.ts`, `src/game/scenes/game/ability-controller.ts`, `src/game/scenes/game/match-controller.ts`.
+- **Verificación:** `npx tsc --noEmit` OK; `pnpm run build-nolog` OK.
+
+## Paleta negra: Fu como golpe de saque + corte de viento (2026-12-18)
+
+- **Corrección de Fu:** el +30% ya NO se aplica a la velocidad del saque en `serveBall()` (antes 400 → 520; 500 → 650 en muerte súbita). Ahora se aplica en `handlePaddleHit()` solo si `isServeHit` (`s.serveInFlight`, el primer golpe de la pelota) **y quien golpea es la negra** (`isBlackHitter`). Es decir: Fu se activa cuando la negra **recibe** el saque y lo devuelve; si la negra es quien sirve, el primer golpe lo hace el rival y Fu no aplica. (Descartada una primera versión que miraba al servidor y terminaba boosteando a la blanca). La velocidad del golpe sale de `s.currentBallSpeed` (500) → **650** con Fu (tope `BALL_MAX_SPEED`); el saque en sí queda en 400 (500 en muerte súbita). Ka y Fu son excluyentes (`!isServeHit` vs `isServeHit`).
+- **Animación (`src/game/effects/fu-wind.ts`, nuevo):** "corte de viento" al golpear el saque: onda de choque expansiva desde el impacto, cuchilla perpendicular a la trayectoria que crece y se apaga (~520 ms), estelas que se quedan atrás de la bola con leve ondulación y halo de velocidad. Paleta plata/blanco (misma gama que el aura negra), blend aditivo. Se limpia al cambiar de paleta, al iniciar la cuenta regresiva, al terminar el punto y al salir de escena.
+- **Config:** Fu pasa a tener `FU_WIND_DURATION_MS = 520` y colores `FU_WIND_OUTER/MID/CORE`.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/effects/fu-wind.ts` (nuevo), `src/game/scenes/Game.ts`, `src/game/scenes/game/scene-api.ts`, `src/game/scenes/game/ability-controller.ts`, `src/game/scenes/game/match-controller.ts`.
+- **Verificación:** `npx tsc --noEmit` OK; `pnpm run build-nolog` OK.
+
+## Paleta Forest (dark_green): Clone Technique reconfigurado (2026-12-18)
+
+- **Spawning por golpe del rival:** antes de los 40 s se genera **1 clon** por golpe; a partir de los 40 s se generan **2 clones** por golpe. Las posiciones siguen siendo aleatorias (X en el campo del dueño, Y con huecos para la bola). Se eliminó el spawn automático por tiempo (antes cada 6 s, `CLONE_SPAWN_INTERVAL_MS`) para que los clones solo aparezcan por golpe del rival o por devolución nuestra.
+- **Clon de devolución (eco):** a partir de los 20 s, cada vez que la paleta Forest devuelve la bola se limpian los clones existentes (comportamiento previo, sin cambios para los clones aleatorios) y se genera **un clon nuevo a la altura (Y) de nuestra paleta en ese instante**, con **X aleatoria** en nuestro campo. Ese clon se elimina en la siguiente devolución, al ser reemplazado por el nuevo (misma limpieza de siempre). Antes de los 20 s la devolución solo limpia clones, sin generar eco.
+- **Regla de distancia:** todo clon guarda al menos `CLONE_MIN_GAP = 40` px libres entre bordes respecto a los demás clones y a la paleta original. Se considera separado si dista lo suficiente en **X o en Y** (`sepX = PADDLE_WIDTH + gap = 54`, `sepY = PADDLE_HEIGHT + gap = 150` entre centros). El rango X de spawn se ajusta para garantizar ya la separación horizontal de la paleta original (P1: 86..330, P2: 470..714) y se prueban hasta 24 posiciones aleatorias; si no hay sitio se cae al mayor hueco vertical. El clon eco, que comparte Y con la paleta, queda separado de ella por X.
+- **Sin cambios:** el clon se sigue eliminando al chocar con la bola (`handleDarkGreenCloneHit`/`deflectBallFromClone`), el máximo sigue siendo `CLONE_MAX = 4`, y los rebotes de clones no cuentan como "devolución nuestra" (solo `onOriginalPaddleHit`).
+- **Tiempo:** umbrales medidos sobre `s.elapsedMs` (reloj de partido), igual que Yips de azul.
+- **Config:** `src/game/config/abilities.ts` → nuevos `DOUBLE_CLONE_AFTER_MS = 40000`, `ECHO_CLONE_AFTER_MS = 20000` (sustituyen a `CLONE_SPAWN_INTERVAL_MS`) y `CLONE_MIN_GAP = 40`.
+- **Archivos:** `src/game/config/abilities.ts`, `src/game/scenes/game/dark-green-controller.ts`.
+- **Verificación:** `npx tsc --noEmit` OK.
+
 ## Paleta negra: visualización curva de Rai y trayectoria de rayo (2026-12-17)
 
 - **Ka en llamas (`src/game/effects/ka-fire.ts`):** cada vez que se activa Ka en un golpe normal de la paleta negra (`!isServeHit && !triggeredRaiShot`), la bola se enciende en fuego con estallido inicial (`playIgnite`), corona ígnea parpadeante, lenguas de fuego curvas hacia atrás, estela de partículas (núcleo amarillo → naranja → rojo) y brasas. Se apaga al devolver el rival, en saque, fin de partido o cambio de paleta.

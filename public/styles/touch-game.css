@@ -28,6 +28,10 @@
     display: flex;
 }
 
+.touch-zone.is-inverted {
+    flex-direction: column-reverse;
+}
+
 .touch-zone--left {
     left: 0;
     color: #cccccc;

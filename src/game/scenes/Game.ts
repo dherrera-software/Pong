@@ -80,14 +80,14 @@ export class Game extends Scene
 
     // Estado de habilidades de la paleta rosa (activadas cuando skin es pink)
     private pinkWonderCastleActive = false;
-    private pinkTightropeWalkingActive = false;
+    private pinkIronPoleStrikeActive = false;
     private pinkTemporalDifferenceHellActive = false;
 
     // Getters/setters pÃºblicos para que los controladores accedan al estado rosa
     public getPinkWonderCastleActive (): boolean { return this.pinkWonderCastleActive; }
     public setPinkWonderCastleActive (v: boolean): void { this.pinkWonderCastleActive = v; }
-    public getPinkTightropeWalkingActive (): boolean { return this.pinkTightropeWalkingActive; }
-    public setPinkTightropeWalkingActive (v: boolean): void { this.pinkTightropeWalkingActive = v; }
+    public getPinkIronPoleStrikeActive (): boolean { return this.pinkIronPoleStrikeActive; }
+    public setPinkIronPoleStrikeActive (v: boolean): void { this.pinkIronPoleStrikeActive = v; }
     public getPinkTemporalDifferenceHellActive (): boolean { return this.pinkTemporalDifferenceHellActive; }
     public setPinkTemporalDifferenceHellActive (v: boolean): void { this.pinkTemporalDifferenceHellActive = v; }
     public isPinkWonderCastleBoostActive (): boolean
@@ -311,7 +311,7 @@ export class Game extends Scene
         // Inicializar estado de habilidades rosa
         const hasPink = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
         this.pinkWonderCastleActive = hasPink;
-        this.pinkTightropeWalkingActive = hasPink;
+        this.pinkIronPoleStrikeActive = hasPink;
         this.pinkTemporalDifferenceHellActive = hasPink;
     }
 
@@ -435,12 +435,16 @@ export class Game extends Scene
             this.input.keyboard!.addKey('Y').on('down', () => this.toggleEasterEggBlue());
         }
 
-        // Rai: doble toque arriba/abajo para teletransportar la paleta negra
-        // (funciona en modo 1 Player y 2 Jugadores).
-        this.input.keyboard!.on('keydown-W', () => this.onRaiKey(-1, 1));
-        this.input.keyboard!.on('keydown-S', () => this.onRaiKey(1, 1));
-        this.input.keyboard!.on('keydown-UP', () => this.onRaiKey(-1, 2));
-        this.input.keyboard!.on('keydown-DOWN', () => this.onRaiKey(1, 2));
+        // Rai: presionar simultáneamente arriba + abajo (W+S o UP+DOWN) para teletransportar
+        // la paleta negra o blanca (funciona en modo 1 Player y 2 Jugadores).
+        this.input.keyboard!.on('keydown-W', () => this.onRaiKeyState(1, -1, true));
+        this.input.keyboard!.on('keyup-W', () => this.onRaiKeyState(1, -1, false));
+        this.input.keyboard!.on('keydown-S', () => this.onRaiKeyState(1, 1, true));
+        this.input.keyboard!.on('keyup-S', () => this.onRaiKeyState(1, 1, false));
+        this.input.keyboard!.on('keydown-UP', () => this.onRaiKeyState(2, -1, true));
+        this.input.keyboard!.on('keyup-UP', () => this.onRaiKeyState(2, -1, false));
+        this.input.keyboard!.on('keydown-DOWN', () => this.onRaiKeyState(2, 1, true));
+        this.input.keyboard!.on('keyup-DOWN', () => this.onRaiKeyState(2, 1, false));
 
         bindFullscreenKey(this);
 
@@ -573,7 +577,7 @@ export class Game extends Scene
         this.red.updateBloodshotVisual();
 
         // Curva/paseo de las habilidades de la paleta rosa
-        // (Tightrope Walking y Temporal Difference Hell)
+        // (Iron Pole Strike, Tightrope Walking y Temporal Difference Hell)
         this.ballPhysics.updatePinkTrajectory(delta);
 
         this.ballPhysics.updateWalls();
@@ -607,47 +611,42 @@ export class Game extends Scene
     public toggleEasterEggGray (): void { this.abilities.toggleEasterEggGray(); }
     public toggleEasterEggGold (): void { this.abilities.toggleEasterEggGold(); }
 
+    private raiHeldP1 = { up: false, down: false };
+    private raiHeldP2 = { up: false, down: false };
+    private raiComboFiredP1 = false;
+    private raiComboFiredP2 = false;
+
     public toggleEasterEggBlack (): void { this.abilities.toggleEasterEggBlack(); }
     public toggleEasterEggDarkGreen (): void { this.abilities.toggleEasterEggDarkGreen(); }
     public toggleEasterEggBlue (): void { this.abilities.toggleEasterEggBlue(); }
 
-    /** Rai: doble toque flecha arriba/abajo para teletransportar (paleta negra o blanca). */
-    public onRaiKey (dir: -1 | 1, playerHint: 1 | 2): void
+    /** Rai: presionar simultáneamente arriba + abajo (W+S o UP+DOWN) para teletransportar. */
+    private onRaiKeyState (playerHint: 1 | 2, dir: -1 | 1, isDown: boolean): void
     {
-        const s = this;
-        if (s.isGameOver || s.isPaused || s.isCountdown) return;
+        const held = playerHint === 1 ? this.raiHeldP1 : this.raiHeldP2;
+        if (dir === -1) held.up = isDown;
+        else held.down = isDown;
 
-        // En 1P las flechas también controlan a P1. En 2P, W/S=P1 y flechas=P2.
-        const player: 1 | 2 = (s.mode === 'cpu') ? 1 : playerHint;
-
-        if (s.blackAbilities.isEnabled() && s.blackAbilities.isBlackPlayer(player))
+        if (!isDown)
         {
-            if (!s.blackAbilities.canUseRai()) return;
-            const now = s.time.now;
-            const doubled = s.blackAbilities.registerRaiTap(dir, now);
-            if (doubled && s.blackAbilities.consumeRaiUse())
-            {
-                s.rai.teleportRai((p) => s.blackAbilities.isBlackPlayer(p), player);
-                s.blackAbilities.armRaiShot(now);
-            }
+            if (playerHint === 1) this.raiComboFiredP1 = false;
+            else this.raiComboFiredP2 = false;
             return;
         }
 
-        // Paleta blanca: mismo doble toque con uso propio (4 por partido). Al
-        // teletransportarse anula su habilidad aleatoria activa hasta el siguiente rollo.
-        if (s.randomWhiteManager?.isWhitePlayer(player))
+        const alreadyFired = playerHint === 1 ? this.raiComboFiredP1 : this.raiComboFiredP2;
+        if (held.up && held.down && !alreadyFired)
         {
-            if (!s.randomWhiteManager.canUseRai()) return;
-            const now = s.time.now;
-            const doubled = s.randomWhiteManager.registerRaiTap(dir, now);
-            if (doubled && s.randomWhiteManager.consumeRaiUse())
-            {
-                this.abilities.suppressWhiteAbilityForRai();
-                s.rai.teleportRai((p) => s.randomWhiteManager.isWhitePlayer(p), player);
-                s.randomWhiteManager.armRaiShot();
-                console.log(`[Rai] teletransporte paleta blanca (usos restantes: ${s.randomWhiteManager.getRaiUsesRemaining()})`);
-            }
+            if (playerHint === 1) this.raiComboFiredP1 = true;
+            else this.raiComboFiredP2 = true;
+            this.triggerRaiTeleport(playerHint);
         }
+    }
+
+    /** Compatibilidad para llamadas externas de Rai. */
+    public onRaiKey (_dir: -1 | 1, playerHint: 1 | 2): void
+    {
+        this.triggerRaiTeleport(playerHint);
     }
 
     /** Rai desde control táctil (la UI ya detectó el doble toque). */

@@ -38,6 +38,11 @@ export class MatchController
         this.physics.resetPaddles();
         
         s.tezukaZone.resetRound();
+        // Asegurar que no quede ningún cristal activo durante la cuenta atrás ni el saque inicial.
+        if (s.iceAbilities.isEnabled())
+        {
+            s.iceAbilities.shatterAllWithoutRespawn();
+        }
         s.iceAbilities.resetRound();
         s.suctionInside = false;
         s.serveInFlight = false;
@@ -215,6 +220,21 @@ export class MatchController
 
         // Chispas de gol en el centro
         emitSparks(s.sparkEmitter, GAME_WIDTH / 2, GAME_HEIGHT / 2, COLORS.timer, 15);
+
+        // World of Ice: romper todos los cristales al anotarse un punto para que
+        // nunca permanezcan durante el saque inicial de la paleta celeste.
+        if (s.iceAbilities.isEnabled())
+        {
+            const brokenCrystals = s.iceAbilities.shatterAllWithoutRespawn();
+            for (const bc of brokenCrystals)
+            {
+                s.worldOfIce.playShatter(bc.x, bc.y);
+            }
+            if (brokenCrystals.length > 0)
+            {
+                playSfx(s, 'ice_crush');
+            }
+        }
 
         if (s.randomWhiteManager?.isEnabled())
         {

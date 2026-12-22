@@ -1,5 +1,61 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta azul (Yips): botones móviles invertidos y parpadeo realista (2026-12-22)
+
+- **Botones táctiles invertidos visualmente:** añadido `.touch-zone.is-inverted { flex-direction: column-reverse; }` en `public/styles/touch-game.css` y `setTouchZoneInverted(player, inverted)` en `src/game/ui/touch-game.ts` (sin estilos inline). `BlueController` invierte la zona del rival al cumplirse `YIPS_INVERT_AFTER_MS` y la restaura en `clearEffects()`/`destroy()`.
+- **Parpadeo tipo ojo real (`src/game/scenes/game/blue-controller.ts`):** reemplazados los dos rectángulos planos por párpados curvos en forma de almendra (`Graphics`) que se estrechan primero en las esquinas, con sombra suave interior, cierre rápido (`Cubic.In`), breve pausa cerrada (`70 ms`) y apertura más suave (`Cubic.Out`).
+
+
+## Paleta naranja: nuevo efecto visual de Hadoukyū (2026-12-22)
+
+- **`src/game/effects/hadoukyu-aura.ts`:** actualizado a pelota **azul-celeste incandescente** (`0x80f4ff` + halo azul/cian/blanco) con efecto de **ruptura espacial por alta velocidad**:
+  - Cono sónico Mach en 3 capas (`0x0044ff`, `0x00b7ff`, `0xd8f8ff`).
+  - Anillos de choque elípticos dejados atrás en la estela (`WakeRing`).
+  - Ráfaga intensa de líneas de velocidad blancas/celestes/azules y grietas angulares detrás de la bola.
+  - Mantiene la misma API pública (`begin`, `update`, `end`, `destroy`).
+
+
+## Rai: activación simultánea W+S / UP+DOWN en teclado y móvil (2026-12-22)
+
+- **Teclado (`src/game/scenes/Game.ts`):** se reemplazó el doble toque por pulsación simultánea `W + S` (P1) o `UP + DOWN` (P2), usando `raiHeldP1`/`raiHeldP2` y guardas `raiComboFiredP1`/`raiComboFiredP2` para disparar una sola vez por combinación hasta soltar alguna tecla. En 1P ambos pares siguen mapeando a P1 vía `triggerRaiTeleport`.
+- **Móvil (`src/game/ui/touch-game.ts`):** se trackean `upHeld` y `downHeld` de forma independiente en `setupPlayerTouchZone`; al presionar ambos botones táctiles a la vez se dispara `onRaiTap` una sola vez (`raiComboFired`) hasta soltar cualquiera de los dos.
+
+
+## Paleta morada: nueva física de látigo Ohabu con bucles reales (2026-12-22)
+
+- **Física en 3 tramos Bézier (`src/game/scenes/game/purple-controller.ts`):** se reemplazó la oscilación `along`/`perp` (que nunca retrocedía) por 3 curvas Bézier cúbicas encadenadas desde la mitad del campo hasta la línea rival, acotadas dentro de la cancha:
+  1. Primer tramo con **bucle que retrocede y se cruza** sobre su propia estela (`flashAtEnd: true`).
+  2. Segundo tramo con **giro en horquilla brusco** cruzando el lazo anterior (`flashAtEnd: true`).
+  3. Tercer tramo de **latigazo rápido** hacia la paleta rival saliendo por la tangente final en dirección `forwardDir`.
+- **Velocidad -30%:** se escaló `speedFactor` y `outSpeed` por `0.70` para que tanto el recorrido de los 3 tramos como el disparo final sean 30% más lentos.
+
+
+## Paleta rosa: Iron Pole Strike y nuevo Tightrope Walking (2026-12-22)
+
+- **Renombre a Iron Pole Strike:** la habilidad previa de zona central (paseo vertical en la red `x = 400` + arco de salida `+50%`) pasó de `Tightrope Walking` a **`Iron Pole Strike`** en `pink-trajectory.ts`, `scene-api.ts`, `Game.ts`, `ability-controller.ts` y `ball-physics.ts` (`IRON_POLE_STRIKE_OUTPUT_SPEED_MULTIPLIER`, `isIronPoleStrikeShotActive`, `getPinkIronPoleStrikeActive`, `setPinkIronPoleStrikeActive`).
+- **Nuevo Tightrope Walking (`src/game/scenes/game/pink-trajectory.ts`):**
+  - Se arma en cada golpe de la paleta rosa (`armTightropeWalking(forwardDir)`).
+  - Al cruzar la mitad del campo (`x = GAME_WIDTH / 2`), solo se omite si el primer rebote contra pared cae **pasando los 3/4 del campo** hacia el rival (`>= 600` o `<= 200`); en caso contrario invierte su ángulo vertical (`-vy`) manteniendo siempre el sentido horizontal hacia el rival (`Math.abs(vx) * forwardDir`).
+  - **Exclusión mutua:** `tightropeShotActive`, `ironPoleStrikeShotActive` y `temporalDiffHellShotActive` impiden que Tightrope Walking se active si Iron Pole Strike o Temporal Difference Hell están activos en ese tiro.
+
+
+## Paleta gris (estallido anime) y World of Ice (rotura al anotar punto) (2026-12-22)
+
+- **Paleta gris (`src/game/effects/eighth-consciousness.ts`, `src/game/effects/eighth-consciousness-burst.ts`):**
+  - Se conservan solo **5 bolas con el diseño actual (`neon-ball`)**: 1 bola real elegida aleatoriamente entre 5 direcciones amplias (`-0.56` a `+0.56 rad`) y 4 fantasmas con trayectoria curva/ondulada dinámica (`curveAmp`/`curveFreq`).
+  - Los fantasmas se desvanecen progresivamente por posición horizontal hasta desaparecer por completo al cruzar los **3/4 de la pantalla** hacia el lado rival (`GAME_WIDTH * 0.75` o `0.25`).
+  - `EighthConsciousnessBurst` mantiene únicamente el destello radial y las líneas de velocidad cian/esmeralda/blanco al golpear (`380 ms`).
+- **World of Ice (`src/game/scenes/game/match-controller.ts`):**
+  - En `scorePoint()` se rompen todos los cristales con `shatterAllWithoutRespawn()` reproduciendo `worldOfIce.playShatter()` e `ice_crush`.
+  - En `startCountdown()` también se asegura `shatterAllWithoutRespawn()` para que ningún cristal aparezca nunca durante el saque inicial de la paleta celeste.
+
+
+## Mejora visual del selector de paletas 2P (2026-12-22)
+
+- **Revertido a diseño limpio original conservando solo los icPoonos:** se restauraron `PaddleSelectView.ts` y `PaddleSelectController.ts` al layout/marcos/título/botón `BACK (ESC)` originales (sin retícula de fondo, corchetes ni marcos adicionales).
+- **Iconos conservados (`PaddleSelectDecor.ts`):** se mantiene `drawRetroPaddle` con bisel luminoso, sombra de volumen, reflejo metálico para `black` y halo sutil tras los iconos en las tarjetas P1/P2 y en el roster `2×7`.
+
+
 ## Paleta morada: rediseño visual de Habu / Ohabu (2026-12-19)
 
 - **Renderizador (`src/game/effects/habu-visuals.ts`):**

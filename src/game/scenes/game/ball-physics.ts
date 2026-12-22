@@ -30,7 +30,7 @@ export class BallPhysics
     private opponentWallBounce = false;
 
     // Curva/paseo de las habilidades de la paleta rosa
-    // (Tightrope Walking y Temporal Difference Hell).
+    // (Iron Pole Strike, Tightrope Walking y Temporal Difference Hell).
     public readonly pinkTrajectory = new PinkTrajectory();
     private phantomAnimating = false;
     /** Hadoukyū (naranja): boost activo, dueño y velocidad lanzada. */
@@ -85,25 +85,27 @@ export class BallPhysics
         // Temporal Difference Hell no act�a mientras el tiro especial de
         // Tightrope Walking (paseo + arco) siga en curso.
         const temporalActive = isPinkActive && lastHitterIsPink
-            && !this.pinkTrajectory.isTightropeShotActive()
+            && !this.pinkTrajectory.isIronPoleStrikeShotActive()
             && s.getPinkTemporalDifferenceHellActive();
-        const tightropeArmed = isPinkActive && lastHitterIsPink && s.getPinkTightropeWalkingActive();
+        const ironPoleArmed = isPinkActive && lastHitterIsPink
+            && !this.pinkTrajectory.isTightropeShotActive()
+            && s.getPinkIronPoleStrikeActive();
 
         if (s.ball.y - BALL_RADIUS <= 0 && velocityY < 0)
         {
             s.ball.setY(BALL_RADIUS);
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
-            const tightropeTrigger = tightropeArmed && inZone;
+            const ironPoleTrigger = ironPoleArmed && inZone;
             const phantom = this.applyRedPhantomBall(body, 1);
             const tsubameSlide = !phantom && s.brownAbilities.isTsubameActive() && s.brown.applyTsubameWallSlide(body);
             const hakugeiHandled = !phantom && !tsubameSlide && s.brownAbilities.isHakugeiActive() && s.brown.onHakugeiWallBounce(body, 1);
             if (!phantom && !tsubameSlide && !hakugeiHandled) {
-                this.resolveWallBounce(body, 1, temporalActive, tightropeTrigger);
+                this.resolveWallBounce(body, 1, temporalActive, ironPoleTrigger);
             }
-            if (tightropeTrigger)
+            if (ironPoleTrigger)
             {
                 // Se activa una vez: desarmar para el siguiente golpe de paleta.
-                s.setPinkTightropeWalkingActive(false);
+                s.setPinkIronPoleStrikeActive(false);
             }
             // Solo el rebote provocado por el rival desactiva Wonder Castle.
             if (lastHitter !== null && !lastHitterIsPink)
@@ -130,17 +132,17 @@ export class BallPhysics
         {
             s.ball.setY(GAME_HEIGHT - BALL_RADIUS);
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
-            const tightropeTrigger = tightropeArmed && inZone;
+            const ironPoleTrigger = ironPoleArmed && inZone;
             const phantom = this.applyRedPhantomBall(body, -1);
             const tsubameSlide = !phantom && s.brownAbilities.isTsubameActive() && s.brown.applyTsubameWallSlide(body);
             const hakugeiHandled = !phantom && !tsubameSlide && s.brownAbilities.isHakugeiActive() && s.brown.onHakugeiWallBounce(body, -1);
             if (!phantom && !tsubameSlide && !hakugeiHandled) {
-                this.resolveWallBounce(body, -1, temporalActive, tightropeTrigger);
+                this.resolveWallBounce(body, -1, temporalActive, ironPoleTrigger);
             }
-            if (tightropeTrigger)
+            if (ironPoleTrigger)
             {
                 // Se activa una vez: desarmar para el siguiente golpe de paleta.
-                s.setPinkTightropeWalkingActive(false);
+                s.setPinkIronPoleStrikeActive(false);
             }
             // Solo el rebote provocado por el rival desactiva Wonder Castle.
             if (lastHitter !== null && !lastHitterIsPink)
@@ -232,16 +234,16 @@ export class BallPhysics
         body: Phaser.Physics.Arcade.Body,
         direction: 1 | -1,
         temporalDiffHellActive = false,
-        tightropeTrigger = false
+        ironPoleTrigger = false
     ): void
     {
         const s = this.scene;
         const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
         const horizontalSign = this.getHorizontalSignTowardRival();
 
-        // Tightrope Walking: caso especial de la zona roja. La bola se pega a
+        // Iron Pole Strike: caso especial de la zona central. La bola se pega a
         // la red y "camina" por ella antes de salir hacia el rival.
-        if (tightropeTrigger)
+        if (ironPoleTrigger)
         {
             this.pinkTrajectory.startWalk(s.ball, body, direction, horizontalSign);
             return;
@@ -277,7 +279,17 @@ export class BallPhysics
      */
     public updatePinkTrajectory (deltaMs: number): void
     {
-        this.pinkTrajectory.update(deltaMs, this.scene.ball);
+        const s = this.scene;
+        const handled = this.pinkTrajectory.update(deltaMs, s.ball);
+        if (!handled && !s.isServing && !s.serveInFlight)
+        {
+            const body = s.ball.body as Phaser.Physics.Arcade.Body;
+            if (this.pinkTrajectory.maybeTriggerTightropeMidfield(s.ball, body))
+            {
+                // Mutuamente excluyente con Iron Pole Strike en el mismo tiro.
+                s.setPinkIronPoleStrikeActive(false);
+            }
+        }
     }
 
     public checkForGoal (): void
@@ -337,9 +349,14 @@ export class BallPhysics
         {
             if (hitterIsPink)
             {
-                // Cada golpe de la paleta rosa rearma Tightrope Walking para el
-                // siguiente toque en zona roja.
-                s.setPinkTightropeWalkingActive(true);
+                // Cada golpe de la paleta rosa rearma Iron Pole Strike (zona central)
+                // y Tightrope Walking (inversión vertical en la mitad si no hay rebote).
+                s.setPinkIronPoleStrikeActive(true);
+                this.pinkTrajectory.armTightropeWalking(player === 1 ? 1 : -1);
+            }
+            else
+            {
+                this.pinkTrajectory.disarmTightropeWalking();
             }
             // Temporal Difference Hell: curva en cada rebote de pared mientras
             // la �ltima en golpear haya sido la paleta rosa.
@@ -1120,7 +1137,7 @@ export class BallPhysics
         if (s.redAbilities.isRedShotInFlight() || s.redAbilities.isKnuckleActive()) return true;
         if (s.iceAbilities.isTannhauserServeActive()) return true;
         if (s.brownAbilities.isTsubameActive() || s.brownAbilities.isHakugeiActive()) return true;
-        if (this.pinkTrajectory.isActive() || this.pinkTrajectory.isTightropeShotActive()) return true;
+        if (this.pinkTrajectory.isActive() || this.pinkTrajectory.isIronPoleStrikeShotActive()) return true;
         return false;
     }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH } from '../../config/gameplay';
+import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH, PADDLE_MARGIN } from '../../config/gameplay';
 
 type Sign = 1 | -1;
 
@@ -8,10 +8,13 @@ type Sign = 1 | -1;
  *
  * - Temporal Difference Hell: cada rebote contra la pared superior/inferior
  *   lanza la bola en un arco progresivo hacia el rival (igual que la curva de
- *   Tightrope Walking, pero en cualquier pared).
- * - Tightrope Walking: al tocar una zona roja, la bola "camina" pegada a la
- *   red (línea central) durante un instante y después sale en arco hacia el
- *   rival.
+ *   Iron Pole Strike, pero en cualquier pared).
+ * - Iron Pole Strike: al tocar una zona central de la pared, la bola "camina"
+ *   pegada a la red (línea central) durante un instante y después sale en arco
+ *   hacia el rival.
+ * - Tightrope Walking: al llegar a la mitad del campo, si la bola NO va a
+ *   rebotar en la pared superior/inferior, invierte su ángulo vertical manteniendo
+ *   siempre la dirección horizontal hacia la paleta enemiga.
  *
  * La curva se calcula rotando el ángulo respecto a la horizontal poco a poco,
  * de modo que la bola nunca invierte su sentido horizontal ni se queda
@@ -19,22 +22,22 @@ type Sign = 1 | -1;
  */
 export class PinkTrajectory
 {
-    // Zonas rojas de Tightrope Walking: centro de la pared superior/inferior.
+    // Zonas centrales de Iron Pole Strike: centro de la pared superior/inferior.
     // 135px de ancho total (antes 90px).
     public static readonly ZONE_HALF_WIDTH = 67.5;
     public static readonly ZONE_CENTER_X = GAME_WIDTH / 2;
 
-    // Curva de Tightrope Walking: pronunciada.
+    // Curva de Iron Pole Strike: pronunciada.
     public static readonly LAUNCH_ANGLE = 1.15; // rad ≈ 66° respecto a la horizontal
     public static readonly END_ANGLE = 0.28;    // rad ≈ 16°: ángulo final del arco
-    // Curva de Temporal Difference Hell: un poco menor que la de Tightrope.
+    // Curva de Temporal Difference Hell: un poco menor que la de Iron Pole Strike.
     public static readonly HELL_LAUNCH_ANGLE = 0.92; // rad ≈ 53°
     public static readonly HELL_END_ANGLE = 0.22;    // rad ≈ 13°
     public static readonly TEMPORAL_DIFFERENCE_HELL_SPEED_MULTIPLIER = 1.30;
-    public static readonly TIGHTROPE_OUTPUT_SPEED_MULTIPLIER = 1.50;
+    public static readonly IRON_POLE_STRIKE_OUTPUT_SPEED_MULTIPLIER = 1.50;
     public static readonly CURVE_RATE = 1.5;         // rad/s de giro progresivo
 
-    // Paseo sobre la red durante Tightrope Walking. La velocidad del paseo es
+    // Paseo sobre la red durante Iron Pole Strike. La velocidad del paseo es
     // fija (para que se vea como "caminar") y al salir usa +50% de la
     // velocidad que traía la bola.
     public static readonly WALK_DURATION_MS = 900;
@@ -52,9 +55,17 @@ export class PinkTrajectory
     private walkHorizontalSign: Sign = 1;
     private resumeSpeed = 0;
 
-    // Mientras dura el "tiro" de Tightrope (paseo + arco posterior), Temporal
+    // Mientras dura el "tiro" de Iron Pole Strike (paseo + arco posterior), Temporal
     // Difference Hell no aplica su efecto. Se limpia con el siguiente golpe.
+    private ironPoleStrikeShotActive = false;
+    private temporalDiffHellShotActive = false;
+
+    // Tightrope Walking: armado tras golpe de paleta rosa; al cruzar la mitad del
+    // campo invierte el ángulo vertical hacia el rival (salvo si va a rebotar
+    // pasada la marca de 3/4). Es mutuamente excluyente con Iron Pole Strike.
+    private tightropeWalkingArmed = false;
     private tightropeShotActive = false;
+    private tightropeForwardDir: Sign = 1;
 
     public isWalking (): boolean
     {
@@ -66,13 +77,95 @@ export class PinkTrajectory
         return this.walking || this.curving;
     }
 
-    /** ¿Sigue en curso el tiro especial de Tightrope Walking? */
+    /** ¿Sigue en curso el tiro especial de Iron Pole Strike? */
+    public isIronPoleStrikeShotActive (): boolean
+    {
+        return this.ironPoleStrikeShotActive;
+    }
+
+    /** ¿Ya se activó Tightrope Walking en este tiro? */
     public isTightropeShotActive (): boolean
     {
         return this.tightropeShotActive;
     }
 
-    /** Comprueba si la X de la bola está dentro de la zona roja central. */
+    /** Arma Tightrope Walking tras un golpe de la paleta rosa. */
+    public armTightropeWalking (forwardDir: Sign): void
+    {
+        this.tightropeWalkingArmed = true;
+        this.tightropeShotActive = false;
+        this.tightropeForwardDir = forwardDir;
+    }
+
+    /** Desarma Tightrope Walking (rival golpea, saque o rebote). */
+    public disarmTightropeWalking (): void
+    {
+        this.tightropeWalkingArmed = false;
+    }
+
+    /**
+     * Comprueba si la bola cruzó la mitad del campo. Solo omite la activación
+     * si el primer rebote contra la pared ocurre PASANDO los 3/4 del campo hacia
+     * el rival; en cualquier otro caso invierte su ángulo vertical manteniendo
+     * siempre la dirección horizontal hacia la paleta enemiga.
+     */
+    public maybeTriggerTightropeMidfield (
+        ball: Phaser.Physics.Arcade.Image,
+        body: Phaser.Physics.Arcade.Body
+    ): boolean
+    {
+        if (!this.tightropeWalkingArmed || this.ironPoleStrikeShotActive || this.temporalDiffHellShotActive || this.walking || this.curving)
+        {
+            return false;
+        }
+
+        const dir = this.tightropeForwardDir;
+        const crossed = dir === 1
+            ? ball.x >= GAME_WIDTH / 2
+            : ball.x <= GAME_WIDTH / 2;
+        if (!crossed)
+        {
+            return false;
+        }
+
+        this.tightropeWalkingArmed = false;
+
+        const vx = body.velocity.x;
+        const vy = body.velocity.y;
+        const horizVx = Math.abs(vx) * dir;
+        if (horizVx === 0)
+        {
+            return false;
+        }
+
+        const targetX = dir === 1 ? GAME_WIDTH - PADDLE_MARGIN : PADDLE_MARGIN;
+        const threeQuarterX = dir === 1 ? GAME_WIDTH * 0.75 : GAME_WIDTH * 0.25;
+
+        // Evaluar el primer rebote contra pared superior/inferior.
+        // Si ese rebote cae pasado los 3/4 del campo (y antes de la paleta rival), no se activa.
+        if (vy !== 0)
+        {
+            const wallY = vy < 0 ? BALL_RADIUS : GAME_HEIGHT - BALL_RADIUS;
+            const timeToWall = (wallY - ball.y) / vy;
+            if (timeToWall > 0)
+            {
+                const bounceX = ball.x + horizVx * timeToWall;
+                const beforePaddle = dir === 1 ? bounceX < targetX : bounceX > targetX;
+                const pastThreeQuarters = dir === 1 ? bounceX >= threeQuarterX : bounceX <= threeQuarterX;
+                if (beforePaddle && pastThreeQuarters)
+                {
+                    return false;
+                }
+            }
+        }
+
+        // Invertir el ángulo vertical asegurando que siempre avance hacia el rival.
+        this.tightropeShotActive = true;
+        body.setVelocity(horizVx, -vy);
+        return true;
+    }
+
+    /** Comprueba si la X de la bola está dentro de la zona central. */
     public isInZone (ballX: number): boolean
     {
         return Math.abs(ballX - PinkTrajectory.ZONE_CENTER_X) <= PinkTrajectory.ZONE_HALF_WIDTH;
@@ -89,6 +182,8 @@ export class PinkTrajectory
         horizontalSign: Sign
     ): void
     {
+        this.temporalDiffHellShotActive = true;
+        this.tightropeWalkingArmed = false;
         const speed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y))
             * PinkTrajectory.TEMPORAL_DIFFERENCE_HELL_SPEED_MULTIPLIER;
         this.launchArc(
@@ -103,7 +198,7 @@ export class PinkTrajectory
     }
 
     /**
-     * Tightrope Walking: pega la bola a la red y la pasea en vertical durante
+     * Iron Pole Strike: pega la bola a la red y la pasea en vertical durante
      * un instante. Al terminar, sale en arco hacia el rival.
      */
     public startWalk (
@@ -116,12 +211,13 @@ export class PinkTrajectory
         this.curving = false;
         this.curveRemaining = 0;
 
-        this.tightropeShotActive = true;
+        this.ironPoleStrikeShotActive = true;
+        this.tightropeWalkingArmed = false;
         this.walking = true;
         this.walkDirection = direction;
         this.walkHorizontalSign = horizontalSign;
         this.resumeSpeed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y))
-            * PinkTrajectory.TIGHTROPE_OUTPUT_SPEED_MULTIPLIER;
+            * PinkTrajectory.IRON_POLE_STRIKE_OUTPUT_SPEED_MULTIPLIER;
         this.walkRemainingMs = PinkTrajectory.WALK_DURATION_MS;
 
         ball.setX(PinkTrajectory.ZONE_CENTER_X);
@@ -170,6 +266,9 @@ export class PinkTrajectory
     {
         this.endCurve();
         this.cancelWalk();
+        this.ironPoleStrikeShotActive = false;
+        this.temporalDiffHellShotActive = false;
+        this.tightropeWalkingArmed = false;
         this.tightropeShotActive = false;
     }
 
@@ -206,7 +305,7 @@ export class PinkTrajectory
                 this.resumeSpeed,
                 PinkTrajectory.LAUNCH_ANGLE,
                 PinkTrajectory.END_ANGLE,
-                PinkTrajectory.CURVE_RATE * PinkTrajectory.TIGHTROPE_OUTPUT_SPEED_MULTIPLIER
+                PinkTrajectory.CURVE_RATE * PinkTrajectory.IRON_POLE_STRIKE_OUTPUT_SPEED_MULTIPLIER
             );
             return;
         }

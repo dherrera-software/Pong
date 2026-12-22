@@ -88,7 +88,7 @@ export class AbilityController
                 s.paddleSkinP1 = 'pink';
                 s.paddleKiAuraP1.setSkin('pink');
                 s.setPinkWonderCastleActive(true);
-                s.setPinkTightropeWalkingActive(true);
+                s.setPinkIronPoleStrikeActive(true);
                 s.setPinkTemporalDifferenceHellActive(true);
                 break;
             case 'purple':
@@ -165,7 +165,7 @@ export class AbilityController
         s.worldOfIce.clear();
         s.tannhauserServe.clear();
         s.setPinkWonderCastleActive(false);
-        s.setPinkTightropeWalkingActive(false);
+        s.setPinkIronPoleStrikeActive(false);
         s.setPinkTemporalDifferenceHellActive(false);
         s.redAbilities.resetStates();
         s.red.clearBloodshotVisual();

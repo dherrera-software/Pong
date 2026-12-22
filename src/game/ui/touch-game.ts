@@ -19,6 +19,9 @@ function setupPlayerTouchZone(
     if (!upBtn || !downBtn) return;
 
     let lastTouchTriggerAt = 0;
+    let upHeld = false;
+    let downHeld = false;
+    let raiComboFired = false;
 
     const updateVisuals = (up: boolean, down: boolean) => {
         if (up) upBtn.classList.add('is-active');
@@ -42,7 +45,6 @@ function setupPlayerTouchZone(
 
     // Control táctil EXCLUSIVO en los botones (sin tocar canvas ni zonas vacías)
     const bindButton = (btn: HTMLElement, isUp: boolean) => {
-        let lastTapAt = 0;
         const start = (e: Event) => {
             e.preventDefault();
             e.stopPropagation();
@@ -60,7 +62,7 @@ function setupPlayerTouchZone(
                 return;
             }
 
-            // Evitar doble disparo touchstart + mousedown sint�tico en m�vil.
+            // Evitar doble disparo touchstart + mousedown sintético en móvil.
             const now = Date.now();
             const isTouch = e.type === 'touchstart';
             if (isTouch) {
@@ -69,17 +71,16 @@ function setupPlayerTouchZone(
                 return;
             }
 
-            // Doble toque para Rai (paleta negra) en controles normales (solo toque real).
-            if (isTouch) {
-                if (now - lastTapAt <= 400) {
-                    touchUiState.gameCallbacks?.onRaiTap?.(player, isUp ? -1 : 1);
-                    lastTapAt = 0;
-                } else {
-                    lastTapAt = now;
-                }
+            if (isUp) upHeld = true;
+            else downHeld = true;
+
+            // Rai: activar al presionar ambos botones (arriba + abajo) simultáneamente.
+            if (upHeld && downHeld && !raiComboFired) {
+                raiComboFired = true;
+                touchUiState.gameCallbacks?.onRaiTap?.(player, isUp ? -1 : 1);
             }
 
-            applyState(isUp, !isUp);
+            applyState(upHeld, downHeld);
         };
 
         const stop = (e: Event) => {
@@ -89,7 +90,12 @@ function setupPlayerTouchZone(
                 btn.classList.remove('is-active');
                 return;
             }
-            applyState(false, false);
+            if (isUp) upHeld = false;
+            else downHeld = false;
+            if (!upHeld || !downHeld) {
+                raiComboFired = false;
+            }
+            applyState(upHeld, downHeld);
         };
 
         btn.addEventListener('touchstart', start, { passive: false });
@@ -272,4 +278,11 @@ export function hideTouchControls(): void {
 
 export function getTouchState() {
     return { ...touchUiState.touchState };
+}
+
+/** Invierte visualmente el orden de los botones táctiles (p. ej., Yips de la paleta azul). */
+export function setTouchZoneInverted(player: 1 | 2, inverted: boolean): void {
+    const zone = el(player === 1 ? 'touch-zone-left' : 'touch-zone-right');
+    if (!zone) return;
+    zone.classList.toggle('is-inverted', inverted);
 }

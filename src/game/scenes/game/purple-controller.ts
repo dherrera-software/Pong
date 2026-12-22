@@ -5,22 +5,40 @@ import {
     BALL_RADIUS,
     GAME_HEIGHT,
     GAME_WIDTH,
+    PADDLE_MARGIN,
     SUDDEN_DEATH_MAX_SPEED
 } from '../../config/gameplay';
 import { HabuVisuals } from '../../effects/habu-visuals';
 
+interface Vec2 {
+    x: number;
+    y: number;
+}
+
+interface WhipSegment {
+    p0: Vec2;
+    p1: Vec2;
+    p2: Vec2;
+    p3: Vec2;
+    durationMs: number;
+    flashAtEnd: boolean;
+}
+
 /**
  * Controlador del Habu (paleta morada).
  *
- * Al cruzar la mitad del campo, describe un látigo serpenteante amplio con
- * giros en horquilla y lazos cerrados, cinta amarilla luminosa fluida,
- * destellos estelares explosivos en cada quiebre y bola estirada en óvalo dorado.
+ * Al cruzar la mitad del campo, construye una trayectoria de látigo en 3 tramos
+ * (Bézier cúbicos encadenados) con bucles que se cruzan hacia atrás y giros en
+ * horquilla con destellos estelares en cada vértice, igual que el Ohabu del anime.
  */
 export class PurpleController {
     private readonly visuals: HabuVisuals;
     private maxVelocityRaised = false;
-    private initialSign: 1 | -1 = 1;
-    private lastSweepIndex = -1;
+    private segments: WhipSegment[] = [];
+    private segIndex = 0;
+    private segElapsedMs = 0;
+    private exitVx = 400;
+    private exitVy = 0;
 
     constructor(private readonly scene: GameScene) {
         this.visuals = new HabuVisuals(scene);
@@ -58,11 +76,16 @@ export class PurpleController {
             s.purpleAbilities.activateHabu();
             this.raiseMaxVelocity(body);
             const base = s.purpleAbilities.getHabuBase();
-            this.initialSign = this.pickInitialSign(s.ball.y, base.vy);
-            this.lastSweepIndex = 0;
+            const forwardDir: 1 | -1 = base.vx >= 0 ? 1 : -1;
+            const initialSign = this.pickInitialSign(s.ball.y, base.vy);
+
+            this.segments = this.buildOhabuPath(s.ball.x, s.ball.y, forwardDir, initialSign, base.speed);
+            this.segIndex = 0;
+            this.segElapsedMs = 0;
+
             this.visuals.clear();
             this.visuals.pushTrailPoint(s.ball.x, s.ball.y);
-            this.visuals.spawnFlash(s.ball.x, s.ball.y, 44);
+            this.visuals.spawnFlash(s.ball.x, s.ball.y, 46);
         }
 
         if (!s.purpleAbilities.isHabuActive()) {
@@ -71,57 +94,131 @@ export class PurpleController {
         }
 
         const base = s.purpleAbilities.getHabuBase();
-        if (base.speed <= 0) {
+        if (base.speed <= 0 || this.segments.length === 0) {
             this.stopVisual();
             return;
         }
 
-        // Red de seguridad: si el látigo toca una pared moviéndose hacia ella,
-        // termina y devuelve la trayectoria normal dentro del campo.
-        const hitTop = s.ball.y <= BALL_RADIUS && body.velocity.y < 0;
-        const hitBottom = s.ball.y >= GAME_HEIGHT - BALL_RADIUS && body.velocity.y > 0;
-        if (hitTop || hitBottom) {
-            s.ball.y = hitTop ? BALL_RADIUS : GAME_HEIGHT - BALL_RADIUS;
-            s.purpleAbilities.endHabu();
-            this.stopVisual();
+        const seg = this.segments[this.segIndex];
+        this.segElapsedMs += delta;
+        const dtSec = Math.max(0.001, delta / 1000);
 
-            const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
-            const speed = Math.min(base.speed, maxSpeed);
-            const dx = base.vx / base.speed;
-            let dy = base.vy / base.speed;
-            if (hitTop ? dy < 0 : dy > 0) {
-                dy = -dy;
+        if (this.segElapsedMs >= seg.durationMs) {
+            const endPos = seg.p3;
+            if (seg.flashAtEnd) {
+                this.visuals.spawnFlash(endPos.x, endPos.y, 44);
             }
-            body.setVelocity(dx * speed, dy * speed);
-            s.currentBallSpeed = speed;
-            return;
+
+            this.segElapsedMs = 0;
+            this.segIndex += 1;
+
+            // Al terminar el último tramo, sale disparada por la tangente final hacia el rival.
+            if (this.segIndex >= this.segments.length) {
+                body.setVelocity(this.exitVx, this.exitVy);
+                this.visuals.pushTrailPoint(endPos.x, endPos.y);
+                this.visuals.update(delta, this.exitVx, this.exitVy);
+                s.purpleAbilities.endHabu();
+                this.restoreMaxVelocity();
+                this.segments.length = 0;
+                return;
+            }
         }
 
-        const cfg = ABILITIES.PURPLE;
-        const forwardSpeed = Math.min(
-            base.speed * (1 + cfg.HABU_SPEED_BOOST),
-            cfg.HABU_MAX_FORWARD_SPEED
-        );
-        const phase = s.purpleAbilities.addHabuPhase(delta / cfg.HABU_SWEEP_DURATION_MS);
-        const sweepIndex = Math.floor(phase);
-        const u = phase - sweepIndex;
+        const activeSeg = this.segments[this.segIndex];
+        const t = Math.max(0, Math.min(1, this.segElapsedMs / activeSeg.durationMs));
+        const target = this.evalCubic(activeSeg, t);
 
-        if (sweepIndex > this.lastSweepIndex) {
-            this.lastSweepIndex = sweepIndex;
-            this.visuals.spawnFlash(s.ball.x, s.ball.y, 38);
-        }
-
-        const sign = (sweepIndex % 2 === 0 ? 1 : -1) * this.initialSign;
-        const forwardDir = base.vx >= 0 ? 1 : -1;
-
-        // Barrido amplio con ligero retroceso en el giro para formar horquillas
-        // y lazos fluidos estilo Ohabu sin frenar el avance hacia el rival.
-        const along = forwardSpeed * (0.16 + 1.05 * Math.sin(u * Math.PI) - 0.24 * Math.sin(u * Math.PI * 2));
-        const perp = sign * cfg.HABU_SWEEP_SPEED * (1.20 - 0.34 * u);
-        body.setVelocity(forwardDir * along, perp);
+        body.setVelocity((target.x - s.ball.x) / dtSec, (target.y - s.ball.y) / dtSec);
 
         this.visuals.pushTrailPoint(s.ball.x, s.ball.y);
         this.visuals.update(delta, body.velocity.x, body.velocity.y);
+    }
+
+    /**
+     * Construye 3 tramos curvos con bucles que retroceden sobre sí mismos y
+     * quiebres en horquilla, acotados dentro de los límites de la cancha.
+     */
+    private buildOhabuPath(
+        startX: number,
+        startY: number,
+        forwardDir: 1 | -1,
+        sign: 1 | -1,
+        baseSpeed: number
+    ): WhipSegment[] {
+        const minY = BALL_RADIUS + 28;
+        const maxY = GAME_HEIGHT - BALL_RADIUS - 28;
+        const clampY = (y: number): number => Math.max(minY, Math.min(maxY, y));
+        const clampX = (x: number): number => Math.max(PADDLE_MARGIN + 18, Math.min(GAME_WIDTH - PADDLE_MARGIN - 18, x));
+
+        const endX = forwardDir === 1 ? GAME_WIDTH - PADDLE_MARGIN : PADDLE_MARGIN;
+        const span = endX - startX; // positivo para P1, negativo para P2
+        const s1 = sign;
+        const s2 = -sign;
+
+        // Vértices intermedios dentro de la mitad del rival.
+        const a0: Vec2 = { x: startX, y: clampY(startY) };
+        const a1: Vec2 = { x: clampX(startX + span * 0.42), y: clampY(GAME_HEIGHT * 0.5 + s1 * 155) };
+        const a2: Vec2 = { x: clampX(startX + span * 0.68), y: clampY(GAME_HEIGHT * 0.5 + s2 * 165) };
+        const a3: Vec2 = { x: endX, y: clampY(GAME_HEIGHT * 0.5 + s1 * (45 + Math.random() * 85)) };
+
+        // Velocidad de referencia para escalar duración de los 3 tramos (30% más lento).
+        const speedFactor = Math.max(0.75, Math.min(1.4, baseSpeed / 520)) * 0.70;
+        const d1 = Math.round(290 / speedFactor);
+        const d2 = Math.round(280 / speedFactor);
+        const d3 = Math.round(240 / speedFactor);
+
+        const seg1: WhipSegment = {
+            p0: a0,
+            // Se lanza muy adelante y luego se curva HACIA ATRÁS formando un lazo abierto.
+            p1: { x: clampX(startX + span * 0.78), y: clampY(a0.y + s1 * 185) },
+            p2: { x: clampX(startX - span * 0.16), y: clampY(a1.y + s2 * 150) },
+            p3: a1,
+            durationMs: d1,
+            flashAtEnd: true
+        };
+
+        const seg2: WhipSegment = {
+            p0: a1,
+            // Giro en horquilla brusco cruzando por encima del lazo anterior.
+            p1: { x: clampX(startX + span * 0.92), y: clampY(a1.y + s2 * 220) },
+            p2: { x: clampX(startX + span * 0.18), y: clampY(a2.y + s1 * 190) },
+            p3: a2,
+            durationMs: d2,
+            flashAtEnd: true
+        };
+
+        const seg3: WhipSegment = {
+            p0: a2,
+            // Latigazo final rápido hacia la paleta enemiga.
+            p1: { x: clampX(startX + span * 0.58), y: clampY(a2.y + s1 * 145) },
+            p2: { x: clampX(startX + span * 0.86), y: clampY(a3.y + s2 * 60) },
+            p3: a3,
+            durationMs: d3,
+            flashAtEnd: false
+        };
+
+        // Calcular tangente final hacia el rival con velocidad reducida en un 30%.
+        const outSpeed = Math.min(
+            baseSpeed * (1 + ABILITIES.PURPLE.HABU_SPEED_BOOST),
+            ABILITIES.PURPLE.HABU_MAX_FORWARD_SPEED
+        ) * 0.70;
+        const tx = seg3.p3.x - seg3.p2.x;
+        const ty = seg3.p3.y - seg3.p2.y;
+        const mag = Math.hypot(tx, ty) || 1;
+        this.exitVx = Math.max(outSpeed * 0.65, Math.abs((tx / mag) * outSpeed)) * forwardDir;
+        this.exitVy = (ty / mag) * outSpeed * 0.7;
+
+        return [seg1, seg2, seg3];
+    }
+
+    private evalCubic(seg: WhipSegment, t: number): Vec2 {
+        const inv = 1 - t;
+        const it2 = inv * inv;
+        const t2 = t * t;
+        return {
+            x: inv * it2 * seg.p0.x + 3 * it2 * t * seg.p1.x + 3 * inv * t2 * seg.p2.x + t2 * t * seg.p3.x,
+            y: inv * it2 * seg.p0.y + 3 * it2 * t * seg.p1.y + 3 * inv * t2 * seg.p2.y + t2 * t * seg.p3.y
+        };
     }
 
     private pickInitialSign(ballY: number, baseVy: number): 1 | -1 {
@@ -138,14 +235,19 @@ export class PurpleController {
         this.maxVelocityRaised = true;
     }
 
+    private restoreMaxVelocity(): void {
+        if (!this.maxVelocityRaised) return;
+        const body = this.scene.ball.body as Phaser.Physics.Arcade.Body;
+        const maxSpeed = this.scene.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+        this.maxVelocityRaised = false;
+    }
+
     private stopVisual(): void {
-        if (this.maxVelocityRaised) {
-            const body = this.scene.ball.body as Phaser.Physics.Arcade.Body;
-            const maxSpeed = this.scene.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
-            body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
-            this.maxVelocityRaised = false;
-        }
-        this.lastSweepIndex = -1;
+        this.restoreMaxVelocity();
+        this.segments.length = 0;
+        this.segIndex = 0;
+        this.segElapsedMs = 0;
         this.visuals.clear();
     }
 }

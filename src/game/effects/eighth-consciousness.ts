@@ -15,19 +15,28 @@ interface GhostBall
     spin: SpinServeEffect;
     vx: number;
     vy: number;
+    baseSpeed: number;
+    startX: number;
+    fadeEndX: number;
+    forwardDir: 1 | -1;
+    ageMs: number;
+    curveAmp: number;
+    curveFreq: number;
+    curvePhase: number;
     lifeMs: number;
     active: boolean;
 }
 
 const MAX_ALPHA = 1;
 const TRAIL_COUNT = 5;
+const TOTAL_BALLS = 5;
 
 /**
  * Bolas fantasma de "Eighth Consciousness" (paleta gris).
  *
- * Imágenes puras sin cuerpo físico: rebotan solo en paredes superior/inferior,
- * nunca chocan con paletas ni anotan. Se dibujan igual que la bola real
- * (misma imagen + estela) para que el usuario pueda diferenciarlas por detalle propio.
+ * - Genera 5 trayectorias amplias y dinámicas (1 bola real elegida al azar + 4 fantasmas).
+ * - Los fantasmas se curvan/ondulan en su recorrido y se desvanecen por completo
+ *   al cruzar los 3/4 de la cancha hacia el lado oponente.
  */
 export class EighthConsciousnessEffect
 {
@@ -59,6 +68,14 @@ export class EighthConsciousnessEffect
                 spin: new SpinServeEffect(scene),
                 vx: 0,
                 vy: 0,
+                baseSpeed: 0,
+                startX: 0,
+                fadeEndX: GAME_WIDTH * 0.75,
+                forwardDir: 1,
+                ageMs: 0,
+                curveAmp: 0,
+                curveFreq: 0,
+                curvePhase: 0,
                 lifeMs: 0,
                 active: false
             });
@@ -66,39 +83,74 @@ export class EighthConsciousnessEffect
     }
 
     /**
-     * Invoca fantasmas (4 + bola real = 5) y desvía la bola principal.
+     * Invoca 4 fantasmas + la bola real (5 en total) en 5 direcciones amplias y dinámicas;
+     * cualquiera de las 5 posiciones puede ser aleatoriamente la bola real.
      */
     public spawn (
         source: Phaser.GameObjects.Image,
         body: Phaser.Physics.Arcade.Body
     ): void
     {
-        const count = ABILITIES.GRAY.DUPLICATE_SPAWN_PER_HIT;
         const x = source.x;
         const y = source.y;
         const baseAngle = Math.atan2(body.velocity.y, body.velocity.x);
         const baseSpeed = Math.max(1, Math.hypot(body.velocity.x, body.velocity.y));
+        const forwardDir: 1 | -1 = body.velocity.x >= 0 ? 1 : -1;
+        const fadeEndX = forwardDir === 1 ? GAME_WIDTH * 0.75 : GAME_WIDTH * 0.25;
 
-        const mainOffset = this.pickMainOffset();
-        const ghostOffsets = this.pickGhostOffsets(count, mainOffset);
+        // 5 direcciones bien diferenciadas hacia el lado rival; elegimos una al azar para la real.
+        const slots = [-0.56, -0.28, 0, 0.28, 0.56].map(
+            (offset) => offset + (Math.random() - 0.5) * 0.08
+        );
+        const realIndex = Math.floor(Math.random() * TOTAL_BALLS);
 
-        // Cambiar ángulo de la bola principal en el momento del golpe.
-        const mainAngle = baseAngle + mainOffset;
-        body.setVelocity(Math.cos(mainAngle) * baseSpeed, Math.sin(mainAngle) * baseSpeed);
+        // Limitar el ángulo de la bola real para evitar trayectorias demasiado verticales.
+        const rawMainAngle = baseAngle + slots[realIndex];
+        const minHoriz = Math.max(160, baseSpeed * 0.55);
+        let mainVx = Math.cos(rawMainAngle) * baseSpeed;
+        let mainVy = Math.sin(rawMainAngle) * baseSpeed;
+        if (Math.sign(mainVx) !== forwardDir || Math.abs(mainVx) < minHoriz)
+        {
+            mainVx = forwardDir * minHoriz;
+            const signY = mainVy >= 0 ? 1 : -1;
+            mainVy = signY * Math.sqrt(Math.max(0, baseSpeed * baseSpeed - mainVx * mainVx));
+        }
+        body.setVelocity(mainVx, mainVy);
+
+        const ghostOffsets = slots.filter((_, idx) => idx !== realIndex);
+        const count = Math.min(ghostOffsets.length, ABILITIES.GRAY.DUPLICATE_SPAWN_PER_HIT);
 
         for (let i = 0; i < count; i++)
         {
             const ghost = this.pickSlot();
-            const angle = baseAngle + ghostOffsets[i] + (Math.random() - 0.5) * 0.05;
-            const speed = baseSpeed * (0.9 + Math.random() * 0.1);
+            const rawAngle = baseAngle + ghostOffsets[i];
+            const speed = baseSpeed * (0.86 + Math.random() * 0.28);
 
-            const lateral = (i - (count - 1) / 2) * 4;
-            const px = this.clampX(x + Math.cos(angle + Math.PI / 2) * lateral);
-            const py = this.clampY(y + Math.sin(angle + Math.PI / 2) * lateral);
+            let vx = Math.cos(rawAngle) * speed;
+            let vy = Math.sin(rawAngle) * speed;
+            if (Math.sign(vx) !== forwardDir || Math.abs(vx) < speed * 0.45)
+            {
+                vx = forwardDir * speed * 0.55;
+                const signY = vy >= 0 ? 1 : -1;
+                vy = signY * Math.sqrt(Math.max(0, speed * speed - vx * vx));
+            }
 
-            ghost.vx = Math.cos(angle) * speed;
-            ghost.vy = Math.sin(angle) * speed;
-            ghost.lifeMs = ABILITIES.GRAY.DUPLICATE_LIFETIME_MS;
+            const lateral = (i - (count - 1) / 2) * 5;
+            const px = this.clampX(x + Math.cos(rawAngle + Math.PI / 2) * lateral);
+            const py = this.clampY(y + Math.sin(rawAngle + Math.PI / 2) * lateral);
+
+            ghost.vx = vx;
+            ghost.vy = vy;
+            ghost.baseSpeed = speed;
+            ghost.startX = px;
+            ghost.fadeEndX = fadeEndX;
+            ghost.forwardDir = forwardDir;
+            ghost.ageMs = 0;
+            // Curvatura/ondulación dinámica distinta para cada pelota fantasma.
+            ghost.curveAmp = (i % 2 === 0 ? 1 : -1) * (160 + Math.random() * 140);
+            ghost.curveFreq = 0.0055 + Math.random() * 0.004;
+            ghost.curvePhase = Math.random() * Math.PI * 2;
+            ghost.lifeMs = Math.max(2200, ABILITIES.GRAY.DUPLICATE_LIFETIME_MS);
             ghost.active = true;
 
             this.applySourceVisual(ghost, source);
@@ -129,35 +181,38 @@ export class EighthConsciousnessEffect
     {
         const step = Math.min(Math.max(deltaMs, 0), 50);
         const dt = step / 1000;
-        const fadeMs = ABILITIES.GRAY.DUPLICATE_FADE_MS;
 
         for (const ghost of this.ghosts)
         {
             if (!ghost.active) continue;
 
             ghost.lifeMs -= step;
+            ghost.ageMs += step;
             if (ghost.lifeMs <= 0)
             {
                 this.deactivate(ghost);
                 continue;
             }
 
-            // Avanzar estela (cascada) antes de mover la cabeza.
             this.advanceTrail(ghost);
 
+            // Desplazamiento dinámico curvo/ondulado en lugar de línea recta.
+            const sway = Math.sin(ghost.ageMs * ghost.curveFreq + ghost.curvePhase) * ghost.curveAmp;
             let x = ghost.image.x + ghost.vx * dt;
-            let y = ghost.image.y + ghost.vy * dt;
+            let y = ghost.image.y + (ghost.vy + sway) * dt;
 
-            // Rebote solo en paredes superior/inferior.
-            if (y - BALL_RADIUS <= 0 && ghost.vy < 0)
+            // Rebote en paredes superior/inferior.
+            if (y - BALL_RADIUS <= 0 && ghost.vy + sway < 0)
             {
                 y = BALL_RADIUS;
                 ghost.vy = -ghost.vy;
+                ghost.curveAmp = -ghost.curveAmp;
             }
-            else if (y + BALL_RADIUS >= GAME_HEIGHT && ghost.vy > 0)
+            else if (y + BALL_RADIUS >= GAME_HEIGHT && ghost.vy + sway > 0)
             {
                 y = GAME_HEIGHT - BALL_RADIUS;
                 ghost.vy = -ghost.vy;
+                ghost.curveAmp = -ghost.curveAmp;
             }
 
             if (leftPaddle && rightPaddle && this.hitsPaddle(x, y, ghost.vx, leftPaddle, rightPaddle))
@@ -166,8 +221,12 @@ export class EighthConsciousnessEffect
                 return;
             }
 
-            // Fuera de la cancha por los lados: se recicla (nunca anota).
-            if (x < -BALL_RADIUS * 4 || x > GAME_WIDTH + BALL_RADIUS * 4)
+            // Desvanecimiento exacto al cruzar los 3/4 de la cancha hacia el rival.
+            const totalSpan = Math.max(1, Math.abs(ghost.fadeEndX - ghost.startX));
+            const traveled = (x - ghost.startX) * ghost.forwardDir;
+            const progress = Math.max(0, traveled / totalSpan);
+
+            if (progress >= 1 || x < -BALL_RADIUS * 4 || x > GAME_WIDTH + BALL_RADIUS * 4)
             {
                 this.deactivate(ghost);
                 continue;
@@ -175,8 +234,7 @@ export class EighthConsciousnessEffect
 
             ghost.image.setPosition(x, y);
 
-            const fadeProgress = Math.min(1, ghost.lifeMs / fadeMs);
-            const alpha = MAX_ALPHA * (0.25 + 0.75 * fadeProgress);
+            const alpha = MAX_ALPHA * Math.max(0, 1 - Math.pow(progress, 1.15));
             ghost.image.setAlpha(alpha);
             this.fadeTrail(ghost, alpha);
             ghost.spin.setAlpha(alpha);
@@ -224,26 +282,6 @@ export class EighthConsciousnessEffect
         const dx = x - closestX;
         const dy = y - closestY;
         return (dx * dx) + (dy * dy) <= BALL_RADIUS * BALL_RADIUS;
-    }
-
-    private pickMainOffset (): number
-    {
-        const spread = ABILITIES.GRAY.DUPLICATE_ANGLE_SPREAD;
-        const choices = [-spread, spread, -spread * 0.5, spread * 0.5];
-        return choices[Math.floor(Math.random() * choices.length)];
-    }
-
-    private pickGhostOffsets (count: number, mainOffset: number): number[]
-    {
-        const spread = ABILITIES.GRAY.DUPLICATE_ANGLE_SPREAD;
-        const candidates = [-spread * 1.8, -spread * 0.9, spread * 0.9, spread * 1.8, 0];
-        candidates.sort((a, b) => Math.abs(a - mainOffset) - Math.abs(b - mainOffset));
-        const picked = candidates.slice(1, 1 + count);
-        while (picked.length < count)
-        {
-            picked.push((picked.length % 2 === 0 ? -1 : 1) * spread * (0.6 + picked.length * 0.25));
-        }
-        return picked;
     }
 
     private advanceTrail (ghost: GhostBall): void

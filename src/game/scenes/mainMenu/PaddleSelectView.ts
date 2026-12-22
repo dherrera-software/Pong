@@ -3,6 +3,9 @@ import { GAME_WIDTH, RETRO_FONT } from '../../config/gameplay';
 import type { PaddleSkin } from '../../types';
 import { isTouchDevice } from '../../ui/touch-controls';
 import { PADDLE_SKIN_LABELS, PADDLE_SKINS } from './menuState';
+import { drawRetroPaddle, getSkinGlowColor } from './PaddleSelectDecor';
+
+export { drawRetroPaddle };
 
 export interface PaddleSelectViewCallbacks {
     onP1OptionClick(index: number): void;
@@ -57,61 +60,9 @@ const CARD_BG = 0x0c0f18;
 const SLOT_BG = 0x0d1019;
 const SLOT_BORDER = 0x2c3242;
 
-const SKIN_COLORS: Record<PaddleSkin, number> = {
-    white: 0xf0f4f8,
-    brown: 0x9b7647,
-    yellow: 0xf7cf28,
-    gray: 0x9aa6b5,
-    cyan: 0x1ee3ff,
-    pink: 0xff6fb1,
-    green: 0x34d38b,
-    red: 0xf0444d,
-    black: 0x0b0d13,
-    purple: 0xa78bfa,
-    gold: 0xf59e0b,
-    orange: 0xf97316,
-    dark_green: 0x187947,
-    blue: 0x3b82f6
-};
-
 interface HintSegment {
     text: string;
     color: string;
-}
-
-/** Dibuja una paleta retro con bandas horizontales sutiles (y borde visible para negro). */
-export function drawRetroPaddle(
-    g: Phaser.GameObjects.Graphics,
-    cx: number,
-    cy: number,
-    w: number,
-    h: number,
-    skin: PaddleSkin
-): void {
-    g.clear();
-    const x = Math.round(cx - w / 2);
-    const y = Math.round(cy - h / 2);
-    const baseColor = SKIN_COLORS[skin] ?? 0xffffff;
-
-    g.fillStyle(baseColor, 1);
-    g.fillRect(x, y, w, h);
-
-    if (skin === 'black') {
-        g.fillStyle(0x9aa3b2, 1);
-        g.fillRect(x, y, w, h);
-        g.fillStyle(baseColor, 1);
-        g.fillRect(x + 1, y + 1, w - 2, h - 2);
-        return;
-    }
-
-    // Sutil relieve retro en el borde izquierdo y líneas horizontales
-    g.fillStyle(0xffffff, 0.2);
-    g.fillRect(x, y, 2, h);
-
-    g.fillStyle(0x000000, 0.18);
-    for (let sy = y + 3; sy < y + h - 1; sy += 4) {
-        g.fillRect(x, sy, w, 1);
-    }
 }
 
 export class PaddleSelectView {
@@ -206,7 +157,7 @@ export class PaddleSelectView {
     }
 
     updateCardSkin(card: PlayerCardRefs, skin: PaddleSkin): void {
-        drawRetroPaddle(card.paddleGraphics, card.paddleX, card.paddleY, 16, 74, skin);
+        drawRetroPaddle(card.paddleGraphics, card.paddleX, card.paddleY, 16, 74, skin, true);
         card.skinNameText.setText(PADDLE_SKIN_LABELS[skin] ?? skin.toUpperCase());
     }
 
@@ -312,9 +263,20 @@ export class PaddleSelectView {
             box.setStrokeStyle(1, SLOT_BORDER, 1);
             this.container.add(box);
 
+            // Halo y sombreado sutil detrás del icono de cada paleta.
+            if (skin) {
+                const iconHalo = this.scene.add.graphics();
+                const glow = getSkinGlowColor(skin);
+                iconHalo.fillStyle(glow, 0.14);
+                iconHalo.fillCircle(x, y - 9, 17);
+                iconHalo.fillStyle(glow, 0.10);
+                iconHalo.fillEllipse(x, y + 6, 26, 7);
+                this.container.add(iconHalo);
+            }
+
             const preview = this.scene.add.graphics();
             if (skin) {
-                drawRetroPaddle(preview, x, y - 9, 10, 28, skin);
+                drawRetroPaddle(preview, x, y - 9, 10, 28, skin, false);
             }
             this.container.add(preview);
 

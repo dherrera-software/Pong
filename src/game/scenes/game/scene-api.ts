@@ -101,8 +101,8 @@ export interface GameScene extends Phaser.Scene
     // Estado de habilidades rosa
     getPinkWonderCastleActive(): boolean;
     setPinkWonderCastleActive(v: boolean): void;
-    getPinkTightropeWalkingActive(): boolean;
-    setPinkTightropeWalkingActive(v: boolean): void;
+    getPinkIronPoleStrikeActive(): boolean;
+    setPinkIronPoleStrikeActive(v: boolean): void;
     getPinkTemporalDifferenceHellActive(): boolean;
     setPinkTemporalDifferenceHellActive(v: boolean): void;
     isPinkWonderCastleBoostActive(): boolean;

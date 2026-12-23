@@ -4,11 +4,7 @@ import type { GameMode, PaddleSkin } from '../types';
 export interface RedAbilitiesState {
     enabled: boolean;
     redPlayer: 1 | 2 | null;
-    /** Stacks de "Sangre" (temporales, se ganan con golpes directos). */
-    bloodshotStacks: number;
-    /** Jugador afectado por Bloodshot (el rival del rojo). */
-    bloodshotTarget: 1 | 2 | null;
-    /** Stacks de "Sangrado" (permanentes en el partido, máx 3). */
+    /** Stacks de "Sangrado" (único debuff de Bloodshot, máx 3, -10% vel. por stack). */
     bloodshotPermStacks: number;
     bloodshotPermTarget: 1 | 2 | null;
     knuckleActive: boolean;
@@ -42,8 +38,6 @@ export class RedAbilitiesManager {
         return {
             enabled: false,
             redPlayer: null,
-            bloodshotStacks: 0,
-            bloodshotTarget: null,
             bloodshotPermStacks: 0,
             bloodshotPermTarget: null,
             knuckleActive: false,
@@ -59,7 +53,7 @@ export class RedAbilitiesManager {
     public resetStates(): void { this.state = this.createInitialState(); }
 
     public resetRound(): void {
-        // Mantiene Sangre y Sangrado según reglas; limpia estado de vuelo.
+        // Mantiene stacks de Sangrado entre rondas; limpia estado de vuelo.
         this.state.knuckleActive = false;
         this.state.knuckleOwner = null;
         this.state.knuckleServeShot = false;
@@ -68,7 +62,7 @@ export class RedAbilitiesManager {
         this.state.redShotHitWall = false;
     }
 
-    /** Punto anotado: no reinicia Sangre/Sangrado (Sangrado es permanente en el partido). */
+    /** Punto anotado: conserva Sangrado; limpia estado de vuelo. */
     public onPointScored(_scorer: 1 | 2): void {
         this.state.knuckleActive = false;
         this.state.knuckleOwner = null;
@@ -120,53 +114,42 @@ export class RedAbilitiesManager {
     public getRedShotOwner(): 1 | 2 | null { return this.state.redShotOwner; }
 
     /**
-     * Registra golpe directo al rival (sin rebote de pared).
-     * - Si ya hay 3 stacks de Sangre, un golpe directo consume Sangre (0) y añade 1 stack de Sangrado (máx 3).
-     * - Si no, agrega 1 stack de Sangre.
-     * Retorna true si se activó un stack de Sangrado.
+     * Registra golpe directo al rival: añade directamente 1 stack de Sangrado (máx 3).
+     * Retorna true si el rival queda con Sangrado activo.
      */
     public registerDirectHit(target: 1 | 2, _nowMs: number): boolean {
-        if (this.state.bloodshotStacks >= ABILITIES.RED.BLOODSHOT_MAX_STACKS) {
-            this.state.bloodshotStacks = 0;
-            this.state.bloodshotTarget = null;
-            this.state.bloodshotPermTarget = target;
-            this.state.bloodshotPermStacks = Math.min(
-                ABILITIES.RED.BLOODSHOT_PERM_MAX_STACKS,
-                this.state.bloodshotPermStacks + 1
-            );
-            return true;
-        }
-
-        this.state.bloodshotTarget = target;
-        this.state.bloodshotStacks = Math.min(ABILITIES.RED.BLOODSHOT_MAX_STACKS, this.state.bloodshotStacks + 1);
-        return false;
+        this.state.bloodshotPermTarget = target;
+        this.state.bloodshotPermStacks = Math.min(
+            ABILITIES.RED.BLOODSHOT_PERM_MAX_STACKS,
+            this.state.bloodshotPermStacks + 1
+        );
+        return this.state.bloodshotPermStacks > 0;
     }
 
-    /** Rebote en pared: reinicia stacks de Sangre (única forma de reiniciarlos). */
+    /** Rebote en pared de un tiro rojo: reduce los stacks de Sangrado en 1. */
     public resetBloodStacksByBounce(): void {
-        this.state.bloodshotStacks = 0;
-        this.state.bloodshotTarget = null;
+        if (this.state.bloodshotPermStacks <= 0) return;
+        this.state.bloodshotPermStacks = Math.max(0, this.state.bloodshotPermStacks - 1);
+        if (this.state.bloodshotPermStacks === 0) {
+            this.state.bloodshotPermTarget = null;
+        }
     }
 
-    public getBloodshotStacks(): number { return this.state.bloodshotStacks; }
-    public getBloodshotTarget(): 1 | 2 | null { return this.state.bloodshotTarget; }
+    public getBloodshotStacks(): number { return 0; }
+    public getBloodshotTarget(): 1 | 2 | null { return null; }
     public getBloodshotPermStacks(): number { return this.state.bloodshotPermStacks; }
     public getBloodshotPermTarget(): 1 | 2 | null { return this.state.bloodshotPermTarget; }
 
     public isStunned(_player: 1 | 2, _nowMs: number): boolean { return false; }
     public clearExpiredStun(_nowMs: number): void { /* sin stun */ }
 
-    /** Multiplicador de velocidad para el rival (stacks temporales + Sangrado permanente). */
+    /** Multiplicador de velocidad para el rival según los stacks de Sangrado (-10% c/u). */
     public getOpponentSlowMultiplier(player: 1 | 2): number {
         if (!this.state.enabled) return 1;
-        let mult = 1;
-        if (this.state.bloodshotTarget === player && this.state.bloodshotStacks > 0) {
-            mult *= Math.max(0.4, 1 - (this.state.bloodshotStacks * ABILITIES.RED.BLOODSHOT_SLOW_PER_STACK));
-        }
         if (this.state.bloodshotPermTarget === player && this.state.bloodshotPermStacks > 0) {
-            mult *= Math.max(0.4, 1 - (this.state.bloodshotPermStacks * ABILITIES.RED.BLOODSHOT_PERM_SLOW_PER_STACK));
+            return Math.max(0.4, 1 - (this.state.bloodshotPermStacks * ABILITIES.RED.BLOODSHOT_PERM_SLOW_PER_STACK));
         }
-        return mult;
+        return 1;
     }
 
     public isRedShotDirectCandidate(): boolean {

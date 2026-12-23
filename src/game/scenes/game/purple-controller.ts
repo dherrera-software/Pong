@@ -161,8 +161,8 @@ export class PurpleController {
         const a2: Vec2 = { x: clampX(startX + span * 0.68), y: clampY(GAME_HEIGHT * 0.5 + s2 * 165) };
         const a3: Vec2 = { x: endX, y: clampY(GAME_HEIGHT * 0.5 + s1 * (45 + Math.random() * 85)) };
 
-        // Velocidad de referencia para escalar duración de los 3 tramos (30% más lento).
-        const speedFactor = Math.max(0.75, Math.min(1.4, baseSpeed / 520)) * 0.70;
+        // Velocidad de referencia para escalar duración de los 3 tramos (50% más lento).
+        const speedFactor = Math.max(0.75, Math.min(1.4, baseSpeed / 520)) * 0.50;
         const d1 = Math.round(290 / speedFactor);
         const d2 = Math.round(280 / speedFactor);
         const d3 = Math.round(240 / speedFactor);
@@ -197,11 +197,11 @@ export class PurpleController {
             flashAtEnd: false
         };
 
-        // Calcular tangente final hacia el rival con velocidad reducida en un 30%.
+        // Calcular tangente final hacia el rival con velocidad reducida en un 50%.
         const outSpeed = Math.min(
             baseSpeed * (1 + ABILITIES.PURPLE.HABU_SPEED_BOOST),
             ABILITIES.PURPLE.HABU_MAX_FORWARD_SPEED
-        ) * 0.70;
+        ) * 0.50;
         const tx = seg3.p3.x - seg3.p2.x;
         const ty = seg3.p3.y - seg3.p2.y;
         const mag = Math.hypot(tx, ty) || 1;

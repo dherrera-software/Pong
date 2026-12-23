@@ -38,8 +38,10 @@ export const CPU_PADDLE_LABELS: Record<CpuPaddleChoice, string> = {
 
 export const ABILITIES = {
     ORANGE: {
-        /** Hadoukyu: cambio de angulo aleatorio: +10 / -10 grados. */
-        HADOUKYU_ANGLE_BOOST: Math.PI / 18,
+        /** Hadoukyu: cambio de angulo aleatorio: +15 o -15 grados exactos. */
+        HADOUKYU_ANGLE_BOOST: Math.PI / 12,
+        /** Hadoukyu: reduccion de velocidad al rebotar en pared (20%). */
+        HADOUKYU_WALL_SPEED_REDUCTION: 0.20,
         /** Hadoukyu: reduccion de velocidad pasiva del rival al devolver. */
         HADOUKYU_RIVAL_PADDLE_SLOWDOWN: 0.25,
         /** Hadoukyu: color celeste de la bola mientras el tiro esta activo. */
@@ -61,7 +63,7 @@ export const ABILITIES = {
         /** Radio de colisi¾n del cristal (px). */
         CRYSTAL_RADIUS: 10,
         /** Tiempo que el rival permanece congelado (ms) */
-        FREEZE_DURATION_MS: 1000,
+        FREEZE_DURATION_MS: 800,
         /** Tiempo de retraso para regenerar los cristales tras romperse todos (ms) */
         RESPAWN_DELAY_MS: 2000,
         /** Distancia m├â┬¡nima al generar un cristal respecto a la bola */

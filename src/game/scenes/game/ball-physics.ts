@@ -41,6 +41,8 @@ export class BallPhysics
     /** Rai Shot (negra): boost activo para reducirlo al devolver. */
     private raiShotBoostPct = 0;
     private raiShotOwner: 1 | 2 | null = null;
+    /** Higuma Otoshi: tope de velocidad elevado temporalmente (sin cap normal). */
+    private higumaMaxVelRaised = false;
 
     constructor (
         private readonly scene: GameScene,
@@ -94,6 +96,18 @@ export class BallPhysics
         if (s.ball.y - BALL_RADIUS <= 0 && velocityY < 0)
         {
             s.ball.setY(BALL_RADIUS);
+            // Zero Shiki (verde esmeralda): máxima prioridad, cancela cualquier otro efecto.
+            if (s.zeroShiki.isActive())
+            {
+                body.setVelocityY(0);
+                return;
+            }
+            if (s.zeroShiki.tryActivateOnWall(s.ball, body, 1))
+            {
+                this.cancelImprintedBallEffects();
+                this.registerBounce();
+                return;
+            }
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const ironPoleTrigger = ironPoleArmed && inZone;
             const phantom = this.applyRedPhantomBall(body, 1);
@@ -120,9 +134,11 @@ export class BallPhysics
                 this.applyKnuckleServeWallBounce(body);
                 this.applyBigBangWallBounce(body);
                 this.handleRedWallBounce();
+                this.handleHadoukyuWallBounce(body);
                 this.cancelHabuOnWall(body, true);
                 s.entaku.onWallBounce(body, true);
                 s.tezukaZone.registerWallHit();
+                s.iceAbilities.halveFreezeTimer();
                 s.yellow.endMoonVolley();
                 s.yellowAbilities.activateArmedSpin();
             }
@@ -131,6 +147,18 @@ export class BallPhysics
         if (s.ball.y + BALL_RADIUS >= GAME_HEIGHT && velocityY > 0)
         {
             s.ball.setY(GAME_HEIGHT - BALL_RADIUS);
+            // Zero Shiki (verde esmeralda): máxima prioridad, cancela cualquier otro efecto.
+            if (s.zeroShiki.isActive())
+            {
+                body.setVelocityY(0);
+                return;
+            }
+            if (s.zeroShiki.tryActivateOnWall(s.ball, body, -1))
+            {
+                this.cancelImprintedBallEffects();
+                this.registerBounce();
+                return;
+            }
             const inZone = this.pinkTrajectory.isInZone(s.ball.x);
             const ironPoleTrigger = ironPoleArmed && inZone;
             const phantom = this.applyRedPhantomBall(body, -1);
@@ -157,9 +185,11 @@ export class BallPhysics
                 this.applyKnuckleServeWallBounce(body);
                 this.applyBigBangWallBounce(body);
                 this.handleRedWallBounce();
+                this.handleHadoukyuWallBounce(body);
                 this.cancelHabuOnWall(body, false);
                 s.entaku.onWallBounce(body, false);
                 s.tezukaZone.registerWallHit();
+                s.iceAbilities.halveFreezeTimer();
                 s.yellow.endMoonVolley();
                 s.yellowAbilities.activateArmedSpin();
             }
@@ -280,6 +310,7 @@ export class BallPhysics
     public updatePinkTrajectory (deltaMs: number): void
     {
         const s = this.scene;
+        if (s.zeroShiki.isActive()) return;
         const handled = this.pinkTrajectory.update(deltaMs, s.ball);
         if (!handled && !s.isServing && !s.serveInFlight)
         {
@@ -334,6 +365,14 @@ export class BallPhysics
 
         // Registrar qui�n golpe� por �ltima vez (para World of Ice)
         s.iceAbilities.setLastBallHitter(player);
+
+        // Zero Shiki Drop / Serve (paleta verde esmeralda): se arma incluso en saque.
+        const isEmeraldHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'green';
+        s.zeroShiki.clear();
+        if (isEmeraldHitter)
+        {
+            s.zeroShiki.arm(player, s.serveInFlight);
+        }
 
         // Pink abilities state
         // Un nuevo golpe de paleta cancela cualquier curva o paseo en curso.
@@ -413,6 +452,15 @@ export class BallPhysics
         let hitSpeed = s.currentBallSpeed;
         let hadoukyuVisualStart = false;
         let hadoukyuVisualEnd = false;
+        // Preparar detección de Higuma Otoshi antes de Hadoukyū para no comerse su reducción de velocidad.
+        const isBrownHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'brown' && s.brownAbilities.isBrownPlayer(player);
+        const brownHigumaCandidate = isBrownHitter && !isServeHit;
+        if (this.higumaMaxVelRaised) {
+            const normalMax = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+            body.setMaxVelocity(normalMax * 1.2, normalMax * 1.2);
+            this.higumaMaxVelRaised = false;
+        }
+
         if (isOrangeHitter) {
             // Hadoukyū: aplica en toda la paleta; más cerca del centro => más potencia.
             const centerFactor = 1 - Math.abs(relativeImpact); // 1 centro, 0 bordes
@@ -423,13 +471,15 @@ export class BallPhysics
             this.hadoukyuLaunchedSpeed = hitSpeed;
             hadoukyuVisualStart = true;
         } else if (this.hadoukyuShotActive && this.hadoukyuOwner !== null && this.hadoukyuOwner !== player) {
-            // El oponente devuelve a la mitad de la velocidad total con que fue lanzada.
-            hitSpeed = Math.max(BALL_BASE_SPEED * 0.6, this.hadoukyuLaunchedSpeed * 0.5);
-            this.hadoukyuBoostPct = 0;
-            this.hadoukyuOwner = null;
-            this.hadoukyuLaunchedSpeed = 0;
-            this.hadoukyuShotActive = false;
-            hadoukyuVisualEnd = true;
+            if (!brownHigumaCandidate) {
+                // El oponente devuelve a la mitad de la velocidad total con que fue lanzada.
+                hitSpeed = Math.max(BALL_BASE_SPEED * 0.6, this.hadoukyuLaunchedSpeed * 0.5);
+                this.hadoukyuBoostPct = 0;
+                this.hadoukyuOwner = null;
+                this.hadoukyuLaunchedSpeed = 0;
+                this.hadoukyuShotActive = false;
+                hadoukyuVisualEnd = true;
+            }
         } else if (this.hadoukyuShotActive && this.hadoukyuOwner === player) {
             // Mismo dueño golpea de nuevo: no acumula, reinicia.
             this.hadoukyuBoostPct = 0;
@@ -457,7 +507,6 @@ export class BallPhysics
         }
 
         // --- Paleta marron ---
-        const isBrownHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'brown' && s.brownAbilities.isBrownPlayer(player);
         // Disappearing Serve: se arma con el golpe de saque del marrón; la
         // invisibilidad empieza cuando su pelota cruza la línea central.
         if (isBrownHitter && isServeHit) {
@@ -465,11 +514,21 @@ export class BallPhysics
         }
         let brownTsubamePlanned = false;
         let brownHakugeiPlanned = false;
-        if (isBrownHitter && !isServeHit && !s.brownAbilities.hasAnyActiveEffect()) {
+        if (brownHigumaCandidate) {
             if (this.hasImprintedBallEffect()) {
-                hitSpeed = Math.min(s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED, Math.max(1, Math.hypot(body.velocity.x, body.velocity.y)) * 2);
+                // Sin tope BALL_MAX_SPEED / SUDDEN_DEATH_MAX_SPEED: devuelve el doble real.
+                const incomingSpeed = Math.max(
+                    1,
+                    Math.hypot(body.velocity.x, body.velocity.y),
+                    this.hadoukyuShotActive ? this.hadoukyuLaunchedSpeed : 0
+                );
+                hitSpeed = incomingSpeed * 2;
+                const uncappedMax = Math.max(hitSpeed * 1.2, 2500);
+                body.setMaxVelocity(uncappedMax, uncappedMax);
+                this.higumaMaxVelRaised = true;
                 this.cancelImprintedBallEffects();
-            } else {
+                hadoukyuVisualEnd = true;
+            } else if (!s.brownAbilities.hasAnyActiveEffect()) {
                 // Estado marron previo ya consumido: limpiar antes de planificar.
                 s.brownAbilities.endTsubame();
                 s.brownAbilities.endHakugei();
@@ -596,10 +655,7 @@ export class BallPhysics
 
         const baseAngle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         const hadoukyuAngleOffset = isOrangeHitter
-            ? PhaserMath.FloatBetween(
-                -ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST,
-                ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST
-            )
+            ? (Math.random() < 0.5 ? -1 : 1) * ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST
             : 0;
         const angle = baseAngle + hadoukyuAngleOffset + kaAngleOffset;
         body.setVelocity(
@@ -972,8 +1028,18 @@ export class BallPhysics
         this.hadoukyuLaunchedSpeed = 0;
         this.hadoukyuShotActive = false;
         s.hadoukyuAura.end(s.ball);
+        s.zeroShiki.clear();
+        if (this.higumaMaxVelRaised) {
+            const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+            body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+            this.higumaMaxVelRaised = false;
+        }
         this.raiShotBoostPct = 0;
         this.raiShotOwner = null;
+        if (this.higumaMaxVelRaised) {
+            body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+            this.higumaMaxVelRaised = false;
+        }
         this.phantomAnimating = false;
         s.ball.setVisible(true);
         s.redAbilities.endRedShot();
@@ -1021,13 +1087,26 @@ export class BallPhysics
         s.currentBallSpeed = boosted;
     }
 
+    /** Hadoukyū: al rebotar en pared reduce velocidad 20% y apaga el efecto visual. */
+    private handleHadoukyuWallBounce (body: Phaser.Physics.Arcade.Body): void {
+        if (!this.hadoukyuShotActive) return;
+        const factor = 1 - ABILITIES.ORANGE.HADOUKYU_WALL_SPEED_REDUCTION;
+        body.setVelocity(body.velocity.x * factor, body.velocity.y * factor);
+        this.hadoukyuBoostPct = 0;
+        this.hadoukyuOwner = null;
+        this.hadoukyuLaunchedSpeed = 0;
+        this.hadoukyuShotActive = false;
+        this.scene.hadoukyuAura.end(this.scene.ball);
+    }
+
     /** Bloodshot/Phantom Ball: rebote de pared del vuelo rojo. */
     private handleRedWallBounce (): void {
         const s = this.scene;
         if (!s.redAbilities.isRedShotInFlight()) return;
         // Marca que hubo pared: el golpe ya no cuenta como directo.
         s.redAbilities.markRedShotWallBounce();
-        // La única forma de reiniciar stacks de Sangre es generar un rebote.
+        // Cada rebote en pared de un tiro rojo reduce los stacks de Sangrado en 1
+        // (independientemente de si se activó Phantom Ball).
         s.redAbilities.resetBloodStacksByBounce();
         s.red.updateBloodshotVisual();
     }
@@ -1126,6 +1205,12 @@ export class BallPhysics
         this.hadoukyuLaunchedSpeed = 0;
         this.hadoukyuShotActive = false;
         s.hadoukyuAura.end(s.ball);
+        s.zeroShiki.clear();
+        if (this.higumaMaxVelRaised) {
+            const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+            body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+            this.higumaMaxVelRaised = false;
+        }
     }
 
     /** Efectos impresos en la bola (para Higuma Otoshi de la paleta marron). */
@@ -1134,10 +1219,12 @@ export class BallPhysics
         if (s.purpleAbilities.isHabuActive() || s.purpleAbilities.isHabuArmed() || s.purpleAbilities.isBigBangActive()) return true;
         if (s.entakuAbilities.isEntakuActive() || s.entakuAbilities.isEntakuArmed()) return true;
         if (s.yellowAbilities.isMoonVolleyActive() || s.yellowAbilities.isSpinActive() || s.yellowAbilities.isSpinArmed()) return true;
-        if (s.redAbilities.isRedShotInFlight() || s.redAbilities.isKnuckleActive()) return true;
+        if (s.redAbilities.isKnuckleActive()) return true;
         if (s.iceAbilities.isTannhauserServeActive()) return true;
         if (s.brownAbilities.isTsubameActive() || s.brownAbilities.isHakugeiActive()) return true;
-        if (this.pinkTrajectory.isActive() || this.pinkTrajectory.isIronPoleStrikeShotActive()) return true;
+        if (this.hadoukyuShotActive) return true;
+        if (s.blackAbilities.isKaShotActive()) return true;
+        if (s.blackAbilities.isRaiShotActive() || (s.randomWhiteManager?.isRaiShotActive() ?? false)) return true;
         return false;
     }
 
@@ -1158,6 +1245,18 @@ export class BallPhysics
         s.iceAbilities.endServe();
         s.brownAbilities.endTsubame();
         s.brownAbilities.endHakugei();
+        this.hadoukyuBoostPct = 0;
+        this.hadoukyuOwner = null;
+        this.hadoukyuLaunchedSpeed = 0;
+        this.hadoukyuShotActive = false;
+        s.hadoukyuAura.end(s.ball);
+        s.blackAbilities.endKaShot();
+        s.kaFire.clearEffects();
+        s.blackAbilities.endRaiShot();
+        s.randomWhiteManager?.endRaiShot();
+        this.raiShotBoostPct = 0;
+        this.raiShotOwner = null;
+        s.rai.clearEffects();
         this.pinkTrajectory.endCurve();
         this.pinkTrajectory.cancel();
     }

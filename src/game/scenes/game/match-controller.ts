@@ -53,6 +53,7 @@ export class MatchController
         s.tannhauserServe.endServe();
         s.fuWind.clear();
         s.hadoukyuAura.end(s.ball);
+        s.zeroShiki.resetRound();
         s.randomWhiteManager?.resetRound();
         s.yellow.resetRound();
         s.redAbilities.resetRound();
@@ -67,6 +68,7 @@ export class MatchController
         s.darkGreen.resetRound();
         s.entakuAbilities.resetRound();
         s.entaku.resetRound();
+        s.zeroShiki.resetRound();
         s.red.clearBloodshotVisual();
         s.whiteHasHit = false;
         s.whitePendingAbility = null;
@@ -255,6 +257,7 @@ export class MatchController
         s.darkGreen.resetRound();
         s.entakuAbilities.onPointScored();
         s.entaku.resetRound();
+        s.zeroShiki.resetRound();
         s.red.clearBloodshotVisual();
 
         if (s.isSuddenDeath)

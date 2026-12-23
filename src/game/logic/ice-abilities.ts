@@ -107,6 +107,16 @@ export class IceAbilitiesManager {
         this.state.freezeRemainingMs = durationMs;
     }
 
+    /** Reduce a la mitad el tiempo restante de congelación (se llama en rebote de pared). */
+    public halveFreezeTimer(): void {
+        if (this.state.freezeRemainingMs <= 0) return;
+        this.state.freezeRemainingMs *= 0.5;
+        if (this.state.freezeRemainingMs < 10) {
+            this.state.freezeRemainingMs = 0;
+            this.state.frozenPlayer = null;
+        }
+    }
+
     public isTannhauserServeActive(): boolean {
         return this.state.tannhauserServeActive;
     }

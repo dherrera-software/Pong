@@ -1,9 +1,48 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta marrón (Higuma Otoshi): lista actualizada de habilidades (2026-12-23)
+
+- **`hasImprintedBallEffect()` / `cancelImprintedBallEffects()`** (`src/game/scenes/game/ball-physics.ts`):
+  - **Quitados del disparo:** *Iron Pole Strike*, *Temporal Difference Hell*, *Zero Shiki Drop / Serve* y *Bloodshot* (solo permanece `isKnuckleActive()` de la paleta roja).
+  - **Añadidos (detección y cancelación):** *Hadoukyū* (`hadoukyuShotActive` + `hadoukyuAura.end`), *Ka* (`isKaShotActive` + `endKaShot` + `kaFire.clearEffects`) y *Rai Shot* (`isRaiShotActive` negra/blanca + `endRaiShot` + `rai.clearEffects`).
+  - **Prioridad sobre Tsubame/Hakugei:** `brownHigumaCandidate = isBrownHitter && !isServeHit` permite que *Higuma Otoshi* se active siempre que devuelva una de esas habilidades (sin importar si había un efecto marrón previo), evitando que *Tsubame Gaeshi* o *Hakugei* se activen en ese golpe.
+  - **Prioridad sobre Tsubame/Hakugei:** `brownHigumaCandidate = isBrownHitter && !isServeHit` permite que *Higuma Otoshi* se active siempre que devuelva una de esas habilidades (sin importar si había un efecto marrón previo), evitando que *Tsubame Gaeshi* o *Hakugei* se activen en ese golpe.
+
+
+## Paleta verde esmeralda: Zero Shiki Drop y Zero Shiki Serve (2026-12-23)
+
+- **Nuevo módulo (`src/game/effects/zero-shiki.ts`):**
+  - Se arma en cada golpe de la paleta verde esmeralda (`skin === 'green'`), **incluyendo el saque** (`Zero Shiki Serve`).
+  - Se activa al tocar la pared superior o inferior dentro de la zona central `x = 400 ± 40 px` (`ZERO_SHIKI_HALF_WIDTH = 40`). *Iron Pole Strike* usa ahora `x = 400 ± 70 px` (`PinkTrajectory.ZONE_HALF_WIDTH = 70`).
+  - **Mayor prioridad:** en `ball-physics.ts` (`updateWalls`) se evalúa antes que todas las demás habilidades de pared; al activarse ejecuta `cancelImprintedBallEffects()` y mantiene control exclusivo sobre la pelota.
+  - **No rebota y rueda en reversa (`0.5 s`):** al activarse en la pared, queda pegada a ella (`vy = 0`), retrocede en reversa (`reverseVx`) levantando polvo y marca de derrape hasta llegar a `0` en `ZERO_SHIKI_STOP_MS = 500 ms`, permanece visible detenida `350 ms` (`ZERO_SHIKI_HOLD_MS`) y luego concede el punto al dueño (`s.scorePoint(scorer)`).
+- **Integración:** `src/game/scenes/game/scene-api.ts`, `src/game/scenes/Game.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/match-controller.ts`.
+
+
+## Paleta naranja (Hadoukyū): ángulo ±15° y rebote en pared (2026-12-23)
+
+- **`ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST`** (`src/game/config/abilities.ts`): cambiado de `Math.PI / 18` (`±10°` continuo) a `Math.PI / 12` (`+15°` o `-15°` exactos, aleatorio).
+- **Rebote en pared (`handleHadoukyuWallBounce` en `src/game/scenes/game/ball-physics.ts`):** reduce la velocidad en un **20%** (`HADOUKYU_WALL_SPEED_REDUCTION: 0.20`), apaga el efecto visual (`hadoukyuAura.end`) y limpia el estado del tiro.
+
+
+## Paleta roja: Bloodshot simplificado a solo Sangrado (2026-12-23)
+
+- **`src/game/logic/red-abilities.ts`:** eliminados los stacks temporales de *Sangre* (`bloodshotStacks`/`bloodshotTarget`); ahora solo existen los stacks de **Sangrado** (`bloodshotPermStacks`, máx `3`, `-10%` velocidad por stack).
+  - Cada golpe directo rojo suma `+1` stack de Sangrado.
+  - Cada rebote en pared de un tiro rojo reduce `1` stack (`resetBloodStacksByBounce`), independientemente de si se activó Phantom Ball; al llegar a `0`, se limpia `bloodshotPermTarget`.
+- **`src/game/scenes/game/red-controller.ts`:** `updateBloodshotVisual()` lee solo `bloodshotPermStacks`/`bloodshotPermTarget` y deja la paleta sin tinte cuando hay `0` stacks.
+
+
+## World of Ice: congelación 0.8 s con reducción a la mitad por rebote en pared (2026-12-23)
+
+- **`ABILITIES.ICE.FREEZE_DURATION_MS`** (`src/game/config/abilities.ts`): reducido de `1000` a `800` ms (`0.8 s`).
+- **`IceAbilitiesManager.halveFreezeTimer()`** (`src/game/logic/ice-abilities.ts`): divide a la mitad `freezeRemainingMs` (si baja de `10 ms`, descongela limpiamente). Se invoca en ambos rebotes de pared dentro de `src/game/scenes/game/ball-physics.ts`.
+
+
 ## Paleta azul (Yips): botones móviles invertidos y parpadeo realista (2026-12-22)
 
 - **Botones táctiles invertidos visualmente:** añadido `.touch-zone.is-inverted { flex-direction: column-reverse; }` en `public/styles/touch-game.css` y `setTouchZoneInverted(player, inverted)` en `src/game/ui/touch-game.ts` (sin estilos inline). `BlueController` invierte la zona del rival al cumplirse `YIPS_INVERT_AFTER_MS` y la restaura en `clearEffects()`/`destroy()`.
-- **Parpadeo tipo ojo real (`src/game/scenes/game/blue-controller.ts`):** reemplazados los dos rectángulos planos por párpados curvos en forma de almendra (`Graphics`) que se estrechan primero en las esquinas, con sombra suave interior, cierre rápido (`Cubic.In`), breve pausa cerrada (`70 ms`) y apertura más suave (`Cubic.Out`).
+- **Parpadeo cinematográfico tipo ojo (`src/game/scenes/game/blue-controller.ts`):** usa una `CanvasTexture` (`400×300` escalada a pantalla completa) con apertura **circular** y gradiente radial desenfocado (`destination-out`, `r = max(w, h) * 0.68 * o^0.88`), ligero descenso vertical (`cy = 0.50 -> 0.58`), atenuación progresiva y pausa cerrada de `85 ms` (`Cubic.In` / `Cubic.Out`).
 
 
 ## Paleta naranja: nuevo efecto visual de Hadoukyū (2026-12-22)
@@ -27,7 +66,7 @@
   1. Primer tramo con **bucle que retrocede y se cruza** sobre su propia estela (`flashAtEnd: true`).
   2. Segundo tramo con **giro en horquilla brusco** cruzando el lazo anterior (`flashAtEnd: true`).
   3. Tercer tramo de **latigazo rápido** hacia la paleta rival saliendo por la tangente final en dirección `forwardDir`.
-- **Velocidad -30%:** se escaló `speedFactor` y `outSpeed` por `0.70` para que tanto el recorrido de los 3 tramos como el disparo final sean 30% más lentos.
+- **Velocidad -50%:** se escaló `speedFactor` y `outSpeed` por `0.50` (antes `0.60`) para que tanto el recorrido de los 3 tramos como el disparo final sean 50% más lentos.
 
 
 ## Paleta rosa: Iron Pole Strike y nuevo Tightrope Walking (2026-12-22)

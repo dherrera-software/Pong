@@ -4,11 +4,15 @@ import { GAME_WIDTH, GAME_HEIGHT } from '../../config/gameplay';
 import { setAudioSuppressed } from '../../audio/sound';
 import { setTouchZoneInverted } from '../../ui/touch-game';
 
+const EYE_TEX_KEY = 'blue-yips-eye-blink';
+const EYE_TEX_W = 400;
+const EYE_TEX_H = 300;
+
 /**
  * Controlador de la paleta azul:
  * - Semigod: boost de velocidad (como Star Bible) aplicado en input/physics.
  * - Yips:
- *   - 0s: al golpear la paleta azul, parpadeo con silueta curva tipo ojo cerrándose.
+ *   - 0s: al golpear la paleta azul, parpadeo cinematográfico tipo ojo real.
  *   - 20s: apaga música y SFX.
  *   - 40s: invierte controles del rival (y el orden visual de sus botones móviles).
  */
@@ -16,7 +20,8 @@ export class BlueController
 {
     private silenceApplied = false;
     private invertVisualApplied = false;
-    private eyelidGraphics?: Phaser.GameObjects.Graphics;
+    private eyeCanvasTex?: Phaser.Textures.CanvasTexture;
+    private eyeOverlay?: Phaser.GameObjects.Image;
     private blinking = false;
     private blinkElapsedMs = 0;
 
@@ -72,32 +77,55 @@ export class BlueController
         this.playEyeBlink();
     }
 
-    private ensureEyelids (): void
+    private ensureEyeOverlay (): void
     {
-        if (this.eyelidGraphics) return;
-        this.eyelidGraphics = this.scene.add.graphics();
-        this.eyelidGraphics.setDepth(30);
-        this.eyelidGraphics.setVisible(false);
+        if (this.eyeOverlay && this.eyeCanvasTex) return;
+        const s = this.scene;
+
+        if (s.textures.exists(EYE_TEX_KEY))
+        {
+            const existing = s.textures.get(EYE_TEX_KEY);
+            if (existing instanceof Phaser.Textures.CanvasTexture)
+            {
+                this.eyeCanvasTex = existing;
+            }
+            else
+            {
+                s.textures.remove(EYE_TEX_KEY);
+            }
+        }
+
+        if (!this.eyeCanvasTex)
+        {
+            const created = s.textures.createCanvas(EYE_TEX_KEY, EYE_TEX_W, EYE_TEX_H);
+            if (!created) return;
+            this.eyeCanvasTex = created;
+        }
+
+        this.eyeOverlay = s.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, EYE_TEX_KEY);
+        this.eyeOverlay.setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+        this.eyeOverlay.setDepth(30);
+        this.eyeOverlay.setVisible(false);
     }
 
     private playEyeBlink (): void
     {
         if (this.blinking) return;
-        this.ensureEyelids();
-        if (!this.eyelidGraphics) return;
+        this.ensureEyeOverlay();
+        if (!this.eyeOverlay || !this.eyeCanvasTex) return;
 
         this.blinking = true;
         this.blinkElapsedMs = 0;
-        this.eyelidGraphics.setVisible(true);
-        this.drawEyeAperture(1);
+        this.eyeOverlay.setVisible(true);
+        this.renderEyeFrame(1);
     }
 
     private updateEyeBlink (delta: number): void
     {
-        const duration = Math.max(220, ABILITIES.BLUE.YIPS_BLINK_DURATION_MS);
-        const holdMs = 70;
-        const closeMs = (duration - holdMs) * 0.42;
-        const openMs = (duration - holdMs) * 0.58;
+        const duration = Math.max(240, ABILITIES.BLUE.YIPS_BLINK_DURATION_MS);
+        const holdMs = 85;
+        const closeMs = (duration - holdMs) * 0.40;
+        const openMs = (duration - holdMs) * 0.60;
 
         this.blinkElapsedMs += delta;
         const t = this.blinkElapsedMs;
@@ -105,15 +133,14 @@ export class BlueController
         if (t >= duration)
         {
             this.blinking = false;
-            this.eyelidGraphics?.clear();
-            this.eyelidGraphics?.setVisible(false);
+            this.eyeOverlay?.setVisible(false);
             return;
         }
 
         let openness = 0;
         if (t < closeMs)
         {
-            // Cierre rápido y natural (Cubic.In).
+            // Cierre rápido y pesado (Cubic.In).
             const u = t / closeMs;
             openness = 1 - u * u * u;
         }
@@ -123,99 +150,72 @@ export class BlueController
         }
         else
         {
-            // Apertura ligeramente más suave (Cubic.Out).
+            // Apertura progresiva más suave (Cubic.Out).
             const u = Math.min(1, (t - closeMs - holdMs) / openMs);
             openness = 1 - Math.pow(1 - u, 3);
         }
 
-        this.drawEyeAperture(openness);
+        this.renderEyeFrame(openness);
     }
 
     /**
-     * Dibuja dos párpados curvos en forma de almendra que se juntan en el centro,
-     * estrechándose primero en las esquinas como un ojo real cerrándose.
+     * Renderiza un parpadeo POV cinematográfico desenfocado sobre CanvasTexture:
+     * - El párpado superior baja mucho más que el inferior (cierre bajo la línea media).
+     * - La apertura ovalada/almendrada se estrecha con bordes muy difuminados (sin efecto cortina).
+     * - La escena se atenúa suavemente al juntarse los párpados.
      */
-    private drawEyeAperture (openness: number): void
+    private renderEyeFrame (openness: number): void
     {
-        const g = this.eyelidGraphics;
-        if (!g) return;
-        g.clear();
-
-        const cx = GAME_WIDTH / 2;
-        const cy = GAME_HEIGHT / 2;
+        const tex = this.eyeCanvasTex;
+        if (!tex) return;
+        const ctx = tex.context;
+        const w = EYE_TEX_W;
+        const h = EYE_TEX_H;
         const o = Math.max(0, Math.min(1, openness));
 
-        if (o <= 0.01)
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0, 0, w, h);
+
+        // Velo negro completo (párpados cerrados).
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        if (o > 0.015)
         {
-            g.fillStyle(0x000000, 1);
-            g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-            return;
+            // Apertura circular desenfocada que se cierra suavemente hacia el centro-inferior.
+            const cx = w * 0.5;
+            const cy = h * (0.50 + 0.08 * (1 - o));
+            const r = Math.max(w, h) * 0.68 * Math.pow(o, 0.88);
+
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.translate(cx, cy);
+
+            const grad = ctx.createRadialGradient(0, 0, r * 0.36, 0, 0, r);
+            grad.addColorStop(0.0, 'rgba(0, 0, 0, 1)');
+            grad.addColorStop(0.56, 'rgba(0, 0, 0, 0.98)');
+            grad.addColorStop(0.76, 'rgba(0, 0, 0, 0.62)');
+            grad.addColorStop(0.90, 'rgba(0, 0, 0, 0.18)');
+            grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+            // Atenuación ambiental sutil mientras el ojo se cierra.
+            const dimAlpha = Math.pow(1 - o, 1.4) * 0.42;
+            if (dimAlpha > 0.01)
+            {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = `rgba(0, 0, 0, ${dimAlpha.toFixed(3)})`;
+                ctx.fillRect(0, 0, w, h);
+            }
         }
 
-        // Altura máxima de apertura en el centro; al cerrarse se aplana hacia una rendija.
-        const maxHalfH = GAME_HEIGHT * 0.68 * o;
-        const cornerXOffset = GAME_WIDTH * 0.54;
-        const steps = 20;
-
-        // Párpado superior (relleno negro desde el borde superior hasta el arco).
-        g.fillStyle(0x000000, 1);
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(GAME_WIDTH, 0);
-        for (let i = steps; i >= 0; i--)
-        {
-            const u = i / steps; // 1 -> 0
-            const x = u * GAME_WIDTH;
-            const norm = (x - cx) / cornerXOffset; // -1..1
-            const curve = Math.max(0, 1 - norm * norm);
-            const y = cy - maxHalfH * Math.pow(curve, 0.72);
-            g.lineTo(x, y);
-        }
-        g.closePath();
-        g.fillPath();
-
-        // Párpado inferior (relleno negro desde el arco inferior hasta el borde inferior).
-        g.fillStyle(0x000000, 1);
-        g.beginPath();
-        g.moveTo(0, GAME_HEIGHT);
-        g.lineTo(GAME_WIDTH, GAME_HEIGHT);
-        for (let i = steps; i >= 0; i--)
-        {
-            const u = i / steps;
-            const x = u * GAME_WIDTH;
-            const norm = (x - cx) / cornerXOffset;
-            const curve = Math.max(0, 1 - norm * norm);
-            const y = cy + maxHalfH * Math.pow(curve, 0.72);
-            g.lineTo(x, y);
-        }
-        g.closePath();
-        g.fillPath();
-
-        // Sombra interior suave en el borde de ambos párpados para dar sensación de pestañas/profundidad.
-        g.lineStyle(18, 0x000000, 0.38);
-        g.beginPath();
-        for (let i = 0; i <= steps; i++)
-        {
-            const x = (i / steps) * GAME_WIDTH;
-            const norm = (x - cx) / cornerXOffset;
-            const curve = Math.max(0, 1 - norm * norm);
-            const y = cy - maxHalfH * Math.pow(curve, 0.72);
-            if (i === 0) g.moveTo(x, y);
-            else g.lineTo(x, y);
-        }
-        g.strokePath();
-
-        g.beginPath();
-        for (let i = 0; i <= steps; i++)
-        {
-            const x = (i / steps) * GAME_WIDTH;
-            const norm = (x - cx) / cornerXOffset;
-            const curve = Math.max(0, 1 - norm * norm);
-            const y = cy + maxHalfH * Math.pow(curve, 0.72);
-            if (i === 0) g.moveTo(x, y);
-            else g.lineTo(x, y);
-        }
-        g.strokePath();
+        ctx.restore();
+        tex.refresh();
     }
 
     private clearInvertVisual (): void
@@ -234,10 +234,9 @@ export class BlueController
     {
         this.blinking = false;
         this.blinkElapsedMs = 0;
-        if (this.eyelidGraphics)
+        if (this.eyeOverlay)
         {
-            this.eyelidGraphics.clear();
-            this.eyelidGraphics.setVisible(false);
+            this.eyeOverlay.setVisible(false);
         }
         if (this.invertVisualApplied)
         {
@@ -252,7 +251,8 @@ export class BlueController
     public destroy (): void
     {
         this.clearEffects();
-        this.eyelidGraphics?.destroy();
-        this.eyelidGraphics = undefined;
+        this.eyeOverlay?.destroy();
+        this.eyeOverlay = undefined;
+        this.eyeCanvasTex = undefined;
     }
 }

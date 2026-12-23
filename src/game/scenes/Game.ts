@@ -63,6 +63,7 @@ import { RaiController } from './game/rai-controller';
 import { KaFireEffect } from '../effects/ka-fire';
 import { FuWindEffect } from '../effects/fu-wind';
 import { HadoukyuAuraEffect } from '../effects/hadoukyu-aura';
+import { ZeroShikiController } from '../effects/zero-shiki';
 import { DarkGreenController } from './game/dark-green-controller';
 import { BlueController } from './game/blue-controller';
 
@@ -143,6 +144,7 @@ export class Game extends Scene
     public kaFire!: KaFireEffect;
     public fuWind!: FuWindEffect;
     public hadoukyuAura!: HadoukyuAuraEffect;
+    public zeroShiki!: ZeroShikiController;
     public darkGreen!: DarkGreenController;
     public blue!: BlueController;
 
@@ -371,6 +373,7 @@ export class Game extends Scene
         this.kaFire = new KaFireEffect(this);
         this.fuWind = new FuWindEffect(this);
         this.hadoukyuAura = new HadoukyuAuraEffect(this);
+        this.zeroShiki = new ZeroShikiController(this.api);
         this.darkGreen = new DarkGreenController(this.api);
         this.blue = new BlueController(this.api);
         this.entaku = new EntakuController(this.api);
@@ -576,6 +579,9 @@ export class Game extends Scene
         this.purple.updateHabu(delta);
         this.red.updateBloodshotVisual();
 
+        // Zero Shiki (paleta verde esmeralda): mayor prioridad sobre la trayectoria.
+        this.zeroShiki.update(delta);
+
         // Curva/paseo de las habilidades de la paleta rosa
         // (Iron Pole Strike, Tightrope Walking y Temporal Difference Hell)
         this.ballPhysics.updatePinkTrajectory(delta);
@@ -697,6 +703,7 @@ export class Game extends Scene
         this.kaFire.destroy();
         this.fuWind.destroy();
         this.hadoukyuAura.destroy(this.ball);
+        this.zeroShiki.destroy();
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -718,6 +725,7 @@ export class Game extends Scene
         this.kaFire.destroy();
         this.fuWind.destroy();
         this.hadoukyuAura.destroy(this.ball);
+        this.zeroShiki.destroy();
         this.darkGreen.destroy();
         this.blue.destroy();
         this.entaku.destroy();
@@ -747,6 +755,7 @@ export class Game extends Scene
         this.kaFire.clearEffects();
         this.fuWind.clear();
         this.hadoukyuAura.end(this.ball);
+        this.zeroShiki.clear();
         this.darkGreen.clearClones();
         this.blue.clearEffects();
         this.entaku.clearEffects();

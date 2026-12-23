@@ -4,11 +4,9 @@ import type { GameScene } from './scene-api';
 export class RedController {
     constructor(private readonly scene: GameScene) {}
 
-    /** Aplica/elimina el tinte rojo sangre en la paleta afectada por Bloodshot. */
+    /** Aplica/elimina el tinte rojo sangre en la paleta afectada por Sangrado. */
     public updateBloodshotVisual(): void {
         const s = this.scene;
-        const tempStacks = s.redAbilities.getBloodshotStacks();
-        const tempTarget = s.redAbilities.getBloodshotTarget();
         const permStacks = s.redAbilities.getBloodshotPermStacks();
         const permTarget = s.redAbilities.getBloodshotPermTarget();
         const p1 = s.leftPaddle;
@@ -17,14 +15,11 @@ export class RedController {
         p1.clearTint();
         p2.clearTint();
         if (!s.redAbilities.isEnabled()) return;
-
-        const target = tempTarget ?? permTarget;
-        const stacks = tempTarget !== null ? tempStacks : permStacks;
-        if (target === null || stacks <= 0) return;
+        if (permTarget === null || permStacks <= 0) return;
 
         const colors = [0xffffff, 0xffb3b3, 0xff3b3b, 0x8b0000];
-        const tint = colors[Math.max(0, Math.min(3, stacks))];
-        const paddle = target === 1 ? p1 : p2;
+        const tint = colors[Math.max(0, Math.min(3, permStacks))];
+        const paddle = permTarget === 1 ? p1 : p2;
         paddle.setTint(tint);
     }
 

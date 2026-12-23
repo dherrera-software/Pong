@@ -23,8 +23,8 @@ type Sign = 1 | -1;
 export class PinkTrajectory
 {
     // Zonas centrales de Iron Pole Strike: centro de la pared superior/inferior.
-    // 135px de ancho total (antes 90px).
-    public static readonly ZONE_HALF_WIDTH = 67.5;
+    // 140px de ancho total (x = 400 ± 70 px).
+    public static readonly ZONE_HALF_WIDTH = 70;
     public static readonly ZONE_CENTER_X = GAME_WIDTH / 2;
 
     // Curva de Iron Pole Strike: pronunciada.

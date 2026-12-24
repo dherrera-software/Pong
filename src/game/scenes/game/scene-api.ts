@@ -109,6 +109,8 @@ export interface GameScene extends Phaser.Scene
     setPinkTemporalDifferenceHellActive(v: boolean): void;
     isPinkWonderCastleBoostActive(): boolean;
     getHadoukyuPaddleSpeedMultiplier(player: 1 | 2): number;
+    hasImprintedBallEffect(): boolean;
+    cancelImprintedBallEffects(): void;
 
     hud: HudElements;
     pauseMenu: PauseMenu;

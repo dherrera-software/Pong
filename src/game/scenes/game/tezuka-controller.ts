@@ -34,17 +34,27 @@ export class TezukaController
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
         let proximity = 0;
 
+        const strongPull = s.hasImprintedBallEffect();
+
         // La zona se aplica al jugador que recibe la bola y la tiene activa.
         // No se usa un único `tezukaPlayer`: verde y blanca pueden tener Tezuka
         // al mismo tiempo y una habilidad no debe desactivar la otra.
         if (body.velocity.x < 0 && s.tezukaZone.isTezukaZoneActive(1))
         {
-            proximity = s.tezukaZone.applyZoneEffect(s.ball, s.leftPaddle, delta, 1);
+            proximity = s.tezukaZone.applyZoneEffect(s.ball, s.leftPaddle, delta, 1, strongPull);
+            if (strongPull && proximity >= 0.45)
+            {
+                s.cancelImprintedBallEffects();
+            }
             this.updateSuctionVisual(s.leftPaddle, proximity, delta);
         }
         else if (body.velocity.x > 0 && s.tezukaZone.isTezukaZoneActive(2))
         {
-            proximity = s.tezukaZone.applyZoneEffect(s.ball, s.rightPaddle, delta, 2);
+            proximity = s.tezukaZone.applyZoneEffect(s.ball, s.rightPaddle, delta, 2, strongPull);
+            if (strongPull && proximity >= 0.45)
+            {
+                s.cancelImprintedBallEffects();
+            }
             this.updateSuctionVisual(s.rightPaddle, proximity, delta);
         }
         else

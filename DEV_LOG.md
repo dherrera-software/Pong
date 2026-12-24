@@ -1,5 +1,12 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paleta verde esmeralda (Tezuka Zone): buff de atracción contra habilidades (2026-12-23)
+
+- **Atracción natural desde la mitad del campo (`src/game/logic/tezuka-zone.ts`, `src/game/scenes/game/tezuka-controller.ts`):**
+  - Reutiliza `hasImprintedBallEffect()` y `cancelImprintedBallEffects()` expuestos en `GameScene`.
+  - Solo comienza al cruzar la mitad del campo (`x <= 400` para P1, `x >= 400` para P2), conserva estrictamente la rapidez escalar (sin ralentizar), escala la curva con `(currentSpeed / 400)^1.2 * (0.35 + 0.65 * proximity)` y cancela gradualmente el efecto previo al entrar de lleno en la zona (`proximity >= 0.45`).
+
+
 ## Paleta marrón (Higuma Otoshi): lista actualizada de habilidades (2026-12-23)
 
 - **`hasImprintedBallEffect()` / `cancelImprintedBallEffects()`** (`src/game/scenes/game/ball-physics.ts`):

@@ -296,7 +296,8 @@ public handlePaddleHit(
         ball: Phaser.Physics.Arcade.Image,
         paddle: Phaser.Physics.Arcade.Image,
         delta: number,
-        player: 1 | 2 = 1
+        player: 1 | 2 = 1,
+        strongPull: boolean = false
     ): number {
         const body = ball.body as Phaser.Physics.Arcade.Body;
         if (!body) {
@@ -313,12 +314,25 @@ public handlePaddleHit(
             : paddle.x - (PADDLE_WIDTH / 2);
 
         const distance = player === 1 ? ball.x - faceX : faceX - ball.x;
-        if (distance <= 0 || distance > this.config.influenceWidth) {
+        if (distance <= 0) {
             return 0;
         }
 
-        // Proximidad: 0 al entrar al radio, 1 en la cara de la paleta
-        const proximity = Math.max(0, Math.min(1, 1 - (distance / this.config.influenceWidth)));
+        // Contra efectos especiales (misma lista que Higuma Otoshi), la atracción empieza
+        // desde la mitad del campo (nunca desde el lado rival).
+        const halfCourtRange = 400;
+        const inOwnHalf = player === 1 ? ball.x <= halfCourtRange : ball.x >= halfCourtRange;
+        if (strongPull && !inOwnHalf) {
+            return 0;
+        }
+
+        const maxRange = strongPull ? halfCourtRange : this.config.influenceWidth;
+        if (distance > maxRange) {
+            return 0;
+        }
+
+        // Proximidad: 0 al entrar en el rango (mitad del campo o radio normal), 1 en la paleta.
+        const proximity = Math.max(0, Math.min(1, 1 - (distance / maxRange)));
         const dt = Math.min(Math.max(delta, 0), 50) / 1000;
         const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
         if (currentSpeed <= 0 || dt <= 0) {
@@ -330,23 +344,28 @@ public handlePaddleHit(
         const diffY = targetY - ball.y;
 
         // Estimación del tiempo restante hasta que la bola alcance la cara de la paleta
-        const speedX = Math.max(25, Math.abs(body.velocity.x));
+        const speedX = Math.max(40, Math.abs(body.velocity.x));
         const timeToReach = Math.max(0.04, distance / speedX);
 
-        // Velocidad vertical ideal para coincidir exactamente con el centro de la paleta
+        // Velocidad vertical ideal para coincidir con el centro de la paleta sin frenar la bola.
         const idealVy = diffY / timeToReach;
 
-        // Parche de balance: fuerza de viraje calibrada mediante la configuración (nerf 50%)
-        const steerRate = this.config.baseSteerRate + (this.config.maxAdditionalSteerRate * Math.pow(proximity, 1.3));
-        const steerStep = Math.min(1.0, steerRate * dt);
+        // Curva natural y progresiva: a mayor velocidad de la pelota, mayor fuerza de atracción.
+        let steerRate = this.config.baseSteerRate + (this.config.maxAdditionalSteerRate * Math.pow(proximity, 1.15));
+        if (strongPull) {
+            const speedScale = Math.pow(Math.max(1, currentSpeed / 400), 1.2);
+            steerRate = steerRate * (0.85 + 1.45 * speedScale) * (0.35 + 0.65 * proximity);
+        }
+        const steerStep = Math.min(0.85, steerRate * dt);
 
         let newVy = body.velocity.y + (idealVy - body.velocity.y) * steerStep;
 
-        // Limitar vy con maxCurveRatio para que la bola no doble ángulos imposibles si viene muy lejos
-        const maxVy = currentSpeed * this.config.maxCurveRatio;
+        // Permitir mayor ángulo de corrección cuando hay efecto especial, manteniendo fluidez.
+        const maxCurveRatio = strongPull ? 0.82 : this.config.maxCurveRatio;
+        const maxVy = currentSpeed * maxCurveRatio;
         newVy = Math.max(-maxVy, Math.min(maxVy, newVy));
 
-        // Conservar exactamente la rapidez escalar (energía cinética)
+        // Conservar estrictamente la rapidez escalar total (sin ralentizar jamás la pelota).
         const newVxMag = Math.sqrt(Math.max(25, (currentSpeed * currentSpeed) - (newVy * newVy)));
         const newVx = player === 1 ? -newVxMag : newVxMag;
 

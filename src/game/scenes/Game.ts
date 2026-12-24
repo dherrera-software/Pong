@@ -102,6 +102,16 @@ export class Game extends Scene
         return this.ballPhysics.getHadoukyuPaddleSpeedMultiplier(player);
     }
 
+    public hasImprintedBallEffect (): boolean
+    {
+        return this.ballPhysics.hasImprintedBallEffect();
+    }
+
+    public cancelImprintedBallEffects (): void
+    {
+        this.ballPhysics.cancelImprintedBallEffects();
+    }
+
     private court!: CourtObjects;
     private leftPaddle!: Phaser.Physics.Arcade.Image;
     private rightPaddle!: Phaser.Physics.Arcade.Image;
@@ -531,12 +541,6 @@ export class Game extends Scene
         // Update paddle visuals for Tezuka Zone feedback
         this.updatePaddleVisuals(delta);
 
-        // Apply Tezuka effects if active
-        if (!this.isGameOver)
-        {
-            this.updateTezukaEffects(delta);
-        }
-
         // â”€â”€ World of Ice y TannhÃ¤user Serve â”€â”€
         this.ice.updateEffects(delta);
 
@@ -578,6 +582,12 @@ export class Game extends Scene
         this.yellow.updateEffects(delta);
         this.purple.updateHabu(delta);
         this.red.updateBloodshotVisual();
+
+        // Apply Tezuka Zone after shot controllers so it pulls any special shot to center.
+        if (!this.isGameOver)
+        {
+            this.updateTezukaEffects(delta);
+        }
 
         // Zero Shiki (paleta verde esmeralda): mayor prioridad sobre la trayectoria.
         this.zeroShiki.update(delta);

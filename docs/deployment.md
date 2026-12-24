@@ -1,4 +1,4 @@
-﻿# Deployment Guide — Pong (GitHub Pages)
+# Deployment Guide — Pong (GitHub Pages)
 
 Pong is a fully static Vite + Phaser game. It is built and deployed by **GitHub Pages** using the workflow in `.github/workflows/deploy-pages.yml`.
 
@@ -12,7 +12,7 @@ On every push to `main` (or manual `workflow_dispatch`), GitHub Actions:
 
 1. Checks out the repo
 2. Sets up pnpm (version from `packageManager` in `package.json`)
-3. Sets up Node.js 20
+3. Sets up Node.js 22
 4. Runs `pnpm install --frozen-lockfile`
 5. Runs `pnpm build-nolog`
 6. Uploads `dist/` as a Pages artifact

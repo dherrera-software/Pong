@@ -200,7 +200,7 @@ async function handleRequest(req, res) {
 
   if (pathname.includes('\0')) throw httpError(400, 'bad request');
   if (pathname.includes('\\')) throw httpError(403, 'forbidden');
-  if (/^[a-zA-Z]:[\\/]/.test(pathname)) throw httpError(403, 'forbidden');
+  if (/^\/?[a-zA-Z]:[\\/]/.test(pathname)) throw httpError(403, 'forbidden');
 
   // Rechazar segmentos `..`, incluso si URL ya hubiera normalizado alguno.
   if (

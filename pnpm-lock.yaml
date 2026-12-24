@@ -11,19 +11,19 @@ importers:
       phaser:
         specifier: 4.0.0
         version: 4.0.0
-      terser:
-        specifier: ^5.51.3
-        version: 5.51.3
     devDependencies:
       '@playwright/test':
         specifier: ^1.65.2
         version: 1.65.2
+      terser:
+        specifier: ^5.51.3
+        version: 5.51.3
       typescript:
         specifier: ~5.7.2
         version: 5.7.3
       vite:
-        specifier: ^6.3.1
-        version: 6.4.5(@types/node@26.6.11)(terser@5.51.3)
+        specifier: ^6.4.6
+        version: 6.4.6(@types/node@26.6.11)(terser@5.51.3)
       wrangler:
         specifier: 4.172.1
         version: 4.172.1(@types/node@26.6.11)
@@ -1071,8 +1071,8 @@ packages:
   unenv@2.0.0-rc.24:
     resolution: {integrity: sha512-i7qRCmY42zmCwnYlh9H2SvLEypEFGye5iRmEMKjcGi7zk9UquigRjFtTLz0TYqr0ZGLZhaMHl/foy1bZR+Cwlw==}
 
-  vite@6.4.5:
-    resolution: {integrity: sha512-4enwjFfi4IwtEh0w+jPzpLVOFQiPHmmzPxcHXQOyEur47o6u0jE573DmGpjA+7irXoMLYRZD5ZaFUEneS3abPg==}
+  vite@6.4.6:
+    resolution: {integrity: sha512-RtsraAwEG68idOA6iUOoIpOlcSKROnf815aIq9qHTSrDNpLoBrBa12suyfcEd8qn0xwOVQI1Yhm1GbmTjF600A==}
     engines: {node: ^18.0.0 || ^20.0.0 || >=22.0.0}
     hasBin: true
     peerDependencies:
@@ -1967,7 +1967,7 @@ snapshots:
     dependencies:
       pathe: 2.0.3
 
-  vite@6.4.5(@types/node@26.6.11)(terser@5.51.3):
+  vite@6.4.6(@types/node@26.6.11)(terser@5.51.3):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.7)

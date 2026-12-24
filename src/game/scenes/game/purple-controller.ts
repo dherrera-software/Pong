@@ -237,9 +237,11 @@ export class PurpleController {
 
     private restoreMaxVelocity(): void {
         if (!this.maxVelocityRaised) return;
-        const body = this.scene.ball.body as Phaser.Physics.Arcade.Body;
-        const maxSpeed = this.scene.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
-        body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+        const body = this.scene.ball?.body as Phaser.Physics.Arcade.Body | undefined;
+        if (body) {
+            const maxSpeed = this.scene.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+            body.setMaxVelocity(maxSpeed * 1.2, maxSpeed * 1.2);
+        }
         this.maxVelocityRaised = false;
     }
 
@@ -249,5 +251,10 @@ export class PurpleController {
         this.segIndex = 0;
         this.segElapsedMs = 0;
         this.visuals.clear();
+    }
+
+    public destroy(): void {
+        this.stopVisual();
+        this.visuals.destroy();
     }
 }

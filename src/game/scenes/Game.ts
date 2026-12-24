@@ -319,6 +319,10 @@ export class Game extends Scene
         this.isPaused = false;
         this.isCountdown = false;
         this.cpuAI = undefined;
+        this.raiHeldP1 = { up: false, down: false };
+        this.raiHeldP2 = { up: false, down: false };
+        this.raiComboFiredP1 = false;
+        this.raiComboFiredP2 = false;
 
         // Inicializar estado de habilidades rosa
         const hasPink = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
@@ -499,15 +503,39 @@ export class Game extends Scene
         hideNavigationControls();
         showTouchControls();
 
+        // Registrar limpieza oficial de Phaser al salir/reiniciar la escena.
+        this.events.once('shutdown', this.shutdown, this);
+
         console.log('[Game] create terminado');
     }
 
     /**
      * Limpieza al salir de la escena (menÃº, game over o reinicio):
-     * desvincula callbacks globales y oculta los controles tÃ¡ctiles y de navegaciÃ³n.
+     * desvincula callbacks globales, destruye controladores/efectos y oculta controles tÃ¡ctiles.
      */
     shutdown (): void
     {
+        this.raiHeldP1 = { up: false, down: false };
+        this.raiHeldP2 = { up: false, down: false };
+        this.raiComboFiredP1 = false;
+        this.raiComboFiredP2 = false;
+        this.paddleKiAuraP1?.destroy();
+        this.paddleKiAuraP2?.destroy();
+        this.tezukaCyclone?.destroy();
+        this.worldOfIce?.destroy();
+        this.tannhauserServe?.destroy();
+        this.yellow?.destroy();
+        this.purple?.destroy();
+        this.brown?.destroy();
+        this.gray?.destroy();
+        this.rai?.destroy();
+        this.kaFire?.destroy();
+        this.fuWind?.destroy();
+        if (this.ball) this.hadoukyuAura?.destroy(this.ball);
+        this.zeroShiki?.destroy();
+        this.darkGreen?.destroy();
+        this.blue?.destroy();
+        this.entaku?.destroy();
         clearOrientationCallbacks();
         hideTouchControls();
         hideNavigationControls();
@@ -702,45 +730,13 @@ export class Game extends Scene
 
     private restartGame (): void
     {
-        this.paddleKiAuraP1?.destroy();
-        this.paddleKiAuraP2?.destroy();
-        this.tezukaCyclone?.destroy();
-        this.worldOfIce.destroy();
-        this.tannhauserServe.destroy();
-        this.yellow.destroy();
-        this.gray.destroy();
-        this.rai.destroy();
-        this.kaFire.destroy();
-        this.fuWind.destroy();
-        this.hadoukyuAura.destroy(this.ball);
-        this.zeroShiki.destroy();
-        this.darkGreen.destroy();
-        this.blue.destroy();
-        this.entaku.destroy();
         this.pause.hidePauseMenu();
-        hideTouchControls();
         this.scene.start('Game', this.currentSettings);
     }
 
     private goToMenu (): void
     {
-        this.paddleKiAuraP1?.destroy();
-        this.paddleKiAuraP2?.destroy();
-        this.tezukaCyclone?.destroy();
-        this.worldOfIce.destroy();
-        this.tannhauserServe.destroy();
-        this.yellow.destroy();
-        this.gray.destroy();
-        this.rai.destroy();
-        this.kaFire.destroy();
-        this.fuWind.destroy();
-        this.hadoukyuAura.destroy(this.ball);
-        this.zeroShiki.destroy();
-        this.darkGreen.destroy();
-        this.blue.destroy();
-        this.entaku.destroy();
         this.pause.hidePauseMenu();
-        hideTouchControls();
         this.scene.start('MainMenu');
     }
 

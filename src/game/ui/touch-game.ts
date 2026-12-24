@@ -194,7 +194,7 @@ export function initPauseButton(cb: TouchControlCallbacks): void {
     pauseBtn.addEventListener('click', (e: MouseEvent) => {
         e.preventDefault();
         ensureMobileFullscreen();
-        cb.onPause();
+        touchUiState.gameCallbacks?.onPause();
     });
 
     pauseBtn.addEventListener(
@@ -202,7 +202,7 @@ export function initPauseButton(cb: TouchControlCallbacks): void {
         (e: TouchEvent) => {
             e.preventDefault();
             ensureMobileFullscreen();
-            cb.onPause();
+            touchUiState.gameCallbacks?.onPause();
         },
         { passive: false }
     );

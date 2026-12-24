@@ -1,5 +1,34 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Fix ciclo de vida `Game.shutdown()` y callback de pausa móvil (2026-12-24)
+
+- **Ciclo de vida `Game` (`src/game/scenes/Game.ts`, `src/game/scenes/game/purple-controller.ts`, `src/game/scenes/game/pause-controller.ts`):**
+  - Suscrito `this.events.once('shutdown', this.shutdown, this)` en `Game.create()` (antes `shutdown()` nunca se ejecutaba al salir de `Game`, dejando `touchUiState.gameCallbacks` vivo en `GameOver`/`MainMenu`).
+  - Centralizada en `shutdown()` la limpieza de controladores y efectos (añadiendo `brown.destroy()` y nuevo `purple.destroy()` con guardia nula en `restoreMaxVelocity()`), eliminando la duplicación en `restartGame()` y `goToMenu()`.
+  - Reiniciados `raiHeldP1`/`raiHeldP2` y `raiComboFiredP1`/`raiComboFiredP2` en `init()` y `shutdown()`.
+  - `PauseController.hidePauseMenu()` ahora oculta controles táctiles (`hideTouchControls()`) en vez de mostrarlos al abandonar la escena.
+- **Pausa móvil (`src/game/ui/touch-game.ts`):**
+  - `initPauseButton()` invoca `touchUiState.gameCallbacks?.onPause()` en lugar del parámetro `cb` capturado en la primera partida, respetando `clearOrientationCallbacks()`.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run build-nolog` ✅ · `node --test` **30/30** ✅ · Playwright **8/9** en verde (`tests/white-rai.spec.ts` falla de forma preexistente porque aún prueba doble toque y Rai cambió a `W+S` simultáneo el 2026-12-22).
+
+## Seguridad: actualización de Vite, endurecimiento del Worker y CI (2026-12-24)
+
+- **Dependencias (`package.json`, `pnpm-lock.yaml`):**
+  - Actualizado `vite` de `6.4.5` a `6.4.6` (`^6.4.6`) para remediar **CVE-2026-140097 / GHSA-p4f5-76q4-ffq7** (crítica, RCE en servidor de desarrollo expuesto a red).
+  - Movido `terser` (`^5.51.3`) de `dependencies` a `devDependencies`.
+- **Reverse proxy Cloudflare Worker (`proxy/cloudflare-worker/worker.mjs`, `worker.test.mjs`, `README.md`):**
+  - Restringidos métodos HTTP a `GET` y `HEAD` (`405 Method Not Allowed` con `Allow: GET, HEAD` y cabeceras de seguridad para el resto).
+  - Validación de rutas en `buildTargetUrl()`: rechaza `..` (crudo, URL-normalizado, codificado y doble-codificado `%2e%2e`/`%252e%252e`), `\` y NUL (`\0`) con `400`/`403`, y verifica contención dentro de `ORIGIN_URL` + `ORIGIN_BASE_PATH`.
+  - Lista blanca de cabeceras salientes (`Accept`, `Accept-Encoding`, `Accept-Language`, `Cache-Control`, `If-Modified-Since`, `If-None-Match`, `Pragma`, `Range`); ya no reenvía `Cookie`, `Authorization` ni `Host`.
+  - `redirect: 'manual'` con reescritura segura de `Location` únicamente dentro de `ORIGIN_URL + ORIGIN_BASE_PATH` (bloqueando redirecciones externas con `502`).
+  - Limpieza de `Set-Cookie`, `Access-Control-Allow-Origin` y cabeceras hop-by-hop de respuesta; CSP completa equivalente a `public/_headers` (incluyendo `frame-ancestors 'none'`) en todas las respuestas y errores (`400`/`403`/`405`/`502`).
+- **CI y servidor de capturas:**
+  - `.github/workflows/deploy-pages.yml` y `docs/deployment.md`: actualizado `node-version` de `20` a `22` (alineado con `wrangler@4.172.1`).
+  - `tests/_capture-server.js`: corregida regex de unidad Windows a `/^\/?[a-zA-Z]:[\\/]/`.
+- **Alcance:** sin cambios en `src/`, `index.html` ni `public/` (los bugs funcionales y de juego quedan pendientes para revisar uno a uno).
+- **Verificación:** `pnpm audit` (0 vulnerabilidades) ✅ · `pnpm exec tsc --noEmit` ✅ · `pnpm run build-nolog` ✅ · `wrangler deploy --dry-run` ✅ · `node --test` **30/30** ✅.
+
+
 ## Paleta verde esmeralda (Tezuka Zone): buff de atracción contra habilidades (2026-12-23)
 
 - **Atracción natural desde la mitad del campo (`src/game/logic/tezuka-zone.ts`, `src/game/scenes/game/tezuka-controller.ts`):**

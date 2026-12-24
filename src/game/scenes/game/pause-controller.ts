@@ -88,6 +88,6 @@ export class PauseController
         s.pauseMenu.hide();
         s.physics.world.resume();
         hideNavigationControls();
-        showTouchControls();
+        hideTouchControls();
     }
 }

@@ -6,7 +6,7 @@
   - Faltaban 7 miembros usados por controladores (`speedLevel`, `lastTimerLabel`, `pinkIronPoleStrikeActive`, `pinkTemporalDifferenceHellActive` y los 6 getters/setters de habilidades rosas); añadido en `server/sim/server-match-sim.ts` (`456` líneas) tras extraer `updateSymmetricPaddles` a `server/sim/sim-paddles.ts` (`82` líneas).
   - `src/game/online/guest-ball.ts`: corregido falso `hardSnap` (`vxFlipped` ahora compara contra la velocidad predicha actual `this.vx` en lugar de `lastVxSign` obsoleto).
 - **Señalización WebRTC P2P y Fallback (`ONLINE_PROTOCOL_VERSION = 3`):**
-  - `shared/online-protocol.ts`, `server/validation.ts`, `server/room-helpers.ts`, `server/room-manager.ts` (`464` líneas), `server/index.ts`, `server/cf-worker/worker.ts` (desplegado como versión **`35713ebb-ac98-4671-9947-1d707a2ee2b4`**, `204.74 KiB` gzip):
+  - `shared/online-protocol.ts`, `server/validation.ts`, `server/room-helpers.ts`, `server/room-manager.ts` (`464` líneas), `server/index.ts`, `server/cf-worker/worker.ts` (`global-lobby-sam-v3`, desplegado como versión **`d7e91f94-8d47-4bab-96f7-834883019b36`**, `204.74 KiB` gzip):
     - Nuevos mensajes `rtc_signal` (offer/answer/ICE en bucket stream), `rtc_ready` y `p2p_game_over` (solo aceptado del Host cuando `transport === 'p2p'`; `game_over` clásico sigue bloqueado).
     - `startMatch()` elige `transport: 'p2p'` si ambos pares completan WebRTC (sin arrancar `ServerMatchSim` en Cloudflare) o cae automáticamente a `transport: 'server'`.
 - **Transporte P2P cliente (`src/game/online/` + `OnlineGuestGame.ts`):**

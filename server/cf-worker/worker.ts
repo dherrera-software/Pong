@@ -7,7 +7,7 @@ const CONTROL_MAX_PER_WINDOW = 25;
 const STREAM_WINDOW_MS = 1_000;
 const STREAM_MAX_PER_WINDOW = 160;
 const PRUNE_INTERVAL_MS = 60_000;
-const LOBBY_OBJECT_NAME = 'global-lobby-sam-v2';
+const LOBBY_OBJECT_NAME = 'global-lobby-sam-v3';
 
 interface RateBucket {
     windowStart: number;

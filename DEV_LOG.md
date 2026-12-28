@@ -1,5 +1,24 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Fix split-brain Online en revancha, clientes cacheados y `game_over` autoritativo (2026-12-28)
+
+- **Causas raíz encontradas:**
+  1. `src/game/scenes/GameOver.ts`: en `match_start` (Revancha), el Host seguía lanzando `'Game'` (simulación local antigua) mientras el Guest lanzaba `'OnlineGuestGame'`, provocando dos partidas paralelas incompatibles.
+  2. `server/room-manager.ts` (`handleGameOver`): el servidor seguía aceptando mensajes `game_over` enviados por el cliente y los transmitía a ambos sin detener `ServerMatchSim`.
+  3. Sin validación de versión de protocolo: pestañas cacheadas previas a `41af5cd` podían crear/unirse a salas, enviar `game_snapshot` (ignorado silenciosamente) y forzar un `game_over` local.
+  4. `src/game/scenes/OnlineGuestGame.ts` (detectado por el nuevo test de revancha): `countdownText` / `countdownBg` destruidos en `shutdown()` no se limpiaban a `undefined` en `init()`/`shutdown()`, lanzando `Cannot read properties of null (reading 'drawImage')` / `glTexture` al reiniciar la escena para la 2ª partida.
+- **Correcciones aplicadas:**
+  - `shared/online-protocol.ts`, `server/validation.ts`, `src/game/online/client.ts`: añadido `ONLINE_PROTOCOL_VERSION = 2` y `protocolVersion` opcional en `create_room` / `join_room`.
+  - `server/room-manager.ts` (`476` líneas, `< 500`) y `server/room-sim-runner.ts` (`129` líneas): rechazo con `INVALID_STATE` (`Outdated game version — reload page (Ctrl+Shift+R)`) si falta o no coincide `protocolVersion`; aviso ante `game_snapshot` de clientes antiguos; `handleGameOver` convertido en no-op; nuevo `finishAuthoritativeMatch()` para transiciones autoritativas desde `ServerMatchSim` y `stopRoom()` en `change_paddles`.
+  - `src/game/scenes/GameOver.ts`: en `match_start` ambos roles abren siempre `'OnlineGuestGame'` (inmediato si `document.hidden`).
+  - `src/game/scenes/OnlineGuestGame.ts`: limpieza de `countdownBg`, `countdownText` y `disconnectOverlay` en `init()`/`shutdown()`, guardado de `setText` si no cambia y transición inmediata a `GameOver` si `document.hidden`.
+  - `src/game/scenes/Game.ts`: guardia de defensa en profundidad en `create()` que redirige a `OnlineGuestGame` si `mode === 'online'`.
+- **Verificación:**
+  - `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅.
+  - `tests/online-room-manager.test.mjs`: **5/5** ✅ (incluye rechazo de `protocolVersion`, aviso en `relayGameSnapshot`, bloqueo de `game_over` del cliente y `finishAuthoritativeMatch`).
+  - Playwright offline (`tests/match-modes.spec.ts` + `tests/security-csp.spec.ts`): **2/2** ✅.
+  - E2E 2 navegadores `Match 1 → Pausa → GameOver → REMATCH → Match 2` (`verify-online-rematch.mts`): `forbiddenClientMsgs: []`, `p1Count: 195 === p2Count: 195`, marcador/paletas/clon Synchro idénticos (`1-1`, `0:58`), **0 errores JS/WS** ✅.
+
 ## Online 100% Servidor Autoritativo (P1 y P2 simétricos a 1 salto) (2026-12-28)
 
 - **Core compartido sin runtime de Phaser:**

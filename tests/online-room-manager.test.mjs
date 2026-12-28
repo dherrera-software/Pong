@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { ROOM_CODE_ALPHABET, ROOM_CODE_REGEX } from '../shared/online-protocol';
+import { ONLINE_PROTOCOL_VERSION, ROOM_CODE_ALPHABET, ROOM_CODE_REGEX } from '../shared/online-protocol';
 import { RoomManager } from '../server/room-manager';
 import { parseClientMessage } from '../server/validation';
 import { startOnlineServer } from '../server/index';
@@ -30,8 +30,8 @@ test('RoomManager creates public/private rooms with unique 6-char uppercase code
     rm.registerPeer(host1);
     rm.registerPeer(host2);
 
-    rm.createRoom(host1, { nickname: 'Alice', roomName: 'Neon Room', visibility: 'public', matchType: 'classic' });
-    rm.createRoom(host2, { nickname: 'Bob', roomName: 'Secret Room', visibility: 'private', matchType: 'tennis' });
+    rm.createRoom(host1, { nickname: 'Alice', roomName: 'Neon Room', visibility: 'public', matchType: 'classic', protocolVersion: ONLINE_PROTOCOL_VERSION });
+    rm.createRoom(host2, { nickname: 'Bob', roomName: 'Secret Room', visibility: 'private', matchType: 'tennis', protocolVersion: ONLINE_PROTOCOL_VERSION });
 
     const r1 = host1.last('room_state').room;
     const r2 = host2.last('room_state').room;
@@ -59,16 +59,26 @@ test('RoomManager enforces host approval, ROOM_BUSY, rejection, and paddle confl
     rm.registerPeer(guest1);
     rm.registerPeer(guest2);
 
-    rm.createRoom(host, { nickname: 'Host', roomName: 'Arena', visibility: 'private', matchType: 'best_of_3' });
+    // Outdated or missing protocolVersion is rejected
+    rm.createRoom(guest1, { nickname: 'Old', roomName: 'Legacy', visibility: 'public', matchType: 'classic' });
+    assert.equal(guest1.last('error').code, 'INVALID_STATE');
+    assert.match(guest1.last('error').message, /reload/i);
+
+    rm.createRoom(host, { nickname: 'Host', roomName: 'Arena', visibility: 'private', matchType: 'best_of_3', protocolVersion: ONLINE_PROTOCOL_VERSION });
     const code = host.last('room_state').room.code;
 
-    rm.requestJoin(guest1, { nickname: 'Rival1', code });
+    // Outdated join is also rejected
+    rm.requestJoin(guest1, { nickname: 'OldG', code, protocolVersion: 1 });
+    assert.equal(guest1.last('error').code, 'INVALID_STATE');
+    assert.match(guest1.last('error').message, /reload/i);
+
+    rm.requestJoin(guest1, { nickname: 'Rival1', code, protocolVersion: ONLINE_PROTOCOL_VERSION });
     assert.equal(host.last('room_state').room.phase, 'pending_approval');
     assert.equal(host.last('room_state').room.pendingGuestNickname, 'Rival1');
     assert.equal(guest1.last('join_pending').code, code);
 
     // Second challenger gets ROOM_BUSY while request is pending
-    rm.requestJoin(guest2, { nickname: 'Rival2', code });
+    rm.requestJoin(guest2, { nickname: 'Rival2', code, protocolVersion: ONLINE_PROTOCOL_VERSION });
     assert.equal(guest2.last('error').code, 'ROOM_BUSY');
 
     // Host rejects Rival1 -> room returns to waiting
@@ -77,7 +87,7 @@ test('RoomManager enforces host approval, ROOM_BUSY, rejection, and paddle confl
     assert.equal(host.last('room_state').room.phase, 'waiting');
 
     // Rival2 can now join and be accepted -> paddle_select
-    rm.requestJoin(guest2, { nickname: 'Rival2', code });
+    rm.requestJoin(guest2, { nickname: 'Rival2', code, protocolVersion: ONLINE_PROTOCOL_VERSION });
     rm.approveGuest(host, true);
     assert.equal(host.last('room_state').room.phase, 'paddle_select');
     assert.equal(guest2.last('room_state').room.phase, 'paddle_select');
@@ -105,9 +115,9 @@ test('RoomManager handles pause by either peer, game_over, rematch, change_paddl
     rm.registerPeer(host);
     rm.registerPeer(guest);
 
-    rm.createRoom(host, { nickname: 'H', roomName: 'Duel', visibility: 'public', matchType: 'classic' });
+    rm.createRoom(host, { nickname: 'H', roomName: 'Duel', visibility: 'public', matchType: 'classic', protocolVersion: ONLINE_PROTOCOL_VERSION });
     const code = host.last('room_state').room.code;
-    rm.requestJoin(guest, { nickname: 'G', code });
+    rm.requestJoin(guest, { nickname: 'G', code, protocolVersion: ONLINE_PROTOCOL_VERSION });
     rm.approveGuest(host, true);
     rm.setPaddleReady(host, true);
     rm.setPaddleReady(guest, true);
@@ -120,8 +130,13 @@ test('RoomManager handles pause by either peer, game_over, rematch, change_paddl
     assert.equal(guest.last('pause_state').state.paused, false);
     assert.equal(guest.last('pause_state').state.resumeCountdown, true);
 
-    // Game over -> rematch requires both votes
-    rm.handleGameOver(host, {
+    // Legacy client game_snapshot gets warned with reload error
+    rm.relayGameSnapshot(host, { seq: 1 });
+    assert.equal(host.last('error').code, 'INVALID_STATE');
+    assert.match(host.last('error').message, /reload/i);
+
+    // Client-sent game_over is ignored (only server authoritative sim ends matches)
+    const fakeResult = {
         mode: 'online',
         matchType: 'classic',
         paddleSkinP1: 'brown',
@@ -133,8 +148,15 @@ test('RoomManager handles pause by either peer, game_over, rematch, change_paddl
         player2Score: 3,
         winner: 1,
         suddenDeath: false,
-    });
+    };
+    rm.handleGameOver(host, fakeResult);
+    assert.equal(guest.last('game_over'), null);
+    assert.equal(host.last('room_state').room.phase, 'playing');
+
+    // Authoritative server finish -> game_over -> rematch requires both votes
+    rm.finishAuthoritativeMatch(code, fakeResult);
     assert.equal(guest.last('game_over').result.onlineRole, 'guest');
+    assert.equal(host.last('game_over').result.onlineRole, 'host');
 
     host.messages.length = 0;
     guest.messages.length = 0;
@@ -144,19 +166,12 @@ test('RoomManager handles pause by either peer, game_over, rematch, change_paddl
     assert.equal(host.last('match_start').settings.onlineRole, 'host');
     assert.equal(guest.last('match_start').settings.onlineRole, 'guest');
 
-    // Game over -> change_paddles moves both back to paddle_select
-    rm.handleGameOver(host, {
-        mode: 'online',
-        matchType: 'classic',
-        paddleSkinP1: 'brown',
-        paddleSkinP2: 'yellow',
-        hostNickname: 'H',
-        guestNickname: 'G',
-        roomCode: code,
+    // Authoritative server finish -> change_paddles moves both back to paddle_select
+    rm.finishAuthoritativeMatch(code, {
+        ...fakeResult,
         player1Score: 1,
         player2Score: 2,
         winner: 2,
-        suddenDeath: false,
     });
     rm.handleRematchVote(guest, 'change_paddles');
     assert.equal(host.last('room_state').room.phase, 'paddle_select');
@@ -270,14 +285,14 @@ test('Live WebSocket integration: create, join, approve, paddle ready, relay, an
         await host.waitFor((m) => m.type === 'rooms_list');
         await guest.waitFor((m) => m.type === 'rooms_list');
 
-        host.send({ type: 'create_room', nickname: 'HostOne', roomName: 'LAN Test', visibility: 'public', matchType: 'classic' });
+        host.send({ type: 'create_room', nickname: 'HostOne', roomName: 'LAN Test', visibility: 'public', matchType: 'classic', protocolVersion: ONLINE_PROTOCOL_VERSION });
         const created = await host.waitFor((m) => m.type === 'room_state');
         const code = created.room.code;
 
         const list = await guest.waitFor((m) => m.type === 'rooms_list' && m.rooms.some((r) => r.code === code));
         assert.equal(list.rooms[0].name, 'LAN Test');
 
-        guest.send({ type: 'join_room', nickname: 'GuestTwo', code });
+        guest.send({ type: 'join_room', nickname: 'GuestTwo', code, protocolVersion: ONLINE_PROTOCOL_VERSION });
         await guest.waitFor((m) => m.type === 'join_pending');
         const pending = await host.waitFor((m) => m.type === 'room_state' && m.room.phase === 'pending_approval');
         assert.equal(pending.room.pendingGuestNickname, 'GuestTwo');

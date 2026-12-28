@@ -354,6 +354,11 @@ export class Game extends Scene
 
     create (): void
     {
+        if ((this.mode as GameMode) === 'online')
+        {
+            this.scene.start('OnlineGuestGame', this.currentSettings);
+            return;
+        }
         console.log('[Game] create inicio');
         this.cameras.main.setBackgroundColor(COLORS.background);
         this.cameras.main.fadeIn(200, 0, 0, 0);

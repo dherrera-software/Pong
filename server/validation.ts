@@ -167,11 +167,13 @@ const clientMessageSchema = z.discriminatedUnion('type', [
         roomName: roomNameSchema,
         visibility: visibilitySchema,
         matchType: matchTypeSchema,
+        protocolVersion: z.number().int().min(1).max(1000).optional(),
     }),
     z.object({
         type: z.literal('join_room'),
         nickname: nicknameSchema,
         code: roomCodeSchema,
+        protocolVersion: z.number().int().min(1).max(1000).optional(),
     }),
     z.object({ type: z.literal('cancel_join') }),
     z.object({ type: z.literal('approve_guest'), accept: z.boolean() }),

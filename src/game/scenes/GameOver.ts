@@ -197,8 +197,16 @@ export class GameOver extends Scene
             if (this.starting) return;
             if (msg.type === 'match_start')
             {
-                const target = msg.settings.onlineRole === 'host' ? 'Game' : 'OnlineGuestGame';
-                this.transition(() => this.scene.start(target, msg.settings));
+                if (document.hidden)
+                {
+                    this.starting = true;
+                    hideNavigationControls();
+                    this.scene.start('OnlineGuestGame', msg.settings);
+                }
+                else
+                {
+                    this.transition(() => this.scene.start('OnlineGuestGame', msg.settings));
+                }
             }
             else if (msg.type === 'peer_disconnected' || msg.type === 'room_closed')
             {

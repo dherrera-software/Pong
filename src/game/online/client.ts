@@ -1,18 +1,19 @@
-import type {
-    ClientMessage,
-    GameFxEvent,
-    GameSnapshotPayload,
-    GuestInputPayload,
-    OnlineGameResult,
-    OnlineMatchSettings,
-    OnlineMatchType,
-    OnlineRole,
-    PauseStatePayload,
-    PublicRoomSummary,
-    RematchAction,
-    RoomStatePayload,
-    RoomVisibility,
-    ServerMessage,
+import {
+    ONLINE_PROTOCOL_VERSION,
+    type ClientMessage,
+    type GameFxEvent,
+    type GameSnapshotPayload,
+    type GuestInputPayload,
+    type OnlineGameResult,
+    type OnlineMatchSettings,
+    type OnlineMatchType,
+    type OnlineRole,
+    type PauseStatePayload,
+    type PublicRoomSummary,
+    type RematchAction,
+    type RoomStatePayload,
+    type RoomVisibility,
+    type ServerMessage,
 } from '../../../shared/online-protocol';
 import { isValidWsUrl, loadOnlineSettings, sanitizeNickname, saveOnlineSettings } from './settings';
 
@@ -277,6 +278,7 @@ export class OnlineClient {
             roomName,
             visibility,
             matchType,
+            protocolVersion: ONLINE_PROTOCOL_VERSION,
         });
     }
 
@@ -287,6 +289,7 @@ export class OnlineClient {
             type: 'join_room',
             nickname: this.state.nickname,
             code: code.trim().toUpperCase(),
+            protocolVersion: ONLINE_PROTOCOL_VERSION,
         });
     }
 

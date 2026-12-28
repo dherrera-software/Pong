@@ -85,6 +85,9 @@ export class OnlineGuestGame extends Scene
         this.leaving = false;
         this.disconnected = false;
         this.invertVisual = false;
+        this.countdownBg = undefined;
+        this.countdownText = undefined;
+        this.disconnectOverlay = undefined;
     }
 
     create (): void
@@ -313,7 +316,7 @@ export class OnlineGuestGame extends Scene
                 color: '#ffffff',
             }).setOrigin(0.5).setDepth(51);
         }
-        else
+        else if (this.countdownText.text !== label)
         {
             this.countdownText.setText(label);
         }
@@ -342,6 +345,11 @@ export class OnlineGuestGame extends Scene
                 break;
             case 'game_over':
                 this.leaving = true;
+                if (document.hidden)
+                {
+                    this.scene.start('GameOver', msg.result);
+                    break;
+                }
                 this.cameras.main.fadeOut(320, 0, 0, 0);
                 this.time.delayedCall(340, () => {
                     this.scene.start('GameOver', msg.result);
@@ -396,8 +404,11 @@ export class OnlineGuestGame extends Scene
         this.unsubscribeMsg?.();
         this.unsubscribeMsg = null;
         this.countdownText?.destroy();
+        this.countdownText = undefined;
         this.countdownBg?.destroy();
+        this.countdownBg = undefined;
         this.disconnectOverlay?.destroy();
+        this.disconnectOverlay = undefined;
         this.auraP1?.destroy();
         this.auraP2?.destroy();
         this.fxPlayer?.destroy();

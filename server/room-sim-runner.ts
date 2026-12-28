@@ -54,7 +54,7 @@ export class RoomSimRunner {
         },
         skinP1: ServerMatchConfig['paddleSkinP1'],
         skinP2: ServerMatchConfig['paddleSkinP2'],
-        onFinished: () => void
+        onGameOver: (result: Omit<OnlineGameResult, 'onlineRole'>) => void
     ): void {
         if (!room.guest) return;
         this.startRoom(
@@ -77,17 +77,7 @@ export class RoomSimRunner {
                     room.host.peer.send(msg);
                     room.guest?.peer.send(msg);
                 },
-                onGameOver: (result) => {
-                    if (room.phase !== 'playing') return;
-                    room.phase = 'game_over';
-                    room.paused = false;
-                    room.rematchP1 = false;
-                    room.rematchP2 = false;
-                    room.lastActivityAt = Date.now();
-                    room.host.peer.send({ type: 'game_over', result: { ...result, onlineRole: 'host' } });
-                    room.guest?.peer.send({ type: 'game_over', result: { ...result, onlineRole: 'guest' } });
-                    onFinished();
-                },
+                onGameOver,
             }
         );
     }

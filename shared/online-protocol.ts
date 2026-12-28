@@ -9,6 +9,7 @@ export const ROOM_NAME_MIN = 3;
 export const ROOM_NAME_MAX = 24;
 
 export const DEFAULT_WS_PORT = 3001;
+export const ONLINE_PROTOCOL_VERSION = 2;
 export const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
 export const MAX_FX_EVENTS_PER_BATCH = 24;
 export const PADDLE_SKIN_COUNT = 14;
@@ -216,8 +217,8 @@ export type ErrorCode =
 
 export type ClientMessage =
     | { type: 'list_rooms' }
-    | { type: 'create_room'; nickname: string; roomName: string; visibility: RoomVisibility; matchType: OnlineMatchType }
-    | { type: 'join_room'; nickname: string; code: string }
+    | { type: 'create_room'; nickname: string; roomName: string; visibility: RoomVisibility; matchType: OnlineMatchType; protocolVersion?: number }
+    | { type: 'join_room'; nickname: string; code: string; protocolVersion?: number }
     | { type: 'cancel_join' }
     | { type: 'approve_guest'; accept: boolean }
     | { type: 'paddle_cursor'; skinIndex: number }

@@ -1,4 +1,4 @@
-import { Math as PhaserMath } from 'phaser';
+import { PhaserMath } from '../utils/phaser-lite';
 import { BALL_RADIUS, GAME_WIDTH } from '../config/gameplay';
 import { ABILITIES } from '../config/abilities';
 

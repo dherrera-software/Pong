@@ -215,7 +215,9 @@ export class MainMenu extends Scene {
         this.decorations.destroyTrail();
         hideNavigationControls();
         hidePaddleSelectTouchControls();
-        const targetScene = settings.onlineRole === 'host' ? 'Game' : 'OnlineGuestGame';
+        // Ambos jugadores (P1 host y P2 guest) usan la misma escena cliente simétrica
+        // alimentada por la simulación autoritativa del servidor.
+        const targetScene = 'OnlineGuestGame';
         const launch = () => {
             this.scene.start(targetScene, {
                 ...settings,

@@ -95,6 +95,7 @@ test('RoomManager enforces host approval, ROOM_BUSY, rejection, and paddle confl
     assert.equal(host.last('match_start').settings.onlineRole, 'host');
     assert.equal(guest2.last('match_start').settings.onlineRole, 'guest');
     assert.equal(host.last('match_start').settings.guestNickname, 'Rival2');
+    rm.shutdown();
 });
 
 test('RoomManager handles pause by either peer, game_over, rematch, change_paddles, and disconnect', () => {
@@ -165,6 +166,7 @@ test('RoomManager handles pause by either peer, game_over, rematch, change_paddl
     rm.handleDisconnect(guest);
     assert.equal(host.last('peer_disconnected').nickname, 'G');
     assert.equal(host.last('room_state').room.phase, 'waiting');
+    rm.shutdown();
 });
 
 test('parseClientMessage validates and rejects malformed payloads', () => {
@@ -291,10 +293,13 @@ test('Live WebSocket integration: create, join, approve, paddle ready, relay, an
         assert.equal(startHost.settings.onlineRole, 'host');
         assert.equal(startGuest.settings.onlineRole, 'guest');
 
-        // Guest input relayed to host
-        guest.send({ type: 'guest_input', input: { up: true, down: false } });
-        const relayedInput = await host.waitFor((m) => m.type === 'guest_input');
-        assert.equal(relayedInput.input.up, true);
+        // Server-authoritative simulation: both P1 and P2 receive game_snapshot and P2 input is accepted
+        guest.send({ type: 'player_input', input: { up: true, down: false } });
+        host.send({ type: 'player_input', input: { up: false, down: true } });
+        const snapHost = await host.waitFor((m) => m.type === 'game_snapshot');
+        const snapGuest = await guest.waitFor((m) => m.type === 'game_snapshot');
+        assert.equal(typeof snapHost.snapshot.seq, 'number');
+        assert.equal(typeof snapGuest.snapshot.seq, 'number');
 
         host.ws.close();
         guest.ws.close();

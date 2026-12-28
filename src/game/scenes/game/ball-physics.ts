@@ -1,4 +1,4 @@
-import { Math as PhaserMath } from 'phaser';
+import { PhaserMath } from '../../utils/phaser-lite';
 import type { GameScene } from './scene-api';
 import type { AbilityController } from './ability-controller';
 import { getCyanIcePlayer, getNaturalIceOwner, getWhiteHiddenIcePlayer } from './ice-ownership';

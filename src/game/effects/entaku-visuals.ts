@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from '../utils/phaser-lite';
 import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH, PADDLE_MARGIN } from '../config/gameplay';
 
 interface Vec2 {

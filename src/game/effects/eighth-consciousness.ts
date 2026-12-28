@@ -1,4 +1,3 @@
-import { BlendModes } from 'phaser';
 import { ABILITIES } from '../config/abilities';
 import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH, PADDLE_HEIGHT, PADDLE_WIDTH } from '../config/gameplay';
 import { SpinServeEffect } from './spin-serve';
@@ -167,7 +166,7 @@ export class EighthConsciousnessEffect
                 dot.setScale(source.scaleX * (1 - frac * 0.35), source.scaleY * (1 - frac * 0.35));
                 dot.setAlpha(0.32 * (1 - frac));
                 dot.setTint(source.tintTopLeft);
-                dot.setBlendMode(source.blendMode as BlendModes);
+                dot.setBlendMode(source.blendMode as number);
                 dot.setVisible(true);
             }
         }
@@ -309,7 +308,7 @@ export class EighthConsciousnessEffect
         ghost.image.setScale(source.scaleX, source.scaleY);
         ghost.image.setTint(source.tintTopLeft);
         ghost.image.setAlpha(MAX_ALPHA);
-        ghost.image.setBlendMode(source.blendMode as BlendModes);
+        ghost.image.setBlendMode(source.blendMode as number);
     }
 
     private fadeTrail (ghost: GhostBall, headAlpha: number): void

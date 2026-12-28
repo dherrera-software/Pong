@@ -308,6 +308,10 @@ export class OnlineClient {
         this.send({ type: 'paddle_ready', ready });
     }
 
+    public sendPlayerInput(input: GuestInputPayload): void {
+        this.send({ type: 'player_input', input });
+    }
+
     public sendGuestInput(input: GuestInputPayload): void {
         this.send({ type: 'guest_input', input });
     }

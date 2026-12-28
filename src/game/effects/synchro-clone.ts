@@ -1,4 +1,4 @@
-import { Math as PhaserMath } from 'phaser';
+import { PhaserMath } from '../utils/phaser-lite';
 import { ABILITIES } from '../config/abilities';
 import {
     GAME_HEIGHT,

@@ -86,9 +86,9 @@ export class BlueController
         if (s.textures.exists(EYE_TEX_KEY))
         {
             const existing = s.textures.get(EYE_TEX_KEY);
-            if (existing instanceof Phaser.Textures.CanvasTexture)
+            if (existing && typeof (existing as Phaser.Textures.CanvasTexture).getContext === 'function')
             {
-                this.eyeCanvasTex = existing;
+                this.eyeCanvasTex = existing as Phaser.Textures.CanvasTexture;
             }
             else
             {

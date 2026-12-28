@@ -119,6 +119,8 @@ export interface GameSnapshotPayload {
         hitFlash: number;
         frozen: boolean;
         bloodStacks: number;
+        speed?: number;
+        stunned?: boolean;
     };
     p2: {
         x: number;
@@ -220,6 +222,7 @@ export type ClientMessage =
     | { type: 'approve_guest'; accept: boolean }
     | { type: 'paddle_cursor'; skinIndex: number }
     | { type: 'paddle_ready'; ready: boolean }
+    | { type: 'player_input'; input: GuestInputPayload }
     | { type: 'guest_input'; input: GuestInputPayload }
     | { type: 'game_snapshot'; snapshot: GameSnapshotPayload }
     | { type: 'game_fx'; events: GameFxEvent[] }

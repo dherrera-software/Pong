@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from './utils/phaser-lite';
 
 /**
  * Crea las texturas de partículas usadas por las chispas de colisión.

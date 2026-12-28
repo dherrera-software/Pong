@@ -117,6 +117,7 @@ export class EntakuController
                 this.chosenCurve = null;
                 body.setVelocity(0, 0);
                 this.visuals.startCharge(s.ball.x, s.ball.y);
+                s.emitOnlineFx({ type: 'entaku_charge', x: s.ball.x, y: s.ball.y });
             }
         }
     }
@@ -166,6 +167,7 @@ export class EntakuController
             this.launched = true;
             this.flightMs = 0;
             const curves = this.visuals.triggerLaunch(s.ball.x, s.ball.y, this.launchVx, this.launchVy);
+            s.emitOnlineFx({ type: 'entaku_launch', x: s.ball.x, y: s.ball.y, dir: this.launchVx >= 0 ? 1 : -1 });
             this.chosenCurve = curves[Math.floor(Math.random() * curves.length)] ?? null;
 
             const approxLen = this.chosenCurve ? this.estimateCurveLength(this.chosenCurve) : 400;

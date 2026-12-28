@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from '../../utils/phaser-lite';
 import type { GameScene } from './scene-api';
 import { ABILITIES } from '../../config/abilities';
 import {

@@ -1,4 +1,4 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH, PADDLE_MARGIN } from '../../config/gameplay';
 
 type Sign = 1 | -1;

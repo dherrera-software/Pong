@@ -108,7 +108,7 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
             }
 
             const msg = parsed.data;
-            const isStream = msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx';
+            const isStream = msg.type === 'player_input' || msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx';
 
             if (isStream) {
                 if (!allowRate(streamBucket, now, STREAM_WINDOW_MS, STREAM_MAX_PER_WINDOW)) return;
@@ -145,6 +145,9 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
                     break;
                 case 'paddle_ready':
                     roomManager.setPaddleReady(peer, msg.ready, now);
+                    break;
+                case 'player_input':
+                    roomManager.handlePlayerInput(peer, msg.input, now);
                     break;
                 case 'guest_input':
                     roomManager.relayGuestInput(peer, msg.input, now);
@@ -218,6 +221,7 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
                     new Promise<void>((resClose) => {
                         clearInterval(heartbeatTimer);
                         clearInterval(pruneTimer);
+                        roomManager.shutdown();
                         for (const client of wss.clients) client.terminate();
                         wss.close(() => httpServer.close(() => resClose()));
                     }),

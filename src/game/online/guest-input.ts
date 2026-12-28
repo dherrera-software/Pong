@@ -6,12 +6,10 @@ const SEND_INTERVAL_MS = 28;
 const IDLE_SETTLE_MS = 240;
 
 /**
- * Controlador de entrada nativa y predicción sin rubber-band para `OnlineGuestGame`.
- * - Escucha `window` `keydown`/`keyup` (W/S/ArrowUp/ArrowDown) en paralelo a
- *   Phaser `GameKeys` y táctil, enviando `{ up, down, y }` al instante.
- * - No arrastra la paleta hacia snapshots viejos mientras el invitado se mueve
- *   ni justo al soltar la tecla; solo reconcilia en reset de ronda, freeze/stun,
- *   teletransporte Rai o tras `>= 240 ms` en reposo.
+ * Controlador de entrada nativa y predicción simétrica sin rubber-band para ambos
+ * jugadores en modo Online (`localPlayer`: 1 = Host/P1 izquierda, 2 = Guest/P2 derecha).
+ * Envía `{ up, down, y }` al servidor autoritativo y solo reconcilia en reset de ronda,
+ * freeze/stun, teletransporte Rai o tras `>= 240 ms` en reposo.
  */
 export class GuestInputController {
     private nativeUpW = false;
@@ -24,7 +22,7 @@ export class GuestInputController {
     private sendAccumMs = 0;
     private idleMs = 0;
     private localY = GAME_HEIGHT / 2;
-    private p2Speed = PLAYER_SPEED;
+    private moveSpeed = PLAYER_SPEED;
     private raiHeld = { up: false, down: false };
     private raiComboFired = false;
     private paused = false;
@@ -71,11 +69,11 @@ export class GuestInputController {
         this.raiComboFired = false;
         if (this.lastSent.up || this.lastSent.down) {
             this.lastSent = { up: false, down: false, y: this.roundY(this.localY) };
-            onlineClient.sendGuestInput({ up: false, down: false, y: this.lastSent.y });
+            onlineClient.sendPlayerInput({ up: false, down: false, y: this.lastSent.y });
         }
     };
 
-    constructor(private readonly keys: GameKeys) {
+    constructor(private readonly keys: GameKeys, private readonly localPlayer: 1 | 2 = 2) {
         window.addEventListener('keydown', this.onKeyDown);
         window.addEventListener('keyup', this.onKeyUp);
         window.addEventListener('blur', this.onBlur);
@@ -97,7 +95,7 @@ export class GuestInputController {
         this.paused = paused;
         if (paused && (this.lastSent.up || this.lastSent.down)) {
             this.lastSent = { up: false, down: false, y: this.roundY(this.localY) };
-            onlineClient.sendGuestInput({ up: false, down: false, y: this.lastSent.y });
+            onlineClient.sendPlayerInput({ up: false, down: false, y: this.lastSent.y });
         }
     }
 
@@ -116,7 +114,7 @@ export class GuestInputController {
 
     public sendRaiTap(): void {
         const state = this.getCombined();
-        onlineClient.sendGuestInput({ up: state.up, down: state.down, rai: true });
+        onlineClient.sendPlayerInput({ up: state.up, down: state.down, rai: true });
     }
 
     public getCombined(): { up: boolean; down: boolean } {
@@ -146,7 +144,7 @@ export class GuestInputController {
         if (changed || (force && (next.up || next.down))) {
             this.sendAccumMs = 0;
             this.lastSent = { up: next.up, down: next.down, y };
-            onlineClient.sendGuestInput({ up: next.up, down: next.down, y });
+            onlineClient.sendPlayerInput({ up: next.up, down: next.down, y });
         }
     }
 
@@ -160,24 +158,25 @@ export class GuestInputController {
         if (changed || (moving && this.sendAccumMs >= SEND_INTERVAL_MS)) {
             this.sendAccumMs = 0;
             this.lastSent = { up: next.up, down: next.down, y };
-            onlineClient.sendGuestInput({ up: next.up, down: next.down, y });
+            onlineClient.sendPlayerInput({ up: next.up, down: next.down, y });
         }
     }
 
-    public predictRightPaddleY(currentY: number, delta: number, snap: GameSnapshotPayload | null): number {
+    public predictLocalPaddleY(currentY: number, delta: number, snap: GameSnapshotPayload | null): number {
         const halfH = PADDLE_HEIGHT / 2;
         const minY = halfH;
         const maxY = GAME_HEIGHT - halfH;
+        const selfSnap = snap ? (this.localPlayer === 1 ? snap.p1 : snap.p2) : null;
 
-        if (snap && typeof snap.p2.speed === 'number' && snap.p2.speed > 0) {
-            this.p2Speed = snap.p2.speed;
+        if (selfSnap && typeof selfSnap.speed === 'number' && selfSnap.speed > 0) {
+            this.moveSpeed = selfSnap.speed;
         }
 
-        const authoritativeLock = Boolean(snap?.isServing || snap?.countdown.active || snap?.paused || snap?.p2.frozen || snap?.p2.stunned);
+        const authoritativeLock = Boolean(snap?.isServing || snap?.countdown.active || snap?.paused || selfSnap?.frozen || selfSnap?.stunned);
         if (this.paused || authoritativeLock) {
             this.idleMs = 0;
-            if (snap) {
-                this.localY = currentY + (snap.p2.y - currentY) * Math.min(1, delta / 18);
+            if (selfSnap) {
+                this.localY = currentY + (selfSnap.y - currentY) * Math.min(1, delta / 18);
                 return this.localY;
             }
             this.localY = currentY;
@@ -185,14 +184,14 @@ export class GuestInputController {
         }
 
         const raw = this.getCombined();
-        const invert = Boolean(snap?.flags.invertP2);
+        const invert = Boolean(snap && (this.localPlayer === 1 ? snap.flags.invertP1 : snap.flags.invertP2));
         const up = invert ? raw.down : raw.up;
         const down = invert ? raw.up : raw.down;
         const dir = Number(down) - Number(up);
 
         if (dir !== 0) {
             this.idleMs = 0;
-            let nextY = currentY + dir * this.p2Speed * (delta / 1000);
+            let nextY = currentY + dir * this.moveSpeed * (delta / 1000);
             if (nextY < minY) nextY = minY;
             else if (nextY > maxY) nextY = maxY;
             this.localY = nextY;
@@ -202,12 +201,12 @@ export class GuestInputController {
         this.idleMs += delta;
         this.localY = currentY;
 
-        if (snap && this.idleMs >= IDLE_SETTLE_MS) {
-            const diff = snap.p2.y - this.localY;
+        if (selfSnap && this.idleMs >= IDLE_SETTLE_MS) {
+            const diff = selfSnap.y - this.localY;
             if (Math.abs(diff) > 1 && Math.abs(diff) <= 120) {
                 this.localY += diff * Math.min(1, delta / 60);
             } else if (Math.abs(diff) > 120) {
-                this.localY = snap.p2.y;
+                this.localY = selfSnap.y;
             }
         }
         return this.localY;

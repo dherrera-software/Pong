@@ -55,9 +55,11 @@ export class IceController
                     for (const bc of brokenCrystals)
                     {
                         s.worldOfIce.playShatter(bc.x, bc.y);
+                        s.emitOnlineFx({ type: 'ice_shatter', x: bc.x, y: bc.y });
                     }
 
                     playSfx(s, 'ice_crush');
+                    s.emitOnlineFx({ type: 'sfx', key: 'ice_crush' });
                     s.iceAbilities.freezeOpponent(crystalHitter, ABILITIES.ICE.FREEZE_DURATION_MS);
                 }
                 else
@@ -67,9 +69,11 @@ export class IceController
                     if (broken)
                     {
                         s.worldOfIce.playShatter(broken.x, broken.y);
+                        s.emitOnlineFx({ type: 'ice_shatter', x: broken.x, y: broken.y });
                     }
 
                     playSfx(s, 'ice_crush');
+                    s.emitOnlineFx({ type: 'sfx', key: 'ice_crush' });
                 }
             }
         }

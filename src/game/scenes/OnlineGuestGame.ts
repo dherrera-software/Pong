@@ -35,6 +35,7 @@ import {
 export class OnlineGuestGame extends Scene
 {
     private matchType: MatchType = 'classic';
+    private localPlayer: 1 | 2 = 2;
     private paddleSkinP1: PaddleSkin = 'white';
     private paddleSkinP2: PaddleSkin = 'cyan';
     private hostNickname = 'HOST';
@@ -73,6 +74,7 @@ export class OnlineGuestGame extends Scene
     init (data: Partial<GameSettings> = {}): void
     {
         this.matchType = data.matchType ?? 'classic';
+        this.localPlayer = data.onlineRole === 'host' ? 1 : 2;
         this.paddleSkinP1 = data.paddleSkinP1 ?? 'white';
         this.paddleSkinP2 = data.paddleSkinP2 ?? 'cyan';
         this.hostNickname = data.hostNickname ?? 'HOST';
@@ -122,7 +124,7 @@ export class OnlineGuestGame extends Scene
             p2: this.guestNickname,
         });
         this.keys = createPlayerControls(this);
-        this.guestInput = new GuestInputController(this.keys);
+        this.guestInput = new GuestInputController(this.keys, this.localPlayer);
 
         setAudioSuppressed(false);
         playMusic(this, 'gameplay_theme');
@@ -191,7 +193,14 @@ export class OnlineGuestGame extends Scene
         this.guestInput.update(delta);
 
         const snap = this.latestSnap;
-        this.rightPaddle.setY(this.guestInput.predictRightPaddleY(this.rightPaddle.y, delta, snap));
+        if (this.localPlayer === 1)
+        {
+            this.leftPaddle.setY(this.guestInput.predictLocalPaddleY(this.leftPaddle.y, delta, snap));
+        }
+        else
+        {
+            this.rightPaddle.setY(this.guestInput.predictLocalPaddleY(this.rightPaddle.y, delta, snap));
+        }
         if (!snap)
         {
             this.ballTrail.update(this.ball.x, this.ball.y, false);
@@ -206,8 +215,15 @@ export class OnlineGuestGame extends Scene
         else this.ball.clearTint();
 
         this.leftPaddle.setX(snap.p1.x);
-        this.leftPaddle.setY(this.leftPaddle.y + (snap.p1.y - this.leftPaddle.y) * Math.min(1, delta / 18));
         this.rightPaddle.setX(snap.p2.x);
+        if (this.localPlayer === 1)
+        {
+            this.rightPaddle.setY(this.rightPaddle.y + (snap.p2.y - this.rightPaddle.y) * Math.min(1, delta / 18));
+        }
+        else
+        {
+            this.leftPaddle.setY(this.leftPaddle.y + (snap.p1.y - this.leftPaddle.y) * Math.min(1, delta / 18));
+        }
 
         if (snap.p1.tint !== 0xffffff) this.leftPaddle.setTint(snap.p1.tint);
         else this.leftPaddle.clearTint();
@@ -227,9 +243,10 @@ export class OnlineGuestGame extends Scene
 
         this.syncCountdown(snap.countdown.active, snap.countdown.label);
 
-        if (snap.flags.invertP2 !== this.invertVisual)
+        const shouldInvertLocal = this.localPlayer === 1 ? snap.flags.invertP1 : snap.flags.invertP2;
+        if (shouldInvertLocal !== this.invertVisual)
         {
-            this.invertVisual = snap.flags.invertP2;
+            this.invertVisual = shouldInvertLocal;
             setTouchZoneInverted(1, this.invertVisual);
         }
 
@@ -313,7 +330,7 @@ export class OnlineGuestGame extends Scene
             case 'game_fx':
                 for (const ev of msg.events)
                 {
-                    if (ev.type === 'rai_teleport' && ev.player === 2)
+                    if (ev.type === 'rai_teleport' && ev.player === this.localPlayer)
                     {
                         this.guestInput.notifyAuthoritativeTeleport(ev.toY);
                     }

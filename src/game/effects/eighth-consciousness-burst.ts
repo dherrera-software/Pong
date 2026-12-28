@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from '../utils/phaser-lite';
 
 interface SpeedRay {
     angle: number;

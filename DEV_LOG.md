@@ -1,5 +1,25 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Online 100% Servidor Autoritativo (P1 y P2 simétricos a 1 salto) (2026-12-28)
+
+- **Core compartido sin runtime de Phaser:**
+  - Creado `src/game/utils/phaser-lite.ts` (`BlendModes`, `PhaserMath`); reemplazados imports de valor de `'phaser'` en `ice-abilities.ts`, `ball-physics.ts`, `synchro-clone.ts`, `rai-controller.ts`, `particles.ts` y `effects/*.ts` (`pink-trajectory.ts` a `import type`, duck-type en `blue-controller.ts`, sin modificar `Game.ts` ni la lógica de física offline).
+  - Añadidas emisiones `entaku_charge` / `entaku_launch` (`entaku-controller.ts`) e `ice_shatter` + `sfx` (`ice-controller.ts`).
+- **Motor headless en servidor (`server/sim/` + `server/room-sim-runner.ts`):**
+  - `server/sim/headless-objects.ts` (`316` líneas): cuerpos 2D con colisión swept anti-tunneling, stubs encadenables de display/graphics, `HeadlessTime` y `HeadlessTweens`.
+  - `server/sim/snapshot-builder.ts` (`115` líneas): snapshot autoritativo con `p1.speed`/`p1.stunned` y `p2.speed`/`p2.stunned`.
+  - `server/sim/server-match-sim.ts` (`486` líneas): reutiliza los 14 managers/controladores reales de habilidades, entrada simétrica `player_input` (P1 y P2 con tope legal de `y` y `rai_teleport`), pausa con contador `3-2-1`, snapshots `30 Hz` + urgentes en rebotes/goles/pausa.
+  - `server/room-sim-runner.ts` (`139` líneas): un solo `setInterval` de `16 ms` que solo corre mientras haya salas en `'playing'`.
+  - Integrado en `server/room-manager.ts` (`493` líneas), `server/index.ts` y `server/cf-worker/worker.ts` (`236` líneas; bundle Worker: `1151.30 KiB` / **`203.89 KiB` gzip**).
+- **Clientes simétricos:**
+  - `MainMenu.ts`: tanto `'host'` (P1) como `'guest'` (P2) abren `OnlineGuestGame`.
+  - `guest-input.ts` (`220` líneas) y `OnlineGuestGame.ts` (`411` líneas): parametrizados con `localPlayer: 1 | 2`, enviando `player_input` y prediciendo su propia paleta sin rubber-band mientras el rival se interpola desde el servidor.
+- **Verificación:**
+  - Los 14 skins de paleta (7 enfrentamientos × 250 frames) en `ServerMatchSim`: **PASS** ✅.
+  - `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · `wrangler deploy --dry-run` ✅.
+  - `tests/online-room-manager.test.mjs`: **5/5** ✅ · `tests/match-modes.spec.ts` + `tests/security-csp.spec.ts`: **2/2** ✅.
+  - E2E simétrico bajo **`80 ms` RTT en ambos jugadores** (`verify-online-symmetric.cjs`): `clientUploadedSnaps: 0`, `p1SnapsCount: 88 === p2SnapsCount: 88`, `p1y: 59.4 === p1StopY: 59.4`, `p2y: 512.1 === p2StopY: 512.1`, pausa desde P2 (`seq 103` en ambos) y reanudación desde P1 con `countdown: true`, capturas idénticas píxel por píxel ✅.
+
 ## Compensación de latencia Online para el Invitado (2026-12-28)
 
 - **Protocolo y validación (`shared/online-protocol.ts`, `server/validation.ts`):**

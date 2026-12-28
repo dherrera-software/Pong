@@ -131,7 +131,7 @@ export class PongLobbyHub {
             }
 
             const msg = parsed.data;
-            const isStream = msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx';
+            const isStream = msg.type === 'player_input' || msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx';
             if (isStream) {
                 if (!allowRate(streamBucket, now, STREAM_WINDOW_MS, STREAM_MAX_PER_WINDOW)) return;
             } else if (msg.type === 'create_room' || msg.type === 'join_room') {
@@ -167,6 +167,9 @@ export class PongLobbyHub {
                     break;
                 case 'paddle_ready':
                     this.roomManager.setPaddleReady(peer, msg.ready, now);
+                    break;
+                case 'player_input':
+                    this.roomManager.handlePlayerInput(peer, msg.input, now);
                     break;
                 case 'guest_input':
                     this.roomManager.relayGuestInput(peer, msg.input, now);

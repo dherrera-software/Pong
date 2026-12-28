@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from '../utils/phaser-lite';
 import { PADDLE_HEIGHT, PADDLE_WIDTH } from '../config/gameplay';
 import type { PaddleSkin } from '../types';
 

@@ -180,6 +180,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
         skinIndex: z.number().int().min(0).max(PADDLE_SKIN_COUNT - 1),
     }),
     z.object({ type: z.literal('paddle_ready'), ready: z.boolean() }),
+    z.object({ type: z.literal('player_input'), input: guestInputSchema }),
     z.object({ type: z.literal('guest_input'), input: guestInputSchema }),
     z.object({ type: z.literal('game_snapshot'), snapshot: snapshotSchema }),
     z.object({ type: z.literal('game_fx'), events: z.array(fxEventSchema).max(MAX_FX_EVENTS_PER_BATCH) }),

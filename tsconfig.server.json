@@ -7,18 +7,26 @@
             "node"
         ],
         "lib": [
-            "ES2022"
+            "ES2022",
+            "DOM"
         ],
         "skipLibCheck": true,
         "isolatedModules": true,
         "noEmit": true,
         "strict": true,
+        "strictPropertyInitialization": false,
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "noFallthroughCasesInSwitch": true
     },
+    "files": [
+        "node_modules/phaser/types/phaser.d.ts"
+    ],
     "include": [
         "server",
-        "shared"
+        "shared",
+        "src/game/config",
+        "src/game/utils",
+        "src/game/types.ts"
     ]
 }

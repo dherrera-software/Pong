@@ -17,6 +17,7 @@ import {
     type PeerHandle,
     type RoomRecord,
 } from './room-helpers';
+import { RoomSimRunner } from './room-sim-runner';
 
 export type { PeerHandle };
 
@@ -28,6 +29,7 @@ export class RoomManager {
     private readonly rooms = new Map<string, RoomRecord>();
     private readonly peerToRoom = new Map<string, string>();
     private readonly peerToPendingRoom = new Map<string, string>();
+    private readonly simRunner = new RoomSimRunner();
 
     public registerPeer(peer: PeerHandle): void {
         this.peers.set(peer.id, peer);
@@ -249,25 +251,25 @@ export class RoomManager {
         this.emitRoomState(room);
     }
 
+    public handlePlayerInput(peer: PeerHandle, input: GuestInputPayload, now: number = Date.now()): void {
+        const room = this.getRoomForPeer(peer);
+        if (!room || room.phase !== 'playing' || !room.guest) return;
+        const player: 1 | 2 | null = room.host.peer.id === peer.id ? 1 : (room.guest.peer.id === peer.id ? 2 : null);
+        if (!player) return;
+        room.lastActivityAt = now;
+        this.simRunner.setInput(room.code, player, input, now);
+    }
+
     public relayGuestInput(peer: PeerHandle, input: GuestInputPayload, now: number = Date.now()): void {
-        const room = this.getRoomForPeer(peer);
-        if (!room || room.phase !== 'playing' || room.guest?.peer.id !== peer.id) return;
-        room.lastActivityAt = now;
-        room.host.peer.send({ type: 'guest_input', input });
+        this.handlePlayerInput(peer, input, now);
     }
 
-    public relayGameSnapshot(peer: PeerHandle, snapshot: GameSnapshotPayload, now: number = Date.now()): void {
-        const room = this.getRoomForPeer(peer);
-        if (!room || room.phase !== 'playing' || !room.guest || room.host.peer.id !== peer.id) return;
-        room.lastActivityAt = now;
-        room.guest.peer.send({ type: 'game_snapshot', snapshot });
+    public relayGameSnapshot(_peer: PeerHandle, _snapshot: GameSnapshotPayload, _now: number = Date.now()): void {
+        // Ignorado: en modo servidor autoritativo, la simulación corre en el servidor.
     }
 
-    public relayGameFx(peer: PeerHandle, events: GameFxEvent[], now: number = Date.now()): void {
-        const room = this.getRoomForPeer(peer);
-        if (!room || room.phase !== 'playing' || !room.guest || room.host.peer.id !== peer.id) return;
-        room.lastActivityAt = now;
-        room.guest.peer.send({ type: 'game_fx', events });
+    public relayGameFx(_peer: PeerHandle, _events: GameFxEvent[], _now: number = Date.now()): void {
+        // Ignorado: en modo servidor autoritativo, los FX se emiten desde el servidor.
     }
 
     public handlePauseToggle(peer: PeerHandle, paused: boolean, now: number = Date.now()): void {
@@ -280,6 +282,7 @@ export class RoomManager {
         room.paused = paused;
         room.pausedBy = member.nickname;
         room.lastActivityAt = now;
+        this.simRunner.setPaused(room.code, paused);
 
         const payload: ServerMessage = {
             type: 'pause_state',
@@ -355,6 +358,7 @@ export class RoomManager {
         if (!room) return;
 
         if (room.host.peer.id === peer.id) {
+            this.simRunner.stopRoom(code);
             const hostNick = room.host.nickname;
             if (room.guest) {
                 this.peerToRoom.delete(room.guest.peer.id);
@@ -373,6 +377,7 @@ export class RoomManager {
         }
 
         if (room.guest?.peer.id === peer.id) {
+            this.simRunner.stopRoom(code);
             const guestNick = room.guest.nickname;
             room.guest = null;
             room.phase = 'waiting';
@@ -417,6 +422,7 @@ export class RoomManager {
                 room.pendingGuest.peer.send({ type: 'room_closed', reason: 'Room expired due to inactivity' });
             }
             if (room.visibility === 'public') publicChanged = true;
+            this.simRunner.stopRoom(code);
             this.rooms.delete(code);
             removed++;
         }
@@ -448,6 +454,14 @@ export class RoomManager {
         if (room.visibility === 'public') {
             this.broadcastRoomsList();
         }
+
+        this.simRunner.startForRoom(room, baseSettings.paddleSkinP1, baseSettings.paddleSkinP2, () => {
+            this.emitRoomState(room);
+        });
+    }
+
+    public shutdown(): void {
+        this.simRunner.stopAll();
     }
 
     private emitRoomState(room: RoomRecord): void {

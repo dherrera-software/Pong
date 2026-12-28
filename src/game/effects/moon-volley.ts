@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from '../utils/phaser-lite';
 import { ABILITIES } from '../config/abilities';
 import { BALL_RADIUS } from '../config/gameplay';
 

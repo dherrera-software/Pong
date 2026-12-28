@@ -1,4 +1,4 @@
-import { BlendModes } from 'phaser';
+import { BlendModes } from '../utils/phaser-lite';
 import type { GameScene } from '../scenes/game/scene-api';
 import { BALL_RADIUS, GAME_HEIGHT } from '../config/gameplay';
 import { PinkTrajectory } from '../scenes/game/pink-trajectory';

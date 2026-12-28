@@ -41,14 +41,15 @@ export class GuestFxPlayer
     private raiElapsedMs = 0;
 
     private readonly habu: HabuVisuals;
+    private habuActive = false;
+    private lastHabuSnapSeq = -1;
     private readonly entaku: EntakuVisuals;
     private entakuPhase: EntakuVisualPhase = 'idle';
-    private entakuChargeMs = 0;
-    private entakuFlightMs = 0;
     private readonly eighthBurst: EighthConsciousnessBurst;
     private readonly eighthGhosts: EighthConsciousnessEffect;
     private readonly moonVolley: MoonVolleyEffect;
     private readonly spinServe: SpinServeEffect;
+    private spinKnuckle = false;
     private readonly tezukaCyclone: TezukaCycloneEffect;
     private readonly clonePool: Array<{ img: Phaser.GameObjects.Image; aura: PaddleKiAura }> = [];
     private readonly synchroAura: PaddleKiAura;
@@ -138,6 +139,11 @@ export class GuestFxPlayer
         }
 
         const ballVis = snap.ball.visible && !snap.flags.ballHidden && !snap.isServing;
+        const isKnuckle = Boolean(snap.flags.knuckleActive);
+        if (isKnuckle !== this.spinKnuckle) {
+            this.spinKnuckle = isKnuckle;
+            if (ballVis) this.spinServe.begin(this.ball.x, this.ball.y, isKnuckle ? 0xff3333 : 0xffe600);
+        }
         this.spinServe.update(this.ball.x, this.ball.y, delta, ballVis);
         this.moonVolley.update(this.ball.x, this.ball.y, delta, snap.flags.moonVolleyActive);
         this.kaFire.update(delta, snap.flags.kaActive && ballVis, this.ball.x, this.ball.y, snap.ball.vx, snap.ball.vy);
@@ -162,21 +168,32 @@ export class GuestFxPlayer
         this.tezukaCyclone.updatePhantomBurst(delta);
 
         if (snap.flags.habuActive) {
-            this.habu.pushTrailPoint(this.ball.x, this.ball.y);
+            this.habuActive = true;
+            if (snap.seq !== this.lastHabuSnapSeq) {
+                this.lastHabuSnapSeq = snap.seq;
+                this.habu.pushTrailPoint(snap.ball.x, snap.ball.y);
+            }
             this.habu.update(delta, snap.ball.vx, snap.ball.vy);
-        } else if (snap.isServing || snap.countdown.active) {
+        } else if (this.habuActive || snap.isServing || snap.countdown.active) {
+            this.habuActive = false;
+            this.lastHabuSnapSeq = -1;
             this.habu.clear();
         } else {
             this.habu.update(delta, snap.ball.vx, snap.ball.vy);
         }
 
-        if (this.entakuPhase === 'charging') {
-            this.entakuChargeMs += delta;
-            this.entaku.update(delta, 'charging', this.ball.x, this.ball.y, Math.min(1, this.entakuChargeMs / 220), 0);
-        } else if (snap.flags.entakuActive) {
-            if (this.entakuPhase === 'idle') this.entakuPhase = 'launched';
-            this.entakuFlightMs += delta;
-            this.entaku.update(delta, 'launched', this.ball.x, this.ball.y, 1, Math.min(1, this.entakuFlightMs / 450));
+        if (snap.entaku?.phase === 'charging') {
+            if (this.entakuPhase !== 'charging') {
+                this.entakuPhase = 'charging';
+                this.entaku.startCharge(snap.entaku.originX, snap.entaku.originY);
+            }
+            this.entaku.update(delta, 'charging', snap.entaku.originX, snap.entaku.originY, snap.entaku.chargeProgress, 0);
+        } else if (snap.entaku?.phase === 'launched') {
+            if (this.entakuPhase !== 'launched') {
+                this.entakuPhase = 'launched';
+                this.entaku.triggerLaunch(snap.entaku.originX, snap.entaku.originY, snap.entaku.vx, snap.entaku.vy);
+            }
+            this.entaku.update(delta, 'launched', this.ball.x, this.ball.y, 1, snap.entaku.flightProgress);
         } else if (this.entakuPhase !== 'idle') {
             this.entakuPhase = 'idle';
             this.entaku.clear();
@@ -252,11 +269,19 @@ export class GuestFxPlayer
                     break;
                 case 'eighth_spawn': {
                     this.eighthBurst.trigger(ev.x, ev.y, ev.vx, ev.vy);
+                    const fakeSource = {
+                        x: ev.x,
+                        y: ev.y,
+                        scaleX: this.ball.scaleX,
+                        scaleY: this.ball.scaleY,
+                        tintTopLeft: this.ball.tintTopLeft,
+                        blendMode: this.ball.blendMode,
+                    } as Phaser.GameObjects.Image;
                     const fakeBody = {
                         velocity: { x: ev.vx, y: ev.vy },
                         setVelocity: () => {},
                     } as unknown as Phaser.Physics.Arcade.Body;
-                    this.eighthGhosts.spawn(this.ball, fakeBody, ev.seed);
+                    this.eighthGhosts.spawn(fakeSource, fakeBody, ev.seed);
                     break;
                 }
                 case 'eighth_clear':
@@ -266,22 +291,24 @@ export class GuestFxPlayer
                     this.habu.spawnFlash(ev.x, ev.y, ev.radius);
                     break;
                 case 'habu_clear':
+                    this.habuActive = false;
+                    this.lastHabuSnapSeq = -1;
                     this.habu.clear();
                     break;
                 case 'entaku_charge':
-                    this.entakuPhase = 'charging';
-                    this.entakuChargeMs = 0;
-                    this.entaku.startCharge(ev.x, ev.y);
+                    if (this.entakuPhase !== 'charging') {
+                        this.entakuPhase = 'charging';
+                        this.entaku.startCharge(ev.x, ev.y);
+                    }
                     break;
                 case 'entaku_launch':
-                    this.entakuPhase = 'launched';
-                    this.entakuFlightMs = 0;
-                    this.entaku.triggerLaunch(ev.x, ev.y, ev.vx ?? ev.dir, ev.vy ?? 0);
+                    if (this.entakuPhase !== 'launched') {
+                        this.entakuPhase = 'launched';
+                        this.entaku.triggerLaunch(ev.x, ev.y, ev.vx ?? ev.dir, ev.vy ?? 0);
+                    }
                     break;
                 case 'entaku_clear':
                     this.entakuPhase = 'idle';
-                    this.entakuChargeMs = 0;
-                    this.entakuFlightMs = 0;
                     this.entaku.clear();
                     break;
                 case 'zero_shiki_start':

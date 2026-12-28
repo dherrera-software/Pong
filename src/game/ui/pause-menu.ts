@@ -18,6 +18,7 @@ export interface PauseMenu
     moveSelection: (direction: number) => void;
     confirm: () => void;
     setTitle: (text: string) => void;
+    setStatus: (text: string, color?: string) => void;
     setOnlineMode: (isOnline: boolean) => void;
 }
 
@@ -32,8 +33,8 @@ interface PauseMenuItem
 }
 
 const BUTTON_WIDTH = 360;
-const BUTTON_HEIGHT = 50;
-const BUTTON_SPACING = 66;
+const BUTTON_HEIGHT = 48;
+const BUTTON_SPACING = 62;
 const FIRST_BUTTON_Y = 248;
 
 export function createPauseMenu (
@@ -45,13 +46,19 @@ export function createPauseMenu (
     overlay.setOrigin(0);
 
     // Panel perfectamente centrado en pantalla (400, 300)
-    const panel = scene.add.rectangle(400, 300, 480, 360, 0x000000, 0.9);
+    const panel = scene.add.rectangle(400, 300, 480, 380, 0x000000, 0.9);
     panel.setStrokeStyle(1, 0xffffff, 0.2);
 
-    const title = scene.add.text(400, 175, 'PAUSED', {
+    const title = scene.add.text(400, 160, 'PAUSED', {
         fontFamily: RETRO_FONT,
         fontSize: 32,
         color: '#ffffff'
+    }).setOrigin(0.5);
+
+    const statusText = scene.add.text(400, 198, '', {
+        fontFamily: RETRO_FONT,
+        fontSize: 9,
+        color: '#ffe600'
     }).setOrigin(0.5);
 
     const definitions = [
@@ -103,7 +110,7 @@ export function createPauseMenu (
         };
     });
 
-    const hint = scene.add.text(400, 445, 'UP/DOWN OR W/S: SELECT   ENTER: CONFIRM   ESC: RESUME', {
+    const hint = scene.add.text(400, 456, 'UP/DOWN OR W/S: SELECT   ENTER: CONFIRM   ESC: RESUME', {
         fontFamily: RETRO_FONT,
         fontSize: 8,
         color: '#888888'
@@ -113,6 +120,7 @@ export function createPauseMenu (
         overlay,
         panel,
         title,
+        statusText,
         ...items.map((item) => item.container),
         hint
     ]);
@@ -177,16 +185,25 @@ export function createPauseMenu (
         title.setFontSize(text.length > 10 ? 18 : 32);
     }
 
+    function setStatus (text: string, color = '#ffe600'): void
+    {
+        statusText.setText(text);
+        statusText.setColor(color);
+    }
+
     function setOnlineMode (isOnline: boolean): void
     {
         if (items[1])
         {
-            items[1].label.setText(isOnline ? 'LEAVE ROOM' : 'RESTART');
+            items[1].label.setText(isOnline ? 'REMATCH' : 'RESTART');
         }
         if (items[2])
         {
-            items[2].container.setVisible(!isOnline);
+            items[2].label.setText(isOnline ? 'LEAVE ROOM' : 'MAIN MENU');
+            items[2].baseColor = isOnline ? '#ff99ac' : '#888888';
+            items[2].container.setVisible(true);
         }
+        refresh();
     }
 
     return {
@@ -197,6 +214,7 @@ export function createPauseMenu (
         moveSelection,
         confirm,
         setTitle,
+        setStatus,
         setOnlineMode
     };
 }

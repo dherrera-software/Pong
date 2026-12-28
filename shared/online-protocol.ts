@@ -9,7 +9,7 @@ export const ROOM_NAME_MIN = 3;
 export const ROOM_NAME_MAX = 24;
 
 export const DEFAULT_WS_PORT = 3001;
-export const ONLINE_PROTOCOL_VERSION = 3;
+export const ONLINE_PROTOCOL_VERSION = 4;
 export const MAX_WS_PAYLOAD_BYTES = 32 * 1024;
 export const MAX_FX_EVENTS_PER_BATCH = 24;
 export const PADDLE_SKIN_COUNT = 14;
@@ -166,6 +166,15 @@ export interface GameSnapshotPayload {
         player: 1 | 2;
         proximity: number;
     } | null;
+    entaku?: {
+        phase: 'charging' | 'launched';
+        originX: number;
+        originY: number;
+        vx: number;
+        vy: number;
+        chargeProgress: number;
+        flightProgress: number;
+    } | null;
     flags: {
         audioSuppressed: boolean;
         invertP1: boolean;
@@ -181,6 +190,7 @@ export interface GameSnapshotPayload {
         tezukaInside: boolean;
         raiActive: boolean;
         ballHidden: boolean;
+        knuckleActive?: boolean;
     };
 }
 
@@ -213,6 +223,10 @@ export interface PauseStatePayload {
     paused: boolean;
     byNickname: string;
     resumeCountdown?: boolean;
+    resumeP1?: boolean;
+    resumeP2?: boolean;
+    rematchP1?: boolean;
+    rematchP2?: boolean;
 }
 
 export type ErrorCode =
@@ -245,6 +259,7 @@ export type ClientMessage =
     | { type: 'rtc_signal'; signal: RtcSignalPayload }
     | { type: 'rtc_ready'; ready: boolean }
     | { type: 'p2p_game_over'; result: Omit<OnlineGameResult, 'onlineRole'> }
+    | { type: 'p2p_rematch' }
     | { type: 'ping' };
 
 export type ServerMessage =

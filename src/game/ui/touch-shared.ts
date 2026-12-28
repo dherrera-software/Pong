@@ -5,6 +5,7 @@
 
 import type { CpuPaddleChoice } from '../types';
 
+export type LeftTouchZoneMode = 'player1' | 'hidden';
 export type RightTouchZoneMode = 'player2' | 'paddle-selector' | 'hidden';
 
 export interface TouchControlCallbacks {
@@ -14,6 +15,8 @@ export interface TouchControlCallbacks {
     onResume: () => void;
     /** Se llama cuando cambia el estado de entrada táctil de un jugador. */
     onTouchInput: (player: 1 | 2, up: boolean, down: boolean) => void;
+    /** Modo de la zona izquierda en-game: controles P1 o oculta (Invitado online). */
+    leftZoneMode?: LeftTouchZoneMode;
     /** Modo de la zona derecha en-game: controles P2 (2P) o selector de paleta (1P). */
     rightZoneMode?: RightTouchZoneMode;
     /** Paleta inicial mostrada en el selector móvil (modo 1P). */
@@ -55,6 +58,7 @@ export const touchUiState = {
     navInitialized: false,
     paddleSelectInitialized: false,
     touchArmedForFullscreen: false,
+    leftZoneMode: 'player1' as LeftTouchZoneMode,
     rightZoneMode: 'player2' as RightTouchZoneMode,
     cpuPaddle: 'null' as CpuPaddleChoice,
     touchState: {

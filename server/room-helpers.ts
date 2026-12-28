@@ -43,6 +43,8 @@ export interface RoomRecord {
     p2Ready: boolean;
     rematchP1: boolean;
     rematchP2: boolean;
+    resumeP1: boolean;
+    resumeP2: boolean;
     paused: boolean;
     pausedBy: string;
     rtcReadyP1: boolean;

@@ -35,6 +35,8 @@ export class EntakuController
     private chargeMs = 0;
     private flightMs = 0;
     private flightDurationMs = 450;
+    private originX = 0;
+    private originY = 0;
     private launchSpeed = 700;
     private launchVx = 0;
     private launchVy = 0;
@@ -115,6 +117,8 @@ export class EntakuController
                 this.chargeMs = 0;
                 this.flightMs = 0;
                 this.chosenCurve = null;
+                this.originX = s.ball.x;
+                this.originY = s.ball.y;
                 body.setVelocity(0, 0);
                 this.visuals.startCharge(s.ball.x, s.ball.y);
                 s.emitOnlineFx({ type: 'entaku_charge', x: s.ball.x, y: s.ball.y });
@@ -166,6 +170,8 @@ export class EntakuController
             this.charging = false;
             this.launched = true;
             this.flightMs = 0;
+            this.originX = s.ball.x;
+            this.originY = s.ball.y;
             const curves = this.visuals.triggerLaunch(s.ball.x, s.ball.y, this.launchVx, this.launchVy);
             s.emitOnlineFx({
                 type: 'entaku_launch',
@@ -243,6 +249,40 @@ export class EntakuController
         this.chosenCurve = null;
         this.restoreMaxVelocity();
         this.visuals.clear();
+    }
+
+    public getVisualState(): {
+        phase: 'charging' | 'launched';
+        originX: number;
+        originY: number;
+        vx: number;
+        vy: number;
+        chargeProgress: number;
+        flightProgress: number;
+    } | null {
+        if (this.charging) {
+            return {
+                phase: 'charging',
+                originX: this.originX,
+                originY: this.originY,
+                vx: this.launchVx,
+                vy: this.launchVy,
+                chargeProgress: Math.max(0, Math.min(1, this.chargeMs / ENTAKU_CHARGE_DURATION_MS)),
+                flightProgress: 0,
+            };
+        }
+        if (this.launched) {
+            return {
+                phase: 'launched',
+                originX: this.originX,
+                originY: this.originY,
+                vx: this.launchVx,
+                vy: this.launchVy,
+                chargeProgress: 1,
+                flightProgress: Math.max(0, Math.min(1, this.flightMs / Math.max(1, this.flightDurationMs))),
+            };
+        }
+        return null;
     }
 
     public destroy(): void {

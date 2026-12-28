@@ -19,6 +19,7 @@ import {
     type PeerHandle,
     type RoomRecord,
 } from './room-helpers';
+import { applyMidMatchRematchVote, applyPauseVote, resetPauseVotes } from './room-pause';
 import { RoomSimRunner } from './room-sim-runner';
 
 export type { PeerHandle };
@@ -83,6 +84,8 @@ export class RoomManager {
             p2Ready: false,
             rematchP1: false,
             rematchP2: false,
+            resumeP1: false,
+            resumeP2: false,
             paused: false,
             pausedBy: '',
             rtcReadyP1: false,
@@ -159,7 +162,7 @@ export class RoomManager {
         room.phase = 'paddle_select';
         room.p1SkinIndex = 1; room.p2SkinIndex = 2;
         room.p1Ready = false; room.p2Ready = false;
-        room.rematchP1 = false; room.rematchP2 = false;
+        resetPauseVotes(room);
         room.paused = false; room.pausedBy = '';
         room.rtcReadyP1 = false; room.rtcReadyP2 = false;
         room.transport = 'server';
@@ -224,18 +227,16 @@ export class RoomManager {
     public handlePauseToggle(peer: PeerHandle, paused: boolean, now: number = Date.now()): void {
         const room = this.getRoomForPeer(peer);
         if (!room || room.phase !== 'playing' || !room.guest) return;
-        const member = room.host.peer.id === peer.id ? room.host : (room.guest.peer.id === peer.id ? room.guest : null);
-        if (!member) return;
-        room.paused = paused;
-        room.pausedBy = member.nickname;
+        const player: 1 | 2 | null = room.host.peer.id === peer.id ? 1 : (room.guest.peer.id === peer.id ? 2 : null);
+        if (!player) return;
         room.lastActivityAt = now;
-        this.simRunner.setPaused(room.code, paused);
-        const payload: ServerMessage = {
-            type: 'pause_state',
-            state: { paused, byNickname: member.nickname, resumeCountdown: !paused },
-        };
-        room.host.peer.send(payload);
-        room.guest.peer.send(payload);
+        const res = applyPauseVote(room, player, paused);
+        if (!res.changed) return;
+        if (paused) this.simRunner.setPaused(room.code, true);
+        else if (res.resumed) this.simRunner.setPaused(room.code, false);
+        const msg: ServerMessage = { type: 'pause_state', state: res.payload };
+        room.host.peer.send(msg);
+        room.guest.peer.send(msg);
     }
 
     public handleGameOver(_peer: PeerHandle, _result: Omit<OnlineGameResult, 'onlineRole'>, _now: number = Date.now()): void {
@@ -266,14 +267,20 @@ export class RoomManager {
         this.finishAuthoritativeMatch(room.code, result, now);
     }
 
+    public handleP2pRematch(peer: PeerHandle, now: number = Date.now()): void {
+        const room = this.getRoomForPeer(peer);
+        if (!room || room.phase !== 'playing' || room.transport !== 'p2p' || room.host.peer.id !== peer.id || !room.guest) return;
+        room.lastActivityAt = now;
+        this.startMatch(room);
+    }
+
     public finishAuthoritativeMatch(code: string, result: Omit<OnlineGameResult, 'onlineRole'>, now: number = Date.now()): void {
         const room = this.rooms.get(code);
         if (!room || room.phase !== 'playing' || !room.guest) return;
         this.simRunner.stopRoom(code);
         room.phase = 'game_over';
         room.paused = false;
-        room.rematchP1 = false;
-        room.rematchP2 = false;
+        resetPauseVotes(room);
         room.lastActivityAt = now;
         room.host.peer.send({ type: 'game_over', result: { ...result, onlineRole: 'host' } });
         room.guest.peer.send({ type: 'game_over', result: { ...result, onlineRole: 'guest' } });
@@ -282,17 +289,31 @@ export class RoomManager {
 
     public handleRematchVote(peer: PeerHandle, action: RematchAction, now: number = Date.now()): void {
         const room = this.getRoomForPeer(peer);
-        if (!room || room.phase !== 'game_over' || !room.guest) return;
+        if (!room || !room.guest) return;
         const isHost = room.host.peer.id === peer.id;
         if (!isHost && room.guest.peer.id !== peer.id) return;
+
+        if (room.phase === 'playing' && room.paused && action === 'rematch') {
+            room.lastActivityAt = now;
+            const res = applyMidMatchRematchVote(room, isHost ? 1 : 2);
+            if (res.bothAgreed) {
+                this.startMatch(room);
+                return;
+            }
+            const msg: ServerMessage = { type: 'pause_state', state: res.payload };
+            room.host.peer.send(msg);
+            room.guest.peer.send(msg);
+            return;
+        }
+
+        if (room.phase !== 'game_over') return;
         room.lastActivityAt = now;
         if (action === 'change_paddles') {
             this.simRunner.stopRoom(room.code);
             room.phase = 'paddle_select';
             room.p1Ready = false;
             room.p2Ready = false;
-            room.rematchP1 = false;
-            room.rematchP2 = false;
+            resetPauseVotes(room);
             this.emitRoomState(room);
             return;
         }
@@ -343,8 +364,7 @@ export class RoomManager {
             room.phase = 'waiting';
             room.p1Ready = false;
             room.p2Ready = false;
-            room.rematchP1 = false;
-            room.rematchP2 = false;
+            resetPauseVotes(room);
             room.paused = false;
             room.pausedBy = '';
             room.rtcReadyP1 = false;
@@ -398,8 +418,7 @@ export class RoomManager {
         room.phase = 'playing';
         room.paused = false;
         room.pausedBy = '';
-        room.rematchP1 = false;
-        room.rematchP2 = false;
+        resetPauseVotes(room);
         const useP2p = room.rtcReadyP1 && room.rtcReadyP2;
         room.transport = useP2p ? 'p2p' : 'server';
 

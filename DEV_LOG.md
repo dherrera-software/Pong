@@ -1,5 +1,26 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paridad visual `Hadoukyū`/`Habu`/`Entaku`, controles táctiles por lado y pausa mutua (`CONTINUE` + `REMATCH`) (2026-12-28)
+
+- **Paridad visual Online vs 1P/2P:**
+  1. **`Hadoukyū` (naranja):** `HadoukyuAuraEffect.begin()` pintaba la bola con `0x80f4ff` mientras `ABILITIES.ORANGE.HADOUKYU_TINT` es `0x7dd3fc`, así que `snapshot-builder.ts` emitía siempre `hadoukyuActive: false` y apagaba el aura en el frame 1. Añadido `HadoukyuAuraEffect.isActive()` y usado directamente en `server/sim/snapshot-builder.ts`.
+  2. **`Habu` (morada):** emitido `habu_clear` en `PurpleController.stopVisual()`, evitado el `hardSnap` por `vxMismatch` en bucles Ohabu y bajado `tau` de suavizado curvo a `8 ms` en `src/game/online/guest-ball.ts`; `GuestFxPlayer` ahora agrega los puntos exactos `(snap.ball.x, snap.ball.y)` una vez por `snap.seq`, preserva `habu_flash` previo y limpia la cinta al terminar `habuActive`.
+  3. **`Entaku Shot` (dorada):** añadidos `originX`/`originY` y `getVisualState()` en `src/game/scenes/game/entaku-controller.ts`, campo opcional `entaku` en `GameSnapshotPayload` / `snapshotSchema` / `snapshot-builder.ts` y sincronización autoritativa en `GuestFxPlayer` (`charging` / `launched`, `chargeProgress`, `flightProgress` real) con eventos idempotentes.
+  4. **`Knuckle Serve` (roja) y `Eighth Consciousness` (gris):** añadido flag opcional `knuckleActive` para mostrar halo/puntos rojos (`0xff3333`) en `SpinServeEffect` online; `eighth_spawn` ahora genera las bolas fantasma desde `(ev.x, ev.y)` exactos en lugar de la pelota interpolada.
+- **Controles táctiles móviles en el lado de cada jugador:**
+  - `src/game/ui/touch-shared.ts` y `src/game/ui/touch-game.ts`: añadido `LeftTouchZoneMode` (`'player1' | 'hidden'`) y `syncLeftTouchZoneMode()`.
+  - `src/game/scenes/OnlineGuestGame.ts`: P1 (Host / izquierda) muestra solo `touch-zone-left`, P2 (Guest / derecha) muestra solo `touch-zone-right`, filtra `onTouchInput`/`onRaiTap` por `localPlayer` e invierte la zona correcta con `setTouchZoneInverted(this.localPlayer, this.invertVisual)` en `Yips`.
+- **Menú de pausa Online con `REMATCH` y confirmación mutua para `CONTINUE` y `REMATCH` (`ONLINE_PROTOCOL_VERSION = 4` / `global-lobby-sam-v4`):**
+  - `shared/online-protocol.ts`, `server/validation.ts`, `server/room-helpers.ts`, `server/room-pause.ts` (nuevo, `80` líneas), `server/room-manager.ts`, `server/index.ts`, `server/cf-worker/worker.ts`: `PauseStatePayload` con `resumeP1/P2` y `rematchP1/P2`, nuevo mensaje `p2p_rematch`, `handlePauseToggle` y `handleRematchVote` en partida pausada exigen acuerdo mutuo de Host y Guest antes de reanudar o reiniciar.
+  - `src/game/online/p2p-transport.ts`, `src/game/online/p2p-host-sim.ts`, `src/game/online/client.ts`: misma máquina de estado de consentimiento mutuo en modo WebRTC P2P (`pause_rematch` → `p2p_rematch`).
+  - `src/game/ui/pause-menu.ts`: 3 botones visibles en online (`CONTINUE`, `REMATCH`, `LEAVE ROOM`) + `setStatus()` para avisos de espera/solicitud del rival.
+  - `src/game/online/guest-pause-status.ts` (nuevo, `66` líneas) y `src/game/scenes/OnlineGuestGame.ts` (`487` líneas): conserva el cursor del menú cuando llega el voto del rival y reinicia limpiamente en `match_start` tras `REMATCH` mutuo.
+- **Verificación:**
+  - `tests/online-abilities.test.mjs` + `tests/online-room-manager.test.mjs`: **18/18 PASS** ✅.
+  - `npx tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · los 21 archivos tocados/creados `< 500` líneas ✅.
+  - E2E real 2 navegadores móviles (`?touch=1`, P2P directo): `Host { left: true, right: false }`, `Guest { left: false, right: true }`, pausa con `CONTINUE` mutuo (`WAITING FOR RIVAL TO RESUME...` / `RIVAL WANTS TO RESUME!`), `REMATCH` mutuo desde pausa (`WAITING FOR RIVAL FOR REMATCH...` / `RIVAL WANTS A REMATCH!`), controles reasignados correctamente tras reiniciar, `0` errores ✅.
+  - Worker desplegado en Cloudflare como versión **`11c7298e-aa86-4d9d-a6eb-2dff81e7d1e8`** (`206.30 KiB` gzip).
+
 ## Paridad visual y lógica de las 14 habilidades en Online + Suite `online-abilities.test.mjs` (2026-12-28)
 
 - **Bugs críticos y de paridad corregidos (detectados por auditoría y tests):**

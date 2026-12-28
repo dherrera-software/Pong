@@ -217,7 +217,7 @@ test('Dark Green (Zero Shiki + Clones) emits zero_shiki_start, zero_shiki_clear,
     }
 });
 
-test('Gold (Entaku Shot) emits entaku_charge, entaku_launch (with vx/vy), and entaku_clear', () => {
+test('Gold (Entaku Shot) emits entaku_charge, entaku_launch (with vx/vy), entaku_clear, and syncs snapshot.entaku', () => {
     const h = createSimHarness('gold', 'orange');
     try {
         h.stepUntilActive();
@@ -226,15 +226,27 @@ test('Gold (Entaku Shot) emits entaku_charge, entaku_launch (with vx/vy), and en
         h.sim.ball.body.setVelocity(480, -260);
         h.sim.step(16, 300);
         assert.equal(h.hasFx('entaku_charge'), true);
+        const chargeSnap = h.lastSnap();
+        assert.ok(chargeSnap.entaku && chargeSnap.entaku.phase === 'charging');
+        assert.ok(chargeSnap.entaku.chargeProgress >= 0 && chargeSnap.entaku.chargeProgress <= 1);
+        assert.ok(Number.isFinite(chargeSnap.entaku.originX) && Number.isFinite(chargeSnap.entaku.originY));
+        assert.equal(parseClientMessage(JSON.stringify({ type: 'game_snapshot', snapshot: chargeSnap })).ok, true);
+
         for (let i = 0; i < 20; i++) h.sim.step(16, 316 + i * 16);
         const launches = h.findFx('entaku_launch');
         assert.ok(launches.length >= 1);
         assert.equal(typeof launches[0].vx, 'number');
         assert.equal(typeof launches[0].vy, 'number');
         assert.equal(parseClientMessage(JSON.stringify({ type: 'game_fx', events: launches })).ok, true);
+        const launchSnap = h.lastSnap();
+        assert.ok(launchSnap.entaku && launchSnap.entaku.phase === 'launched');
+        assert.ok(launchSnap.entaku.flightProgress >= 0 && launchSnap.entaku.flightProgress <= 1);
+        assert.equal(parseClientMessage(JSON.stringify({ type: 'game_snapshot', snapshot: launchSnap })).ok, true);
+
         h.sim.entaku.clearEffects();
         h.sim.flushSnapshotAndFx();
         assert.equal(h.hasFx('entaku_clear'), true);
+        assert.equal(h.lastSnap().entaku, null);
     } finally {
         h.sim.destroy();
     }
@@ -281,16 +293,22 @@ test('Blue (Yips) emits yips_blink, sets snapshot audioSuppressed at 20s, and in
     }
 });
 
-test('Red (Phantom + Bloodshot) emits phantom FX and tracks bloodStacks, Orange emits hadoukyu_start/end, White runs safely', () => {
+test('Red (Phantom + Bloodshot + Knuckle) emits phantom FX, knuckleActive flag, Orange syncs hadoukyuActive flag', () => {
     const hRed = createSimHarness('red', 'orange');
     try {
         hRed.stepUntilActive();
+        hRed.sim.redAbilities.beginKnuckleServe(1);
+        hRed.sim.flushSnapshotAndFx();
+        assert.equal(hRed.lastSnap().flags.knuckleActive, true);
+        hRed.sim.redAbilities.endKnuckleServe();
+        hRed.sim.redAbilities.endRedShot();
         hRed.sim.ball.setPosition(450, 10);
         hRed.sim.ball.body.setVelocity(480, -240);
         hRed.sim.redAbilities.beginRedShot(1);
         hRed.sim.ballPhysics.applyRedPhantomBall(hRed.sim.ball.body, 1);
         hRed.sim.flushSnapshotAndFx();
         assert.equal(hRed.hasFx('phantom'), true);
+        assert.equal(hRed.lastSnap().flags.knuckleActive, false);
     } finally {
         hRed.sim.destroy();
     }
@@ -300,9 +318,13 @@ test('Red (Phantom + Bloodshot) emits phantom FX and tracks bloodStacks, Orange 
         hOrange.stepUntilActive();
         hOrange.sim.iceAbilities.setLastBallHitter(1);
         hOrange.forcePaddleHit(1, 300, 480, 0);
+        hOrange.sim.flushSnapshotAndFx();
+        assert.equal(hOrange.hasFx('hadoukyu_start'), true);
+        assert.equal(hOrange.lastSnap().flags.hadoukyuActive, true);
         hOrange.sim.scorePoint(1);
         hOrange.sim.flushSnapshotAndFx();
         assert.equal(hOrange.hasFx('hadoukyu_end'), true);
+        assert.equal(hOrange.lastSnap().flags.hadoukyuActive, false);
     } finally {
         hOrange.sim.destroy();
     }

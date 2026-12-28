@@ -19,6 +19,7 @@ export type P2pDataMessage =
     | { type: 'game_fx'; events: GameFxEvent[] }
     | { type: 'player_input'; input: GuestInputPayload }
     | { type: 'pause_toggle'; paused: boolean }
+    | { type: 'pause_rematch' }
     | { type: 'pause_state'; state: PauseStatePayload }
     | { type: 'ping'; t: number }
     | { type: 'pong'; t: number };

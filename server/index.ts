@@ -173,6 +173,9 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
                 case 'p2p_game_over':
                     roomManager.handleP2pGameOver(peer, msg.result, now);
                     break;
+                case 'p2p_rematch':
+                    roomManager.handleP2pRematch(peer, now);
+                    break;
                 case 'rematch_vote':
                     roomManager.handleRematchVote(peer, msg.action, now);
                     break;

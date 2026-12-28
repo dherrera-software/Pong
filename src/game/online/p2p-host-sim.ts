@@ -14,6 +14,7 @@ export interface P2pHostSimCallbacks {
     onLocalPause(state: PauseStatePayload): void;
     onSendState(msg: { type: 'game_snapshot'; snapshot: GameSnapshotPayload }): void;
     onSendEvent(msg: { type: 'game_fx'; events: GameFxEvent[] } | { type: 'pause_state'; state: PauseStatePayload }): void;
+    onPauseRematch(): void;
     onGameOver(result: Omit<OnlineGameResult, 'onlineRole'>): void;
 }
 
@@ -30,6 +31,11 @@ export class P2pHostSim {
     private hostNickname = 'HOST';
     private guestNickname = 'GUEST';
     private paused = false;
+    private pausedBy = '';
+    private resumeP1 = false;
+    private resumeP2 = false;
+    private rematchP1 = false;
+    private rematchP2 = false;
 
     constructor(private readonly cb: P2pHostSimCallbacks) {}
 
@@ -78,15 +84,60 @@ export class P2pHostSim {
 
     public togglePause(by: 1 | 2, paused: boolean): void {
         if (!this.sim) return;
-        this.paused = paused;
-        this.sim.setPaused(paused);
+        const nickname = by === 1 ? this.hostNickname : this.guestNickname;
+        if (paused) {
+            if (this.paused) return;
+            this.paused = true;
+            this.pausedBy = nickname;
+            this.clearPauseVotes();
+            this.sim.setPaused(true);
+            this.emitPauseState(nickname, false);
+            return;
+        }
+        if (!this.paused) return;
+        if (by === 1) { this.resumeP1 = true; this.rematchP1 = false; }
+        else { this.resumeP2 = true; this.rematchP2 = false; }
+
+        if (this.resumeP1 && this.resumeP2) {
+            this.paused = false;
+            this.clearPauseVotes();
+            this.sim.setPaused(false);
+            this.emitPauseState(nickname, true);
+        } else {
+            this.emitPauseState(this.pausedBy, false);
+        }
+    }
+
+    public votePauseRematch(by: 1 | 2): void {
+        if (!this.sim || !this.paused) return;
+        if (by === 1) { this.rematchP1 = true; this.resumeP1 = false; }
+        else { this.rematchP2 = true; this.resumeP2 = false; }
+        if (this.rematchP1 && this.rematchP2) {
+            this.cb.onPauseRematch();
+            return;
+        }
+        this.emitPauseState(this.pausedBy, false);
+    }
+
+    private emitPauseState(byNickname: string, resumeCountdown: boolean): void {
         const state: PauseStatePayload = {
-            paused,
-            byNickname: by === 1 ? this.hostNickname : this.guestNickname,
-            resumeCountdown: !paused,
+            paused: this.paused,
+            byNickname,
+            resumeCountdown,
+            resumeP1: this.resumeP1,
+            resumeP2: this.resumeP2,
+            rematchP1: this.rematchP1,
+            rematchP2: this.rematchP2,
         };
         this.cb.onLocalPause(state);
         this.cb.onSendEvent({ type: 'pause_state', state });
+    }
+
+    private clearPauseVotes(): void {
+        this.resumeP1 = false;
+        this.resumeP2 = false;
+        this.rematchP1 = false;
+        this.rematchP2 = false;
     }
 
     public isPaused(): boolean {
@@ -107,6 +158,8 @@ export class P2pHostSim {
             this.sim = null;
         }
         this.paused = false;
+        this.pausedBy = '';
+        this.clearPauseVotes();
     }
 
     private tick = (): void => {

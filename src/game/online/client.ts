@@ -86,6 +86,7 @@ export class OnlineClient {
             onLocalPause: (state) => this.dispatchMessage({ type: 'pause_state', state }),
             onSendState: (msg) => { this.p2p.sendState(msg); },
             onSendEvent: (msg) => { this.p2p.sendEvent(msg); },
+            onPauseRematch: () => { this.send({ type: 'p2p_rematch' }); },
             onGameOver: (result) => { this.send({ type: 'p2p_game_over', result }); },
         });
     }
@@ -341,6 +342,14 @@ export class OnlineClient {
         this.send({ type: 'pause_toggle', paused });
     }
 
+    public sendPauseRematch(): void {
+        if (this.activeTransport === 'p2p') {
+            if (this.state.role === 'host' && this.p2pSim.isRunning()) { this.p2pSim.votePauseRematch(1); return; }
+            if (this.state.role === 'guest' && this.p2p.isReady()) { this.p2p.sendEvent({ type: 'pause_rematch' }); return; }
+        }
+        this.send({ type: 'rematch_vote', action: 'rematch' });
+    }
+
     public sendGameOver(result: Omit<OnlineGameResult, 'onlineRole'>): void { this.send({ type: 'game_over', result }); }
     public sendRematchVote(action: RematchAction): void { this.send({ type: 'rematch_vote', action }); }
 
@@ -373,6 +382,7 @@ export class OnlineClient {
     private handleP2pMessage(msg: P2pDataMessage): void {
         if (msg.type === 'player_input') { this.p2pSim.setInput(2, msg.input); return; }
         if (msg.type === 'pause_toggle') { this.p2pSim.togglePause(2, msg.paused); return; }
+        if (msg.type === 'pause_rematch') { this.p2pSim.votePauseRematch(2); return; }
         if (msg.type === 'game_snapshot' || msg.type === 'game_fx' || msg.type === 'pause_state') {
             this.dispatchMessage(msg);
         }

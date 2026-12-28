@@ -119,6 +119,15 @@ const snapshotSchema = z.object({
         player: playerNum,
         proximity: finiteNum.min(0).max(1),
     }).nullable().optional(),
+    entaku: z.object({
+        phase: z.enum(['charging', 'launched']),
+        originX: boundedCoord,
+        originY: boundedCoord,
+        vx: boundedVel,
+        vy: boundedVel,
+        chargeProgress: finiteNum.min(0).max(1),
+        flightProgress: finiteNum.min(0).max(1),
+    }).nullable().optional(),
     flags: z.object({
         audioSuppressed: z.boolean(),
         invertP1: z.boolean(),
@@ -134,6 +143,7 @@ const snapshotSchema = z.object({
         tezukaInside: z.boolean(),
         raiActive: z.boolean(),
         ballHidden: z.boolean(),
+        knuckleActive: z.boolean().optional(),
     }),
 });
 
@@ -220,6 +230,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('rtc_signal'), signal: rtcSignalSchema }),
     z.object({ type: z.literal('rtc_ready'), ready: z.boolean() }),
     z.object({ type: z.literal('p2p_game_over'), result: matchResultSchema }),
+    z.object({ type: z.literal('p2p_rematch') }),
     z.object({ type: z.literal('rematch_vote'), action: z.enum(['rematch', 'change_paddles']) }),
     z.object({ type: z.literal('leave_room') }),
     z.object({ type: z.literal('ping') }),

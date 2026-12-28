@@ -127,6 +127,13 @@ export function updateRightTouchPaddleLabel(choice: CpuPaddleChoice): void {
     }
 }
 
+function syncLeftTouchZoneMode(): void {
+    const leftZone = el('touch-zone-left');
+    if (leftZone && touchUiState.leftZoneMode === 'hidden') {
+        leftZone.classList.remove('is-visible');
+    }
+}
+
 function syncRightTouchZoneMode(): void {
     const rightZone = el('touch-zone-right');
     const upBtn = el('game-btn-p2-up');
@@ -164,8 +171,10 @@ function syncRightTouchZoneMode(): void {
 export function initTouchControls(cb: TouchControlCallbacks): void {
     syncDeviceBodyClass();
     touchUiState.gameCallbacks = cb;
+    touchUiState.leftZoneMode = cb.leftZoneMode ?? 'player1';
     touchUiState.rightZoneMode = cb.rightZoneMode ?? 'player2';
     touchUiState.cpuPaddle = cb.initialCpuPaddle ?? 'null';
+    syncLeftTouchZoneMode();
     syncRightTouchZoneMode();
 
     if (!isTouchDevice()) {
@@ -254,8 +263,13 @@ export function showTouchControls(): void {
     }
 
     initFullscreenButton();
+    syncLeftTouchZoneMode();
     syncRightTouchZoneMode();
-    el('touch-zone-left')?.classList.add('is-visible');
+    if (touchUiState.leftZoneMode !== 'hidden') {
+        el('touch-zone-left')?.classList.add('is-visible');
+    } else {
+        el('touch-zone-left')?.classList.remove('is-visible');
+    }
     if (touchUiState.rightZoneMode !== 'hidden') {
         el('touch-zone-right')?.classList.add('is-visible');
     } else {

@@ -133,7 +133,7 @@ export class GuestBallInterpolator {
             || snap.countdown.active
             || snap.paused
             || dist > 160
-            || (vxMismatch && dist > 90);
+            || (vxMismatch && dist > 90 && !snap.flags.habuActive);
 
         this.vx = nextVx;
         this.vy = nextVy;
@@ -168,7 +168,8 @@ export class GuestBallInterpolator {
         if (!this.isLinearFlight(snap)) {
             this.errX = 0;
             this.errY = 0;
-            const glide = 1 - Math.exp(-deltaMs / 22);
+            const tau = (snap.flags.habuActive || snap.flags.entakuActive) ? 8 : 22;
+            const glide = 1 - Math.exp(-deltaMs / tau);
             ball.setPosition(
                 ball.x + (this.targetX - ball.x) * glide,
                 ball.y + (this.targetY - ball.y) * glide

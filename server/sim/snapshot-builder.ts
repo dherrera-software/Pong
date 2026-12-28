@@ -40,6 +40,7 @@ export function buildAuthoritativeSnapshot(
     const synchroActive = s.yellowAbilities.isEnabled() && s.synchroClone.isActive();
     const synchroOwner = s.yellowAbilities.getYellowPlayer();
     const synchroImg = s.synchroClone.getImage();
+    const entakuState = s.entaku.getVisualState();
 
     return {
         seq,
@@ -101,12 +102,23 @@ export function buildAuthoritativeSnapshot(
             }
             : null,
         tezuka: s.tezuka?.getActiveZoneState() ?? null,
+        entaku: entakuState
+            ? {
+                phase: entakuState.phase,
+                originX: clamp(Math.round(entakuState.originX * 10) / 10, -500, 2000),
+                originY: clamp(Math.round(entakuState.originY * 10) / 10, -500, 2000),
+                vx: clamp(Math.round(entakuState.vx), -4000, 4000),
+                vy: clamp(Math.round(entakuState.vy), -4000, 4000),
+                chargeProgress: Math.round(clamp(entakuState.chargeProgress, 0, 1) * 1000) / 1000,
+                flightProgress: Math.round(clamp(entakuState.flightProgress, 0, 1) * 1000) / 1000,
+            }
+            : null,
         flags: {
             audioSuppressed: Boolean(s.isAudioSuppressed || s.blue.isSilenceActive()),
             invertP1: shouldInvertBlue && bluePlayer === 2,
             invertP2: shouldInvertBlue && bluePlayer === 1,
             kaActive: s.blackAbilities.isKaShotActive(),
-            hadoukyuActive: s.ball.tintTopLeft === ABILITIES.ORANGE.HADOUKYU_TINT,
+            hadoukyuActive: s.hadoukyuAura.isActive(),
             habuActive: s.purpleAbilities.isHabuActive(),
             entakuActive: s.entakuAbilities.isEntakuActive(),
             moonVolleyActive: s.yellowAbilities.isMoonVolleyActive(),
@@ -116,6 +128,7 @@ export function buildAuthoritativeSnapshot(
             tezukaInside: s.suctionInside,
             raiActive: s.blackAbilities.isRaiShotActive() || (s.randomWhiteManager?.isRaiShotActive() ?? false),
             ballHidden: !s.ball.visible || s.brown.isHidingBall(),
+            knuckleActive: s.redAbilities.isKnuckleActive(),
         },
     };
 }

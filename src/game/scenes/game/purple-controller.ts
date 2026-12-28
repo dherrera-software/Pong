@@ -248,6 +248,9 @@ export class PurpleController {
     }
 
     private stopVisual(): void {
+        if (this.segments.length > 0 || this.maxVelocityRaised) {
+            this.scene.emitOnlineFx({ type: 'habu_clear' });
+        }
         this.restoreMaxVelocity();
         this.segments.length = 0;
         this.segIndex = 0;

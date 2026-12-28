@@ -139,9 +139,17 @@ test('RoomManager relays rtc_signal, selects P2P when both ready, and restricts 
         hostNickname: 'H', guestNickname: 'G', roomCode: code,
         player1Score: 3, player2Score: 1, winner: 1, suddenDeath: false,
     };
-    // Guest cannot close P2P match
+    // Guest cannot close P2P match or trigger p2p_rematch
     rm.handleP2pGameOver(guest, res);
     assert.equal(host.last('game_over'), null);
+    host.messages.length = 0;
+    guest.messages.length = 0;
+    rm.handleP2pRematch(guest);
+    assert.equal(host.last('match_start'), null);
+    // Host triggers p2p_rematch -> both receive fresh match_start with p2p transport
+    rm.handleP2pRematch(host);
+    assert.equal(host.last('match_start').settings.transport, 'p2p');
+    assert.equal(guest.last('match_start').settings.transport, 'p2p');
     // Host closes P2P match -> both receive game_over with role
     rm.handleP2pGameOver(host, res);
     assert.equal(host.last('game_over').result.onlineRole, 'host');
@@ -163,13 +171,35 @@ test('RoomManager handles pause by either peer, game_over, rematch, change_paddl
     rm.setPaddleReady(host, true);
     rm.setPaddleReady(guest, true);
 
-    // Guest pauses, Host resumes
+    // Guest pauses -> stays paused until BOTH agree to resume
     rm.handlePauseToggle(guest, true);
     assert.equal(host.last('pause_state').state.paused, true);
     assert.equal(host.last('pause_state').state.byNickname, 'G');
     rm.handlePauseToggle(host, false);
+    assert.equal(guest.last('pause_state').state.paused, true);
+    assert.equal(guest.last('pause_state').state.resumeP1, true);
+    assert.equal(guest.last('pause_state').state.resumeP2, false);
+    rm.handlePauseToggle(guest, false);
     assert.equal(guest.last('pause_state').state.paused, false);
     assert.equal(guest.last('pause_state').state.resumeCountdown, true);
+
+    // Mid-match pause REMATCH requires mutual consent (and clears conflicting resume vote)
+    host.messages.length = 0;
+    guest.messages.length = 0;
+    rm.handlePauseToggle(host, true);
+    assert.equal(guest.last('pause_state').state.paused, true);
+    rm.handleRematchVote(guest, 'rematch');
+    assert.equal(host.last('match_start'), null);
+    assert.equal(host.last('pause_state').state.rematchP2, true);
+    assert.equal(host.last('pause_state').state.rematchP1, false);
+    rm.handlePauseToggle(host, false);
+    assert.equal(host.last('match_start'), null);
+    assert.equal(guest.last('pause_state').state.resumeP1, true);
+    assert.equal(guest.last('pause_state').state.rematchP2, true);
+    rm.handleRematchVote(host, 'rematch');
+    assert.equal(host.last('match_start').settings.onlineRole, 'host');
+    assert.equal(guest.last('match_start').settings.onlineRole, 'guest');
+    assert.equal(host.last('room_state').room.phase, 'playing');
 
     // Legacy client game_snapshot gets warned with reload error
     rm.relayGameSnapshot(host, { seq: 1 });

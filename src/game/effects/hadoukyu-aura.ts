@@ -278,6 +278,11 @@ export class HadoukyuAuraEffect {
         return (n - Math.floor(n)) * 2 - 1;
     }
 
+    /** Indica si el efecto Hadoukyū está activo actualmente. */
+    public isActive (): boolean {
+        return this.active;
+    }
+
     /** Al devolver la pelota (o servir / terminar el punto) se limpia el efecto. */
     public end (ball?: Phaser.Physics.Arcade.Image): void {
         if (ball) ball.clearTint();

@@ -4,10 +4,11 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, PADDLE_HEIGHT, RETRO_FONT } from '../c
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { BallTrail } from '../effects/ball-trail';
 import { createCourtObjects } from '../logic/court';
-import { onlineClient, type GameSnapshotPayload, type ServerMessage } from '../online/client';
+import { onlineClient, type GameSnapshotPayload, type PauseStatePayload, type ServerMessage } from '../online/client';
 import { GuestFxPlayer } from '../online/guest-fx';
 import { GuestInputController } from '../online/guest-input';
 import { GuestBallInterpolator } from '../online/guest-ball';
+import { createGuestDisconnectOverlay, formatOnlinePauseStatus, GuestCountdownOverlay } from '../online/guest-pause-status';
 import { initParticlesSafely } from '../particles';
 import type { GameSettings, MatchType, PaddleSkin } from '../types';
 import { createHud, type HudElements } from '../ui/hud';
@@ -53,8 +54,7 @@ export class OnlineGuestGame extends Scene
     private keys!: ReturnType<typeof createPlayerControls>;
     private sparkEmitter?: Phaser.GameObjects.Particles.ParticleEmitter;
 
-    private countdownBg?: Phaser.GameObjects.Rectangle;
-    private countdownText?: Phaser.GameObjects.Text;
+    private countdownOverlay?: GuestCountdownOverlay;
     private disconnectOverlay?: Phaser.GameObjects.Container;
 
     private latestSnap: GameSnapshotPayload | null = null;
@@ -102,8 +102,7 @@ export class OnlineGuestGame extends Scene
         this.leaving = false;
         this.disconnected = false;
         this.invertVisual = false;
-        this.countdownBg = undefined;
-        this.countdownText = undefined;
+        this.countdownOverlay = undefined;
         this.disconnectOverlay = undefined;
         this.lastScoreP1 = -1;
         this.lastScoreP2 = -1;
@@ -149,6 +148,7 @@ export class OnlineGuestGame extends Scene
 
         this.auraP1 = new PaddleKiAura(this, this.paddleSkinP1);
         this.auraP2 = new PaddleKiAura(this, this.paddleSkinP2);
+        this.countdownOverlay = new GuestCountdownOverlay(this);
         this.fxPlayer = new GuestFxPlayer(
             this,
             this.ball,
@@ -172,7 +172,7 @@ export class OnlineGuestGame extends Scene
 
         this.pauseMenu = createPauseMenu(this, {
             onContinue: () => this.requestPauseToggle(false),
-            onRestart: () => this.leaveRoomToMenu(),
+            onRestart: () => this.requestPauseRematch(),
             onMenu: () => this.leaveRoomToMenu(),
         });
         this.pauseMenu.setOnlineMode(true);
@@ -207,11 +207,14 @@ export class OnlineGuestGame extends Scene
         const touchCb = {
             onPause: () => this.requestPauseToggle(true),
             onResume: () => { /* En online el jugador decide manualmente continuar. */ },
-            onTouchInput: (_player: 1 | 2, up: boolean, down: boolean) => {
-                this.guestInput.setTouchInput(up, down);
+            onTouchInput: (player: 1 | 2, up: boolean, down: boolean) => {
+                if (player === this.localPlayer) this.guestInput.setTouchInput(up, down);
             },
-            rightZoneMode: 'hidden' as const,
-            onRaiTap: () => this.guestInput.sendRaiTap(),
+            leftZoneMode: (this.localPlayer === 1 ? 'player1' : 'hidden') as 'player1' | 'hidden',
+            rightZoneMode: (this.localPlayer === 2 ? 'player2' : 'hidden') as 'player2' | 'hidden',
+            onRaiTap: (player: 1 | 2) => {
+                if (player === this.localPlayer) this.guestInput.sendRaiTap();
+            },
         };
         initOrientationLock(touchCb);
         initTouchControls(touchCb);
@@ -298,7 +301,7 @@ export class OnlineGuestGame extends Scene
         if (shouldInvertLocal !== this.invertVisual)
         {
             this.invertVisual = shouldInvertLocal;
-            setTouchZoneInverted(1, this.invertVisual);
+            setTouchZoneInverted(this.localPlayer, this.invertVisual);
         }
 
         this.fxPlayer.applySnapshot(snap, delta, this.leftPaddle, this.rightPaddle);
@@ -315,26 +318,39 @@ export class OnlineGuestGame extends Scene
         onlineClient.sendPauseToggle(paused);
     }
 
-    private applyPauseState (paused: boolean, byNickname: string): void
+    private requestPauseRematch (): void
     {
-        this.localPaused = paused;
-        this.guestInput.setPaused(paused);
-        if (paused)
+        if (this.leaving || this.disconnected || !this.localPaused) return;
+        onlineClient.sendPauseRematch();
+    }
+
+    private applyPauseState (state: PauseStatePayload): void
+    {
+        const wasPaused = this.localPaused;
+        this.localPaused = state.paused;
+        this.guestInput.setPaused(state.paused);
+        if (state.paused)
         {
-            this.pauseMenu.setTitle(`PAUSED BY ${byNickname.toUpperCase()}`);
-            this.pauseMenu.show();
-            hideTouchControls();
-            showNavigationControls({
-                onNavigate: (dir) => {
-                    if (dir === 'up') this.pauseMenu.moveSelection(-1);
-                    else if (dir === 'down') this.pauseMenu.moveSelection(1);
-                },
-                onSelect: () => this.pauseMenu.confirm(),
-                onBack: () => this.requestPauseToggle(false),
-            });
+            const status = formatOnlinePauseStatus(state, this.localPlayer);
+            this.pauseMenu.setTitle(`PAUSED BY ${state.byNickname.toUpperCase()}`);
+            this.pauseMenu.setStatus(status.text, status.color);
+            if (!wasPaused)
+            {
+                this.pauseMenu.show();
+                hideTouchControls();
+                showNavigationControls({
+                    onNavigate: (dir) => {
+                        if (dir === 'up') this.pauseMenu.moveSelection(-1);
+                        else if (dir === 'down') this.pauseMenu.moveSelection(1);
+                    },
+                    onSelect: () => this.pauseMenu.confirm(),
+                    onBack: () => this.requestPauseToggle(false),
+                });
+            }
         }
         else
         {
+            this.pauseMenu.setStatus('');
             this.pauseMenu.hide();
             hideNavigationControls();
             showTouchControls();
@@ -343,31 +359,7 @@ export class OnlineGuestGame extends Scene
 
     private syncCountdown (active: boolean, label: string): void
     {
-        if (!active || this.localPaused)
-        {
-            this.countdownText?.destroy();
-            this.countdownBg?.destroy();
-            this.countdownText = undefined;
-            this.countdownBg = undefined;
-            return;
-        }
-        if (!this.countdownBg)
-        {
-            this.countdownBg = this.add.rectangle(400, 300, 160, 140, 0x000000, 0.85)
-                .setStrokeStyle(2, 0xffffff, 0.4).setDepth(50);
-        }
-        if (!this.countdownText)
-        {
-            this.countdownText = this.add.text(400, 300, label, {
-                fontFamily: RETRO_FONT,
-                fontSize: 72,
-                color: '#ffffff',
-            }).setOrigin(0.5).setDepth(51);
-        }
-        else if (this.countdownText.text !== label)
-        {
-            this.countdownText.setText(label);
-        }
+        this.countdownOverlay?.sync(active && !this.localPaused, label);
     }
 
     private handleServerMessage (msg: ServerMessage): void
@@ -401,7 +393,13 @@ export class OnlineGuestGame extends Scene
                 this.fxPlayer.playEvents(msg.events, this.leftPaddle, this.rightPaddle);
                 break;
             case 'pause_state':
-                this.applyPauseState(msg.state.paused, msg.state.byNickname);
+                this.applyPauseState(msg.state);
+                break;
+            case 'match_start':
+                this.leaving = true;
+                this.pauseMenu.hide();
+                hideNavigationControls();
+                this.scene.start('OnlineGuestGame', msg.settings);
                 break;
             case 'game_over':
                 this.leaving = true;
@@ -438,15 +436,7 @@ export class OnlineGuestGame extends Scene
             onBack: () => this.leaveRoomToMenu(),
         });
 
-        const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.78).setOrigin(0);
-        const panel = this.add.rectangle(400, 300, 520, 220, 0x080b18, 0.94).setStrokeStyle(2, 0xff4d6d, 0.85);
-        const title = this.add.text(400, 255, `${nickname.toUpperCase()} DISCONNECTED`, {
-            fontFamily: RETRO_FONT, fontSize: 16, color: '#ff99ac',
-        }).setOrigin(0.5);
-        const hint = this.add.text(400, 315, 'PRESS ENTER / ESC TO RETURN', {
-            fontFamily: RETRO_FONT, fontSize: 9, color: '#cbd5e1',
-        }).setOrigin(0.5);
-        this.disconnectOverlay = this.add.container(0, 0, [overlay, panel, title, hint]).setDepth(120);
+        this.disconnectOverlay = createGuestDisconnectOverlay(this, nickname);
         playSfx(this, 'wall_bounce');
     }
 
@@ -478,10 +468,8 @@ export class OnlineGuestGame extends Scene
         this.guestInput?.destroy();
         this.unsubscribeMsg?.();
         this.unsubscribeMsg = null;
-        this.countdownText?.destroy();
-        this.countdownText = undefined;
-        this.countdownBg?.destroy();
-        this.countdownBg = undefined;
+        this.countdownOverlay?.destroy();
+        this.countdownOverlay = undefined;
         this.disconnectOverlay?.destroy();
         this.disconnectOverlay = undefined;
         this.netBadgeText?.destroy();

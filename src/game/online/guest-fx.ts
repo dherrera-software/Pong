@@ -13,8 +13,10 @@ import { MoonVolleyEffect } from '../effects/moon-volley';
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { RaiLightningRenderer, type LightningBolt, type RaiTrailPoint } from '../effects/rai-lightning';
 import { SpinServeEffect } from '../effects/spin-serve';
+import { TezukaCycloneEffect } from '../effects/tezuka-cyclone';
 import { WorldOfIceEffect } from '../effects/world-of-ice';
 import { emitSparks } from '../particles';
+import { GuestZeroShikiVisual } from './guest-zero-shiki';
 
 const EYE_TEX_KEY = 'guest-yips-eye-blink';
 const EYE_W = 400;
@@ -29,6 +31,7 @@ export class GuestFxPlayer
 {
     private readonly worldOfIce: WorldOfIceEffect;
     private readonly hadoukyu: HadoukyuAuraEffect;
+    private hadoukyuActive = false;
     private readonly kaFire: KaFireEffect;
     private readonly fuWind: FuWindEffect;
     private readonly raiRenderer: RaiLightningRenderer;
@@ -40,15 +43,17 @@ export class GuestFxPlayer
     private readonly habu: HabuVisuals;
     private readonly entaku: EntakuVisuals;
     private entakuPhase: EntakuVisualPhase = 'idle';
+    private entakuChargeMs = 0;
+    private entakuFlightMs = 0;
     private readonly eighthBurst: EighthConsciousnessBurst;
     private readonly eighthGhosts: EighthConsciousnessEffect;
     private readonly moonVolley: MoonVolleyEffect;
     private readonly spinServe: SpinServeEffect;
+    private readonly tezukaCyclone: TezukaCycloneEffect;
     private readonly clonePool: Array<{ img: Phaser.GameObjects.Image; aura: PaddleKiAura }> = [];
     private readonly synchroAura: PaddleKiAura;
     private readonly synchroImg: Phaser.GameObjects.Image;
-    private readonly zeroGraphics: Phaser.GameObjects.Graphics;
-    private zeroDirty = false;
+    private readonly zeroVisual: GuestZeroShikiVisual;
     private crystalPulse = 0;
 
     private eyeTex?: Phaser.Textures.CanvasTexture;
@@ -75,7 +80,8 @@ export class GuestFxPlayer
         this.eighthGhosts = new EighthConsciousnessEffect(scene);
         this.moonVolley = new MoonVolleyEffect(scene);
         this.spinServe = new SpinServeEffect(scene);
-        this.zeroGraphics = scene.add.graphics().setDepth(5.6).setBlendMode(BlendModes.ADD);
+        this.tezukaCyclone = new TezukaCycloneEffect(scene);
+        this.zeroVisual = new GuestZeroShikiVisual(scene);
 
         this.synchroImg = scene.add.image(400, 300, synchroOwner === 1 ? 'neon-paddle-p1' : 'neon-paddle-p2');
         this.synchroImg.setDepth(4).setAlpha(0.82).setVisible(false);
@@ -136,47 +142,49 @@ export class GuestFxPlayer
         this.moonVolley.update(this.ball.x, this.ball.y, delta, snap.flags.moonVolleyActive);
         this.kaFire.update(delta, snap.flags.kaActive && ballVis, this.ball.x, this.ball.y, snap.ball.vx, snap.ball.vy);
         this.fuWind.update(delta, this.ball.x, this.ball.y);
-        this.hadoukyu.update(delta, this.ball, snap.ball.vx, snap.ball.vy);
+        if (snap.flags.hadoukyuActive) {
+            if (!this.hadoukyuActive) { this.hadoukyuActive = true; this.hadoukyu.begin(this.ball, snap.ball.vx, snap.ball.vy); }
+            this.hadoukyu.update(delta, this.ball, snap.ball.vx, snap.ball.vy);
+        } else if (this.hadoukyuActive) {
+            this.hadoukyuActive = false;
+            this.hadoukyu.end(this.ball);
+        }
         this.updateRai(delta, snap.flags.raiActive);
         this.eighthBurst.update(delta);
         this.eighthGhosts.update(delta, leftPaddle, rightPaddle);
 
-        if (snap.flags.habuActive)
-        {
+        if (snap.tezuka && snap.tezuka.proximity > 0 && !snap.isServing && !snap.countdown.active) {
+            const tp = snap.tezuka.player === 1 ? leftPaddle : rightPaddle;
+            this.tezukaCyclone.update(tp, this.ball, snap.tezuka.proximity, delta, 200);
+        } else {
+            this.tezukaCyclone.clearZone();
+        }
+        this.tezukaCyclone.updatePhantomBurst(delta);
+
+        if (snap.flags.habuActive) {
             this.habu.pushTrailPoint(this.ball.x, this.ball.y);
             this.habu.update(delta, snap.ball.vx, snap.ball.vy);
-        }
-        else
-        {
+        } else if (snap.isServing || snap.countdown.active) {
             this.habu.clear();
+        } else {
+            this.habu.update(delta, snap.ball.vx, snap.ball.vy);
         }
 
-        if (snap.flags.entakuActive)
-        {
+        if (this.entakuPhase === 'charging') {
+            this.entakuChargeMs += delta;
+            this.entaku.update(delta, 'charging', this.ball.x, this.ball.y, Math.min(1, this.entakuChargeMs / 220), 0);
+        } else if (snap.flags.entakuActive) {
             if (this.entakuPhase === 'idle') this.entakuPhase = 'launched';
-            this.entaku.update(delta, this.entakuPhase, this.ball.x, this.ball.y, 1, 1);
-        }
-        else if (this.entakuPhase !== 'charging')
-        {
+            this.entakuFlightMs += delta;
+            this.entaku.update(delta, 'launched', this.ball.x, this.ball.y, 1, Math.min(1, this.entakuFlightMs / 450));
+        } else if (this.entakuPhase !== 'idle') {
             this.entakuPhase = 'idle';
+            this.entaku.clear();
+        } else {
+            this.entaku.update(delta, 'idle', this.ball.x, this.ball.y);
         }
 
-        if (snap.flags.zeroShikiActive)
-        {
-            this.zeroGraphics.clear();
-            this.zeroDirty = true;
-            this.zeroGraphics.fillStyle(0x34d399, 0.28);
-            this.zeroGraphics.fillCircle(this.ball.x, this.ball.y, 18);
-            this.zeroGraphics.lineStyle(2, 0x34d399, 0.85);
-            this.zeroGraphics.strokeCircle(this.ball.x, this.ball.y, 13);
-            this.zeroGraphics.fillStyle(0xeafff5, 0.65);
-            this.zeroGraphics.fillCircle(this.ball.x, this.ball.y, 7);
-        }
-        else if (this.zeroDirty)
-        {
-            this.zeroGraphics.clear();
-            this.zeroDirty = false;
-        }
+        this.zeroVisual.update(delta, snap.flags.zeroShikiActive, this.ball.x, this.ball.y);
 
         if (this.blinking)
         {
@@ -215,9 +223,11 @@ export class GuestFxPlayer
                     this.kaFire.playIgnite(ev.x, ev.y, ev.vx, ev.vy);
                     break;
                 case 'hadoukyu_start':
+                    this.hadoukyuActive = true;
                     this.hadoukyu.begin(this.ball, ev.vx, ev.vy);
                     break;
                 case 'hadoukyu_end':
+                    this.hadoukyuActive = false;
                     this.hadoukyu.end(this.ball);
                     break;
                 case 'rai_teleport': {
@@ -230,6 +240,10 @@ export class GuestFxPlayer
                     break;
                 }
                 case 'rai_shot':
+                    this.raiBolts.push(
+                        { x: ev.x, y: ev.y, lifeMs: 420, maxLifeMs: 420, ageMs: 0, side: 1, seed: Math.random() * 1000 },
+                        { x: ev.x + 6, y: ev.y - 8, lifeMs: 315, maxLifeMs: 315, ageMs: 0, side: -1, seed: Math.random() * 1000 }
+                    );
                     this.raiTrail.length = 0;
                     this.raiTrail.push({ x: ev.x, y: ev.y, ageMs: 0, maxAgeMs: 450 });
                     break;
@@ -242,7 +256,7 @@ export class GuestFxPlayer
                         velocity: { x: ev.vx, y: ev.vy },
                         setVelocity: () => {},
                     } as unknown as Phaser.Physics.Arcade.Body;
-                    this.eighthGhosts.spawn(this.ball, fakeBody);
+                    this.eighthGhosts.spawn(this.ball, fakeBody, ev.seed);
                     break;
                 }
                 case 'eighth_clear':
@@ -256,18 +270,28 @@ export class GuestFxPlayer
                     break;
                 case 'entaku_charge':
                     this.entakuPhase = 'charging';
+                    this.entakuChargeMs = 0;
                     this.entaku.startCharge(ev.x, ev.y);
                     break;
                 case 'entaku_launch':
                     this.entakuPhase = 'launched';
-                    this.entaku.triggerLaunch(ev.x, ev.y, ev.dir, 0);
+                    this.entakuFlightMs = 0;
+                    this.entaku.triggerLaunch(ev.x, ev.y, ev.vx ?? ev.dir, ev.vy ?? 0);
                     break;
                 case 'entaku_clear':
                     this.entakuPhase = 'idle';
+                    this.entakuChargeMs = 0;
+                    this.entakuFlightMs = 0;
                     this.entaku.clear();
                     break;
+                case 'zero_shiki_start':
+                    this.zeroVisual.start(ev.x, ev.y, ev.dir);
+                    break;
                 case 'zero_shiki_clear':
-                    this.zeroGraphics.clear();
+                    this.zeroVisual.clear();
+                    break;
+                case 'tezuka_pulse':
+                    this.tezukaCyclone.triggerEntryPulse(ev.x, ev.y);
                     break;
                 default:
                     break;
@@ -417,9 +441,10 @@ export class GuestFxPlayer
         this.eighthGhosts.destroy();
         this.moonVolley.destroy();
         this.spinServe.destroy();
+        this.tezukaCyclone.destroy();
         this.synchroAura.destroy();
         this.synchroImg.destroy();
-        this.zeroGraphics.destroy();
+        this.zeroVisual.destroy();
         for (const item of this.clonePool)
         {
             item.aura.destroy();

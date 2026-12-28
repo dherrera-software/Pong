@@ -170,6 +170,7 @@ interface ColliderEntry {
     a: HeadlessGameObject;
     b: HeadlessGameObject;
     onCollide: (a: HeadlessGameObject, b: HeadlessGameObject) => void;
+    processCallback?: (a: HeadlessGameObject, b: HeadlessGameObject) => boolean;
     cooldownMs: number;
 }
 
@@ -191,9 +192,10 @@ export class HeadlessPhysicsWorld {
     public addCollider(
         a: HeadlessGameObject,
         b: HeadlessGameObject,
-        onCollide: (a: HeadlessGameObject, b: HeadlessGameObject) => void
+        onCollide: (a: HeadlessGameObject, b: HeadlessGameObject) => void,
+        processCallback?: (a: HeadlessGameObject, b: HeadlessGameObject) => boolean
     ): ColliderEntry {
-        const entry: ColliderEntry = { a, b, onCollide, cooldownMs: 0 };
+        const entry: ColliderEntry = { a, b, onCollide, processCallback, cooldownMs: 0 };
         this.colliders.push(entry);
         return entry;
     }
@@ -227,6 +229,7 @@ export class HeadlessPhysicsWorld {
             if (col.cooldownMs > 0) continue;
 
             if (this.sweptOverlap(col.a, ba, col.b, bb)) {
+                if (col.processCallback && !col.processCallback(col.a, col.b)) continue;
                 col.cooldownMs = 55;
                 col.onCollide(col.a, col.b);
             }

@@ -1,5 +1,23 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paridad visual y lógica de las 14 habilidades en Online + Suite `online-abilities.test.mjs` (2026-12-28)
+
+- **Bugs críticos y de paridad corregidos (detectados por auditoría y tests):**
+  1. **`BlueController` (`Yips`) crash en servidor al segundo `40`:** llamaba `setTouchZoneInverted()` (DOM) dentro de `ServerMatchSim` (`ReferenceError: document is not defined`) y `setAudioSuppressed()` global; ahora ambos se omiten cuando `s.mode === 'online'` y `snapshot-builder.ts` expone `audioSuppressed: s.blue.isSilenceActive()`.
+  2. **`ServerMatchSim.queueSfx` descartaba el `100%` de los SFX:** añadía `key` a `sfxSeenThisTick` antes de llamar `emitOnlineFx()`, que volvía a comprobar `sfxSeenThisTick` y retornaba temprano; eliminado el doble chequeo.
+  3. **`HeadlessPhysicsWorld` ignoraba `processCallback` (4º argumento de `collider`):** hacía que el clon `Synchro` (amarilla) bloqueara los propios tiros y saques; añadido soporte en `headless-objects.ts` y `server-match-sim.ts`.
+  4. **Tezuka Zone (verde):** añadidos `tezuka: { player, proximity }` en `GameSnapshotPayload`, `tezuka_pulse` en `TezukaController`, render del `TezukaCycloneEffect` en `GuestFxPlayer` y fix de `faceX` para P2 en `tezuka-cyclone.ts`.
+  5. **Zero Shiki (verde esmeralda):** emitidos `zero_shiki_start` y `zero_shiki_clear` en `zero-shiki.ts` y creado `src/game/online/guest-zero-shiki.ts` (`144` líneas) con polvo, marca de derrape y aura esmeralda.
+  6. **Entaku Shot (dorada):** `entaku_launch` incluye `vx`/`vy`, añadido `entaku_clear` en `stopVisual()` y corregidos contadores de carga (`0–220 ms`) y vuelo (`0–450 ms`) en `GuestFxPlayer`.
+  7. **Eighth Consciousness (gris):** PRNG determinista `mulberry32(seed)` en `eighth-consciousness.ts`, `seed` incluido en `eighth_spawn` (capturando `vx/vy` previo al desvío) y emisión de `eighth_clear` al limpiar fantasmas activos.
+  8. **Rai Shot / Hadoukyū / Habu / Clones / World of Ice blanca:** rayos de `rai_shot` en `GuestFxPlayer`; suavizado de `raiActive` en `guest-ball.ts`; resincronización automática de `hadoukyu_start`/`end` ante pérdida UDP; destellos de esquina de `Habu` ya no se cortan al terminar el látigo; `sparks`/`sfx` emitidos en `handleDarkGreenCloneHit`, `handleSynchroHit` (sin duplicar `shake`) y `destroyCloneOnHit`; `ice_shatter` en `deactivateWhiteIce`; `habu_clear` y `hadoukyu_end` al puntuar/iniciar cuenta atrás.
+- **Verificación:**
+  - `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅.
+  - **`tests/online-abilities.test.mjs` (12 tests, 14 paletas) + `tests/online-room-manager.test.mjs` (6 tests):** **18/18 PASS** ✅.
+  - Playwright offline (`match-modes`, `security-csp`): **2/2 PASS** ✅.
+  - E2E real 2 navegadores (`verify-online-p2p.mts`): P2P + Revancha (`4/4 p2p`, `wsGameplayCount: 0`, `srvSnaps: 0/0`) y Fallback (`server`, `177/177` snaps), `0` errores JS/WS/CSP ✅.
+  - Worker desplegado en Cloudflare como versión **`99b4a226-14c3-4bb9-b82f-58114e402e14`** (`205.46 KiB` gzip).
+
 ## Opción 3 — Híbrido WebRTC P2P directo + Fallback automático a servidor + Fix `ServerMatchSim` (2026-12-28)
 
 - **Bugs reales de `ServerMatchSim` corregidos (auditoría completa de `GameScene`):**

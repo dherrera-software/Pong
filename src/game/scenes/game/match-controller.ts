@@ -176,6 +176,8 @@ export class MatchController
         s.tannhauserServe.endServe();
         s.fuWind.clear();
         s.hadoukyuAura.end(s.ball);
+        s.emitOnlineFx({ type: 'hadoukyu_end' });
+        s.emitOnlineFx({ type: 'habu_clear' });
         s.zeroShiki.resetRound();
         s.randomWhiteManager?.resetRound();
         s.yellow.resetRound();
@@ -358,6 +360,8 @@ export class MatchController
         s.yellow.resetRound();
         s.redAbilities.onPointScored(scorer);
         s.purpleAbilities.onPointScored();
+        s.emitOnlineFx({ type: 'habu_clear' });
+        s.emitOnlineFx({ type: 'hadoukyu_end' });
         s.brownAbilities.onPointScored();
         s.brown.endDisappearingServeVisual();
         s.grayAbilities.onPointScored();

@@ -27,6 +27,11 @@ export class BlueController
 
     constructor (private readonly scene: GameScene) {}
 
+    public isSilenceActive (): boolean
+    {
+        return this.silenceApplied;
+    }
+
     public update (delta: number): void
     {
         const s = this.scene;
@@ -41,7 +46,7 @@ export class BlueController
 
         if (!this.silenceApplied && s.elapsedMs >= ABILITIES.BLUE.YIPS_SILENCE_AFTER_MS) {
             this.silenceApplied = true;
-            setAudioSuppressed(true);
+            if (s.mode !== 'online') setAudioSuppressed(true);
         }
 
         const shouldInvert = this.shouldInvertOpponentControls();
@@ -50,7 +55,7 @@ export class BlueController
             this.invertVisualApplied = shouldInvert;
             const bluePlayer = s.blueAbilities.getBluePlayer();
             const rival: 1 | 2 | null = bluePlayer === 1 ? 2 : bluePlayer === 2 ? 1 : null;
-            if (rival !== null)
+            if (rival !== null && s.mode !== 'online')
             {
                 setTouchZoneInverted(rival, shouldInvert);
             }
@@ -222,8 +227,11 @@ export class BlueController
     private clearInvertVisual (): void
     {
         this.invertVisualApplied = false;
-        setTouchZoneInverted(1, false);
-        setTouchZoneInverted(2, false);
+        if (this.scene.mode !== 'online')
+        {
+            setTouchZoneInverted(1, false);
+            setTouchZoneInverted(2, false);
+        }
     }
 
     public resetRound (): void
@@ -244,7 +252,7 @@ export class BlueController
             this.clearInvertVisual();
         }
         if (this.silenceApplied) {
-            setAudioSuppressed(false);
+            if (this.scene.mode !== 'online') setAudioSuppressed(false);
             this.silenceApplied = false;
         }
     }

@@ -13,7 +13,12 @@ function safeColorInt(v: number): number {
 }
 
 export function buildAuthoritativeSnapshot(
-    s: GameScene & { currentP1Speed: number; currentP2Speed: number; isAudioSuppressed?: boolean },
+    s: GameScene & {
+        currentP1Speed: number;
+        currentP2Speed: number;
+        isAudioSuppressed?: boolean;
+        tezuka?: { getActiveZoneState(): { player: 1 | 2; proximity: number } | null };
+    },
     seq: number
 ): GameSnapshotPayload {
     const body = s.ball.body as unknown as { velocity: { x: number; y: number } };
@@ -95,8 +100,9 @@ export function buildAuthoritativeSnapshot(
                 y: clamp(Math.round(synchroImg.y * 10) / 10, -500, 2000),
             }
             : null,
+        tezuka: s.tezuka?.getActiveZoneState() ?? null,
         flags: {
-            audioSuppressed: Boolean(s.isAudioSuppressed),
+            audioSuppressed: Boolean(s.isAudioSuppressed || s.blue.isSilenceActive()),
             invertP1: shouldInvertBlue && bluePlayer === 2,
             invertP2: shouldInvertBlue && bluePlayer === 1,
             kaActive: s.blackAbilities.isKaShotActive(),

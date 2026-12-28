@@ -744,8 +744,11 @@ export class BallPhysics
         s.emitOnlineFx({ type: 'eighth_clear' });
         // Cada golpe del jugador gris invoca bolas fantasma hasta el tope.
         if (isGrayHitter) {
-            s.gray.spawnDuplicates(body);
-            s.emitOnlineFx({ type: 'eighth_spawn', x: s.ball.x, y: s.ball.y, vx: body.velocity.x, vy: body.velocity.y });
+            const preVx = body.velocity.x;
+            const preVy = body.velocity.y;
+            const seed = (Math.random() * 0xffffffff) >>> 0;
+            s.gray.spawnDuplicates(body, seed);
+            s.emitOnlineFx({ type: 'eighth_spawn', x: s.ball.x, y: s.ball.y, vx: preVx, vy: preVy, seed });
         }
 
         // El primer golpe termina la fase de velocidad reducida; el efecto
@@ -931,7 +934,9 @@ export class BallPhysics
         s.iceAbilities.setLastBallHitter(owner);
         this.registerBounce();
         emitSparks(s.sparkEmitter, s.ball.x, s.ball.y, 0x1f7a4a, 10);
+        s.emitOnlineFx({ type: 'sparks', x: s.ball.x, y: s.ball.y, color: 0x1f7a4a, count: 10 });
         playSfx(s, 'paddle_hit');
+        s.emitOnlineFx({ type: 'sfx', key: 'paddle_hit' });
     }
 
     public handleSynchroHit (impactY?: number): void
@@ -983,8 +988,10 @@ export class BallPhysics
         this.registerBounce();
 
         emitSparks(s.sparkEmitter, s.ball.x, s.ball.y, 0xffe600, 10);
+        s.emitOnlineFx({ type: 'sparks', x: s.ball.x, y: s.ball.y, color: 0xffe600, count: 10 });
         s.cameras.main.shake(45, 0.0015);
         playSfx(s, 'paddle_hit');
+        s.emitOnlineFx({ type: 'sfx', key: 'paddle_hit' });
     }
 
 

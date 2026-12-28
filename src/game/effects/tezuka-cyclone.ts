@@ -133,7 +133,9 @@ export class TezukaCycloneEffect
         this.vortexAngle += spinSpeed * dt;
         this.ballSpinAngle += (spinSpeed * 1.5) * dt;
 
-        const faceX = paddle.x + (PADDLE_WIDTH / 2);
+        const faceX = paddle.x < 400
+            ? paddle.x + (PADDLE_WIDTH / 2)
+            : paddle.x - (PADDLE_WIDTH / 2);
         const centerY = paddle.y;
 
         // Dibujar el Ciclón alrededor de la paleta

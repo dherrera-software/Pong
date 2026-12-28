@@ -162,6 +162,10 @@ export interface GameSnapshotPayload {
         x: number;
         y: number;
     } | null;
+    tezuka?: {
+        player: 1 | 2;
+        proximity: number;
+    } | null;
     flags: {
         audioSuppressed: boolean;
         invertP1: boolean;
@@ -194,12 +198,12 @@ export type GameFxEvent =
     | { type: 'rai_teleport'; player: 1 | 2; fromY: number; toY: number }
     | { type: 'rai_shot'; x: number; y: number }
     | { type: 'phantom'; x: number; y: number; color: number }
-    | { type: 'eighth_spawn'; x: number; y: number; vx: number; vy: number }
+    | { type: 'eighth_spawn'; x: number; y: number; vx: number; vy: number; seed?: number }
     | { type: 'eighth_clear' }
     | { type: 'habu_flash'; x: number; y: number; radius: number }
     | { type: 'habu_clear' }
     | { type: 'entaku_charge'; x: number; y: number }
-    | { type: 'entaku_launch'; x: number; y: number; dir: 1 | -1 }
+    | { type: 'entaku_launch'; x: number; y: number; dir: 1 | -1; vx?: number; vy?: number }
     | { type: 'entaku_clear' }
     | { type: 'zero_shiki_start'; x: number; y: number; dir: 1 | -1 }
     | { type: 'zero_shiki_clear' }

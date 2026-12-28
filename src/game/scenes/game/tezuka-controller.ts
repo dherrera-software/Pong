@@ -4,8 +4,20 @@ import { GAME_WIDTH, PADDLE_WIDTH } from '../../config/gameplay';
 /** Feedback visual de Tezuka Zone / Phantom sobre paletas y paredes. */
 export class TezukaController
 {
+    private activeZonePlayer: 1 | 2 | null = null;
+    private activeZoneProximity = 0;
+
     constructor (private readonly scene: GameScene)
     {
+    }
+
+    public getActiveZoneState (): { player: 1 | 2; proximity: number } | null
+    {
+        if (this.activeZonePlayer === null || this.activeZoneProximity <= 0) return null;
+        return {
+            player: this.activeZonePlayer,
+            proximity: Math.round(Math.max(0, Math.min(1, this.activeZoneProximity)) * 100) / 100,
+        };
     }
 
     public updatePaddleVisuals (delta: number = 16): void
@@ -46,6 +58,8 @@ export class TezukaController
             {
                 s.cancelImprintedBallEffects();
             }
+            this.activeZonePlayer = proximity > 0 ? 1 : null;
+            this.activeZoneProximity = proximity;
             this.updateSuctionVisual(s.leftPaddle, proximity, delta);
         }
         else if (body.velocity.x > 0 && s.tezukaZone.isTezukaZoneActive(2))
@@ -55,10 +69,14 @@ export class TezukaController
             {
                 s.cancelImprintedBallEffects();
             }
+            this.activeZonePlayer = proximity > 0 ? 2 : null;
+            this.activeZoneProximity = proximity;
             this.updateSuctionVisual(s.rightPaddle, proximity, delta);
         }
         else
         {
+            this.activeZonePlayer = null;
+            this.activeZoneProximity = 0;
             s.tezukaCyclone.clearZone();
         }
 
@@ -86,6 +104,7 @@ export class TezukaController
         if (entered)
         {
             s.tezukaCyclone.triggerEntryPulse(faceX, paddle.y);
+            s.emitOnlineFx({ type: 'tezuka_pulse', x: faceX, y: paddle.y });
         }
 
         s.tezukaCyclone.update(

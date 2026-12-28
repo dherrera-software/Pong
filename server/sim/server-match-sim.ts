@@ -78,7 +78,7 @@ export class ServerMatchSim {
 
     public readonly add: Record<string, (...args: unknown[]) => HeadlessGameObject>;
     public readonly make = { graphics: () => new HeadlessGameObject(), image: () => new HeadlessGameObject() };
-    public readonly physics: { world: HeadlessPhysicsWorld; add: { image: (x: number, y: number, k?: string) => HeadlessGameObject; collider: (a: HeadlessGameObject, b: HeadlessGameObject, cb: () => void) => unknown } };
+    public readonly physics: { world: HeadlessPhysicsWorld; add: { image: (x: number, y: number, k?: string) => HeadlessGameObject; collider: (a: HeadlessGameObject, b: HeadlessGameObject, cb: () => void, processCb?: () => boolean) => unknown } };
     public readonly cameras = { main: { shake: (d = 100, i = 0.0025) => this.emitOnlineFx({ type: 'shake', duration: d, intensity: i }), flash: (d = 120, r = 255, g = 255, b = 255) => this.emitOnlineFx({ type: 'flash', duration: d, r, g, b }), fadeOut: () => {} } };
     public readonly textures = { exists: () => false, get: () => null, remove: () => {}, createCanvas: () => null };
     public readonly cache = { audio: { exists: () => true } };
@@ -190,7 +190,7 @@ export class ServerMatchSim {
                     this.physicsWorld.registerBody(obj);
                     return obj;
                 },
-                collider: (a, b, onCollide) => this.physicsWorld.addCollider(a, b, () => onCollide()),
+                collider: (a, b, onCollide, processCb) => this.physicsWorld.addCollider(a, b, () => onCollide(), processCb ? () => processCb() : undefined),
             },
         };
 
@@ -360,8 +360,6 @@ export class ServerMatchSim {
     }
 
     private queueSfx(key: string): void {
-        if (this.sfxSeenThisTick.has(key)) return;
-        this.sfxSeenThisTick.add(key);
         this.emitOnlineFx({ type: 'sfx', key });
     }
 

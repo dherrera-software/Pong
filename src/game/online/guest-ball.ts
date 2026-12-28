@@ -35,7 +35,8 @@ export class GuestBallInterpolator {
             && !snap.countdown.active
             && !snap.flags.habuActive
             && !snap.flags.entakuActive
-            && !snap.flags.zeroShikiActive;
+            && !snap.flags.zeroShikiActive
+            && !snap.flags.raiActive;
     }
 
     private advanceLinear(

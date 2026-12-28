@@ -319,6 +319,7 @@ export class AbilityController
         s.worldOfIce.clear();
         for (const crystal of broken) {
             s.worldOfIce.playShatter(crystal.x, crystal.y);
+            s.emitOnlineFx({ type: 'ice_shatter', x: crystal.x, y: crystal.y });
         }
         s.icePlayer = null;
         s.iceAbilities.setEnabled(false);

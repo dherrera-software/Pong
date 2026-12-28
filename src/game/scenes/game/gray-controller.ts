@@ -22,7 +22,7 @@ export class GrayController
     /**
      * Invoca los duplicados, dispara el estallido anime y desvía la bola principal.
      */
-    public spawnDuplicates (body: Phaser.Physics.Arcade.Body): void
+    public spawnDuplicates (body: Phaser.Physics.Arcade.Body, seed?: number): void
     {
         if (!this.scene.grayAbilities.isEnabled())
         {
@@ -30,7 +30,7 @@ export class GrayController
         }
 
         this.burst.trigger(this.scene.ball.x, this.scene.ball.y, body.velocity.x, body.velocity.y);
-        this.effect.spawn(this.scene.ball, body);
+        this.effect.spawn(this.scene.ball, body, seed);
     }
 
     public update (delta: number): void
@@ -53,12 +53,14 @@ export class GrayController
 
     public resetRound (): void
     {
+        if (this.effect.hasActive()) this.scene.emitOnlineFx({ type: 'eighth_clear' });
         this.effect.clear();
         this.burst.clear();
     }
 
     public clearEffects (): void
     {
+        if (this.effect.hasActive()) this.scene.emitOnlineFx({ type: 'eighth_clear' });
         // Solo limpia los fantasmas; el estallido de impacto termina de animarse solo.
         this.effect.clear();
     }

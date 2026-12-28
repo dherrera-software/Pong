@@ -30,6 +30,17 @@ const MAX_ALPHA = 1;
 const TRAIL_COUNT = 5;
 const TOTAL_BALLS = 5;
 
+function mulberry32 (seed: number): () => number
+{
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
 /**
  * Bolas fantasma de "Eighth Consciousness" (paleta gris).
  *
@@ -87,9 +98,11 @@ export class EighthConsciousnessEffect
      */
     public spawn (
         source: Phaser.GameObjects.Image,
-        body: Phaser.Physics.Arcade.Body
+        body: Phaser.Physics.Arcade.Body,
+        seed?: number
     ): void
     {
+        const rand = seed !== undefined ? mulberry32(seed) : Math.random;
         const x = source.x;
         const y = source.y;
         const baseAngle = Math.atan2(body.velocity.y, body.velocity.x);
@@ -99,9 +112,9 @@ export class EighthConsciousnessEffect
 
         // 5 direcciones bien diferenciadas hacia el lado rival; elegimos una al azar para la real.
         const slots = [-0.56, -0.28, 0, 0.28, 0.56].map(
-            (offset) => offset + (Math.random() - 0.5) * 0.08
+            (offset) => offset + (rand() - 0.5) * 0.08
         );
-        const realIndex = Math.floor(Math.random() * TOTAL_BALLS);
+        const realIndex = Math.floor(rand() * TOTAL_BALLS);
 
         // Limitar el ángulo de la bola real para evitar trayectorias demasiado verticales.
         const rawMainAngle = baseAngle + slots[realIndex];
@@ -123,7 +136,7 @@ export class EighthConsciousnessEffect
         {
             const ghost = this.pickSlot();
             const rawAngle = baseAngle + ghostOffsets[i];
-            const speed = baseSpeed * (0.86 + Math.random() * 0.28);
+            const speed = baseSpeed * (0.86 + rand() * 0.28);
 
             let vx = Math.cos(rawAngle) * speed;
             let vy = Math.sin(rawAngle) * speed;
@@ -146,9 +159,9 @@ export class EighthConsciousnessEffect
             ghost.forwardDir = forwardDir;
             ghost.ageMs = 0;
             // Curvatura/ondulación dinámica distinta para cada pelota fantasma.
-            ghost.curveAmp = (i % 2 === 0 ? 1 : -1) * (160 + Math.random() * 140);
-            ghost.curveFreq = 0.0055 + Math.random() * 0.004;
-            ghost.curvePhase = Math.random() * Math.PI * 2;
+            ghost.curveAmp = (i % 2 === 0 ? 1 : -1) * (160 + rand() * 140);
+            ghost.curveFreq = 0.0055 + rand() * 0.004;
+            ghost.curvePhase = rand() * Math.PI * 2;
             ghost.lifeMs = Math.max(2200, ABILITIES.GRAY.DUPLICATE_LIFETIME_MS);
             ghost.active = true;
 
@@ -246,6 +259,11 @@ export class EighthConsciousnessEffect
             ghost.spin.setAlpha(alpha);
             ghost.spin.update(x, y, step, true);
         }
+    }
+
+    public hasActive (): boolean
+    {
+        return this.ghosts.some((g) => g.active);
     }
 
     public clear (): void

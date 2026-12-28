@@ -255,7 +255,9 @@ export class DarkGreenController
             const dy = y - closestY;
             if ((dx * dx) + (dy * dy) <= radius * radius) {
                 emitSparks(this.scene.sparkEmitter, clone.image.x, clone.image.y, 0x1f7a4a, 10);
+                this.scene.emitOnlineFx({ type: 'sparks', x: clone.image.x, y: clone.image.y, color: 0x1f7a4a, count: 10 });
                 playSfx(this.scene, 'paddle_hit');
+                this.scene.emitOnlineFx({ type: 'sfx', key: 'paddle_hit' });
                 this.destroyClone(clone);
                 return true;
             }

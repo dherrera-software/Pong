@@ -125,6 +125,7 @@ export class ZeroShikiController
         ball.setVisible(true);
         ball.setAlpha(1);
         body.setVelocity(this.reverseVx, 0);
+        this.scene.emitOnlineFx({ type: 'zero_shiki_start', x: this.wallX, y: this.wallY, dir: this.wallDir });
 
         // Nube inicial de polvo en el punto de contacto (estilo anime).
         for (let i = 0; i < 12; i++)
@@ -276,6 +277,10 @@ export class ZeroShikiController
 
     public clear (): void
     {
+        if (this.active)
+        {
+            this.scene.emitOnlineFx({ type: 'zero_shiki_clear' });
+        }
         this.armed = false;
         this.active = false;
         this.isServe = false;

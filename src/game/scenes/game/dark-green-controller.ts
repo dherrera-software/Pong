@@ -322,6 +322,17 @@ export class DarkGreenController
         clone.image.destroy();
     }
 
+    public getCloneStates (): Array<{ x: number; y: number; owner: 1 | 2 }>
+    {
+        const owner = this.scene.darkGreenAbilities.getDarkGreenPlayer();
+        if (!owner) return [];
+        return this.clones.map((c) => ({
+            x: Math.round(c.image.x * 10) / 10,
+            y: Math.round(c.image.y * 10) / 10,
+            owner,
+        }));
+    }
+
     public resetRound (): void
     {
         this.prevBallX = null;

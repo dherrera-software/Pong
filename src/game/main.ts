@@ -1,10 +1,12 @@
 import { Boot } from './scenes/Boot';
 import { GameOver } from './scenes/GameOver';
 import { Game as MainGame } from './scenes/Game';
+import { OnlineGuestGame } from './scenes/OnlineGuestGame';
 import { MainMenu } from './scenes/MainMenu';
 import { AUTO, Game, Scale } from 'phaser';
 import { Preloader } from './scenes/Preloader';
 import { GAME_HEIGHT, GAME_WIDTH } from './config/gameplay';
+import { attachOnlineBackgroundTicker } from './online/bg-ticker';
 
 const config: Phaser.Types.Core.GameConfig = {
     type: AUTO,
@@ -29,13 +31,16 @@ const config: Phaser.Types.Core.GameConfig = {
         Preloader,
         MainMenu,
         MainGame,
+        OnlineGuestGame,
         GameOver
     ]
 };
 
 const StartGame = (parent: string) => {
 
-    return new Game({ ...config, parent });
+    const game = new Game({ ...config, parent });
+    attachOnlineBackgroundTicker(game);
+    return game;
 
 };
 

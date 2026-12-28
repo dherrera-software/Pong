@@ -86,6 +86,7 @@ export class PurpleController {
             this.visuals.clear();
             this.visuals.pushTrailPoint(s.ball.x, s.ball.y);
             this.visuals.spawnFlash(s.ball.x, s.ball.y, 46);
+            s.emitOnlineFx({ type: 'habu_flash', x: s.ball.x, y: s.ball.y, radius: 46 });
         }
 
         if (!s.purpleAbilities.isHabuActive()) {
@@ -107,6 +108,7 @@ export class PurpleController {
             const endPos = seg.p3;
             if (seg.flashAtEnd) {
                 this.visuals.spawnFlash(endPos.x, endPos.y, 44);
+                s.emitOnlineFx({ type: 'habu_flash', x: endPos.x, y: endPos.y, radius: 44 });
             }
 
             this.segElapsedMs = 0;

@@ -1,5 +1,5 @@
 import { RETRO_FONT } from '../config/gameplay';
-import type { MatchType } from '../types';
+import type { GameMode, MatchType } from '../types';
 
 export interface HudElements
 {
@@ -9,11 +9,18 @@ export interface HudElements
     status: Phaser.GameObjects.Text;
 }
 
+export interface HudLabels
+{
+    p1?: string;
+    p2?: string;
+}
+
 export function createHud (
     scene: Phaser.Scene,
-    mode: 'local' | 'cpu',
+    mode: GameMode,
     difficulty: string,
-    matchType: MatchType = 'classic'
+    matchType: MatchType = 'classic',
+    labels?: HudLabels
 ): HudElements
 {
     const scoreP1Text = scene.add.text(170, 55, '0', {
@@ -28,15 +35,18 @@ export function createHud (
         color: '#ffffff'
     }).setOrigin(0.5);
 
-    scene.add.text(170, 96, 'P1', {
+    const p1Label = labels?.p1?.trim() || 'P1';
+    const p2Label = labels?.p2?.trim() || (mode === 'cpu' ? 'CPU' : 'P2');
+
+    scene.add.text(170, 96, p1Label, {
         fontFamily: RETRO_FONT,
-        fontSize: 10,
+        fontSize: p1Label.length > 8 ? 8 : 10,
         color: '#888888'
     }).setOrigin(0.5);
 
-    scene.add.text(630, 96, mode === 'cpu' ? 'CPU' : 'P2', {
+    scene.add.text(630, 96, p2Label, {
         fontFamily: RETRO_FONT,
-        fontSize: 10,
+        fontSize: p2Label.length > 8 ? 8 : 10,
         color: '#888888'
     }).setOrigin(0.5);
 
@@ -48,13 +58,14 @@ export function createHud (
         color: '#ffffff'
     }).setOrigin(0.5);
 
-    let initialStatus = 'VS LOCAL';
-    if (mode === 'cpu') {
-        initialStatus = `VS CPU  ${difficulty.toUpperCase()}`;
-    } else if (matchType === 'best_of_3') {
-        initialStatus = 'VS LOCAL  FIRST TO 3';
-    } else if (matchType === 'tennis') {
-        initialStatus = 'VS LOCAL  TENNIS';
+    const prefix = mode === 'online' ? 'ONLINE' : (mode === 'cpu' ? `VS CPU  ${difficulty.toUpperCase()}` : 'VS LOCAL');
+    let initialStatus = prefix;
+    if (mode !== 'cpu') {
+        if (matchType === 'best_of_3') {
+            initialStatus = `${prefix}  FIRST TO 3`;
+        } else if (matchType === 'tennis') {
+            initialStatus = `${prefix}  TENNIS`;
+        }
     }
 
     const statusText = scene.add.text(400, 122, initialStatus, {

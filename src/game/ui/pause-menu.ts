@@ -17,6 +17,8 @@ export interface PauseMenu
     isOpen: () => boolean;
     moveSelection: (direction: number) => void;
     confirm: () => void;
+    setTitle: (text: string) => void;
+    setOnlineMode: (isOnline: boolean) => void;
 }
 
 interface PauseMenuItem
@@ -169,12 +171,32 @@ export function createPauseMenu (
         items[selectedIndex].action();
     }
 
+    function setTitle (text: string): void
+    {
+        title.setText(text);
+        title.setFontSize(text.length > 10 ? 18 : 32);
+    }
+
+    function setOnlineMode (isOnline: boolean): void
+    {
+        if (items[1])
+        {
+            items[1].label.setText(isOnline ? 'LEAVE ROOM' : 'RESTART');
+        }
+        if (items[2])
+        {
+            items[2].container.setVisible(!isOnline);
+        }
+    }
+
     return {
         container,
         show,
         hide,
         isOpen: () => opened,
         moveSelection,
-        confirm
+        confirm,
+        setTitle,
+        setOnlineMode
     };
 }

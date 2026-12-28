@@ -10,7 +10,7 @@ const DEFAULT_ORIGIN_URL = 'https://dherrera-software.github.io';
 const DEFAULT_ORIGIN_BASE_PATH = '/Pong';
 const STRICT_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; " +
-  "media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; " +
+  "media-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; " +
   "base-uri 'self'; form-action 'none'; frame-ancestors 'none'";
 const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 

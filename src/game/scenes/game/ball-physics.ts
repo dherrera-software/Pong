@@ -604,6 +604,7 @@ export class BallPhysics
                 s.randomWhiteManager?.beginRaiShot(player);
             }
             s.rai.playRaiShotEffect(s.ball.x, s.ball.y);
+            s.emitOnlineFx({ type: 'rai_shot', x: s.ball.x, y: s.ball.y });
         }
         else
         {
@@ -709,16 +710,19 @@ export class BallPhysics
         if (isFuServeHit)
         {
             s.fuWind.playSlash(s.ball.x, s.ball.y, body.velocity.x, body.velocity.y);
+            s.emitOnlineFx({ type: 'fu_wind', x: s.ball.x, y: s.ball.y, vx: body.velocity.x, vy: body.velocity.y });
         }
 
         // Hadoukyū: celeste y aura sobrehumana; se apaga al devolver la bola.
         if (hadoukyuVisualEnd)
         {
             s.hadoukyuAura.end(s.ball);
+            s.emitOnlineFx({ type: 'hadoukyu_end' });
         }
         if (hadoukyuVisualStart)
         {
             s.hadoukyuAura.begin(s.ball, body.velocity.x, body.velocity.y);
+            s.emitOnlineFx({ type: 'hadoukyu_start', vx: body.velocity.x, vy: body.velocity.y });
         }
 
         // Ka (fuego): se activa solo en golpe centrado (no saque / no Rai Shot).
@@ -726,6 +730,7 @@ export class BallPhysics
         {
             s.blackAbilities.beginKaShot();
             s.kaFire.playIgnite(s.ball.x, s.ball.y, body.velocity.x, body.velocity.y);
+            s.emitOnlineFx({ type: 'ka_ignite', x: s.ball.x, y: s.ball.y, vx: body.velocity.x, vy: body.velocity.y });
         }
         else
         {
@@ -736,9 +741,11 @@ export class BallPhysics
         // --- Habilidad paleta gris: Eighth Consciousness ---
         // Si la bola real toca una paleta, las bolas fantasma activas desaparecen.
         s.gray.clearEffects();
+        s.emitOnlineFx({ type: 'eighth_clear' });
         // Cada golpe del jugador gris invoca bolas fantasma hasta el tope.
         if (isGrayHitter) {
             s.gray.spawnDuplicates(body);
+            s.emitOnlineFx({ type: 'eighth_spawn', x: s.ball.x, y: s.ball.y, vx: body.velocity.x, vy: body.velocity.y });
         }
 
         // El primer golpe termina la fase de velocidad reducida; el efecto
@@ -752,6 +759,7 @@ export class BallPhysics
         }
         this.registerBounce();
         playSfx(s, 'paddle_hit');
+        s.emitOnlineFx({ type: 'sfx', key: 'paddle_hit' });
 
         // --- Habilidades paleta roja ---
         const isRedHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'red' && s.redAbilities.isEnabled();
@@ -861,6 +869,7 @@ export class BallPhysics
         // 3. Efectos visuales del rebote
         const sparkColor = direction === 1 ? COLORS.player1 : COLORS.player2;
         emitSparks(s.sparkEmitter, s.ball.x, s.ball.y, sparkColor, 10);
+        s.emitOnlineFx({ type: 'sparks', x: s.ball.x, y: s.ball.y, color: sparkColor, count: 10 });
 
         const shakeIntensity = Math.abs(relativeImpact) > 0.7 ? 70 : 45;
         s.cameras.main.shake(shakeIntensity, 0.0015);
@@ -1137,6 +1146,7 @@ export class BallPhysics
         this.hadoukyuLaunchedSpeed = 0;
         this.hadoukyuShotActive = false;
         this.scene.hadoukyuAura.end(this.scene.ball);
+        this.scene.emitOnlineFx({ type: 'hadoukyu_end' });
     }
 
     /** Bloodshot/Phantom Ball: rebote de pared del vuelo rojo. */
@@ -1184,6 +1194,7 @@ export class BallPhysics
         s.ball.setPosition(fromX, fromY);
         s.ball.setVisible(false);
         s.red.playPhantomEffect(fromX, fromY, 0xff6666);
+        s.emitOnlineFx({ type: 'phantom', x: fromX, y: fromY, color: 0xff6666 });
 
         s.time.delayedCall(800, () => {
             if (!s.ball || !s.ball.body || !s.ball.active) return;
@@ -1195,6 +1206,7 @@ export class BallPhysics
             s.ball.setPosition(fromX, toY);
             s.ball.setVisible(true);
             s.red.playPhantomEffect(fromX, toY, 0xffaaaa);
+            s.emitOnlineFx({ type: 'phantom', x: fromX, y: toY, color: 0xffaaaa });
             const b = s.ball.body as Phaser.Physics.Arcade.Body;
             b.setVelocity(vx, vy);
             this.phantomAnimating = false;

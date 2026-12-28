@@ -1,4 +1,5 @@
 import type { GameScene } from './scene-api';
+import { onlineClient } from '../../online/client';
 import {
     hideNavigationControls,
     hideTouchControls,
@@ -17,11 +18,24 @@ export class PauseController
     {
         const s = this.scene;
         if (s.isGameOver || s.isPaused) return;
+        if (s.mode === 'online')
+        {
+            onlineClient.sendPauseToggle(true);
+            return;
+        }
+        this.applyPauseLocal('PAUSED');
+    }
+
+    public applyPauseLocal (title: string): void
+    {
+        const s = this.scene;
+        if (s.isGameOver || s.isPaused) return;
         if (s.isCountdown)
         {
             s.cancelCountdownOverlay();
         }
         s.isPaused = true;
+        s.pauseMenu.setTitle(title);
         s.pauseMenu.show();
         s.physics.world.pause();
         s.time.paused = true;
@@ -39,6 +53,18 @@ export class PauseController
     }
 
     public resumeGame (): void
+    {
+        const s = this.scene;
+        if (!s.isPaused) return;
+        if (s.mode === 'online')
+        {
+            onlineClient.sendPauseToggle(false);
+            return;
+        }
+        this.applyResumeLocal();
+    }
+
+    public applyResumeLocal (): void
     {
         const s = this.scene;
         if (!s.isPaused) return;

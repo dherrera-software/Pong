@@ -1,5 +1,6 @@
 /** Máquina de estados de la selección simultánea de paletas (P1 + P2). */
 import { playSfx } from '../../audio/sound';
+import type { OnlineRole } from '../../../../shared/online-protocol';
 import type { GameSettings, PaddleSkin } from '../../types';
 import { updatePaddleSelectTouchStatus } from '../../ui/touch-controls';
 import type { MenuStateStore } from './menuState';
@@ -7,12 +8,21 @@ import { PADDLE_SKINS } from './menuState';
 import type { MenuDecorations } from './MenuDecorations';
 import { P1_ACCENT, P2_ACCENT, type PaddleSelectView } from './PaddleSelectView';
 
+export interface OnlinePaddleCallbacks {
+    onCursorChange(skinIndex: number): void;
+    onReadyChange(ready: boolean): void;
+    onBack(): void;
+}
+
 const SKINS: PaddleSkin[] = PADDLE_SKINS;
 const COLS = 7;
 const ROWS = 2;
 const SLOT_COUNT = 14;
 
 export class PaddleSelectController {
+    private onlineRole: OnlineRole | null = null;
+    private onlineCallbacks: OnlinePaddleCallbacks | null = null;
+
     constructor(
         private scene: Phaser.Scene,
         private store: MenuStateStore,
@@ -21,6 +31,23 @@ export class PaddleSelectController {
         private onBackToMatchType: () => void,
         private onStartGame: (settings: GameSettings) => void
     ) {}
+
+    public setOnlineMode(role: OnlineRole | null, callbacks: OnlinePaddleCallbacks | null = null): void {
+        this.onlineRole = role;
+        this.onlineCallbacks = callbacks;
+    }
+
+    public getOnlineRole(): OnlineRole | null {
+        return this.onlineRole;
+    }
+
+    public syncOnlineState(p1SkinIndex: number, p2SkinIndex: number, p1Confirmed: boolean, p2Confirmed: boolean): void {
+        this.store.p1SkinIndex = p1SkinIndex;
+        this.store.p2SkinIndex = p2SkinIndex;
+        this.store.p1Confirmed = p1Confirmed;
+        this.store.p2Confirmed = p2Confirmed;
+        this.updateUI();
+    }
 
     private moveIndex(current: number, dx: number, dy: number): number {
         const row = Math.floor(current / COLS);
@@ -40,6 +67,7 @@ export class PaddleSelectController {
     }
 
     navigateP1(dx: number, dy: number = 0): void {
+        if (this.onlineRole === 'guest') return;
         if (this.store.p1Confirmed) return;
         let next = this.store.p1SkinIndex;
         for (let i = 0; i < SLOT_COUNT; i++) {
@@ -50,9 +78,11 @@ export class PaddleSelectController {
         playSfx(this.scene, 'button_hover');
         this.store.p1SkinIndex = next;
         this.updateUI();
+        if (this.onlineRole === 'host') this.onlineCallbacks?.onCursorChange(next);
     }
 
     navigateP2(dx: number, dy: number = 0): void {
+        if (this.onlineRole === 'host') return;
         if (this.store.p2Confirmed) return;
         let next = this.store.p2SkinIndex;
         for (let i = 0; i < SLOT_COUNT; i++) {
@@ -63,9 +93,11 @@ export class PaddleSelectController {
         playSfx(this.scene, 'button_hover');
         this.store.p2SkinIndex = next;
         this.updateUI();
+        if (this.onlineRole === 'guest') this.onlineCallbacks?.onCursorChange(next);
     }
 
     confirmP1(): void {
+        if (this.onlineRole === 'guest') return;
         if (this.store.p1Confirmed) return;
         if (this.store.p1SkinIndex === this.store.p2SkinIndex && this.store.p2Confirmed) {
             playSfx(this.scene, 'wall_bounce');
@@ -75,17 +107,24 @@ export class PaddleSelectController {
         playSfx(this.scene, 'button_click');
         this.store.p1Confirmed = true;
         this.updateUI();
+        if (this.onlineRole === 'host') {
+            this.onlineCallbacks?.onReadyChange(true);
+            return;
+        }
         this.checkBothPlayersReady();
     }
 
     unconfirmP1(): void {
+        if (this.onlineRole === 'guest') return;
         if (!this.store.p1Confirmed) return;
         playSfx(this.scene, 'button_hover');
         this.store.p1Confirmed = false;
         this.updateUI();
+        if (this.onlineRole === 'host') this.onlineCallbacks?.onReadyChange(false);
     }
 
     confirmP2(): void {
+        if (this.onlineRole === 'host') return;
         if (this.store.p2Confirmed) return;
         if (this.store.p1SkinIndex === this.store.p2SkinIndex && this.store.p1Confirmed) {
             playSfx(this.scene, 'wall_bounce');
@@ -95,19 +134,29 @@ export class PaddleSelectController {
         playSfx(this.scene, 'button_click');
         this.store.p2Confirmed = true;
         this.updateUI();
+        if (this.onlineRole === 'guest') {
+            this.onlineCallbacks?.onReadyChange(true);
+            return;
+        }
         this.checkBothPlayersReady();
     }
 
     unconfirmP2(): void {
+        if (this.onlineRole === 'host') return;
         if (!this.store.p2Confirmed) return;
         playSfx(this.scene, 'button_hover');
         this.store.p2Confirmed = false;
         this.updateUI();
+        if (this.onlineRole === 'guest') this.onlineCallbacks?.onReadyChange(false);
     }
 
     selectP1Option(index: number): void {
+        if (this.onlineRole === 'guest') {
+            this.selectP2Option(index);
+            return;
+        }
         if (this.store.p1Confirmed) {
-            if (!this.store.p2Confirmed) {
+            if (!this.onlineRole && !this.store.p2Confirmed) {
                 this.selectP2Option(index);
             }
             return;
@@ -115,13 +164,19 @@ export class PaddleSelectController {
         this.store.p1SkinIndex = index;
         playSfx(this.scene, 'button_hover');
         this.updateUI();
+        if (this.onlineRole === 'host') this.onlineCallbacks?.onCursorChange(index);
     }
 
     selectP2Option(index: number): void {
+        if (this.onlineRole === 'host') {
+            this.selectP1Option(index);
+            return;
+        }
         if (this.store.p2Confirmed) return;
         this.store.p2SkinIndex = index;
         playSfx(this.scene, 'button_hover');
         this.updateUI();
+        if (this.onlineRole === 'guest') this.onlineCallbacks?.onCursorChange(index);
     }
 
     reset(): void {
@@ -131,6 +186,10 @@ export class PaddleSelectController {
 
     /** El sonido de click lo decide la escena: ESC no lo reproducía, el control táctil sí. */
     handleBack(): void {
+        if (this.onlineRole) {
+            this.onlineCallbacks?.onBack();
+            return;
+        }
         if (this.store.p1Confirmed || this.store.p2Confirmed) {
             this.reset();
             this.updateUI();

@@ -1,5 +1,72 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Fix Host en pestaña oculta / sin foco y entrada nativa + predicción en Invitado (2026-12-28)
+
+- **Causa raíz:**
+  1. Phaser usa `requestAnimationFrame`; si la pestaña/ventana del Host quedaba oculta o cubierta (muy común al probar en el mismo PC con 2 ventanas/pestañas), el loop del Host caía a `0 FPS` y `MainMenu.startOnlineGame()` quedaba esperando `time.delayedCall(190)` del fade-out.
+  2. Incluso llamando `game.loop.tick()`, `TimeStep.smoothDelta` en Phaser recorta `delta` a `16.67 ms` cuando `!inFocus` y ejecutaba renders WebGL completos en segundo plano, dejando al Host en cámara lenta (~0.1×).
+  3. En `OnlineGuestGame`, la paleta derecha esperaba 100% al snapshot del Host sin predicción local, y `OnlineOverlayController.hide()` no hacía `blur()` del `<input>`/`<button>` activo del lobby.
+- **Solución:**
+  - `public/online-ticker.js` (20 líneas, Worker mismo origen compatible con CSP `script-src 'self'`) + `src/game/online/bg-ticker.ts` (126 líneas): mientras hay sala online activa y `document.hidden` o `rAF` lleva `>= 80 ms` parado, avanza simulación y física (`PRE_STEP` → `STEP` → `scene.update` → `POST_STEP`) en sub-pasos `<= 50 ms` a tiempo real (~1.0×) sin render WebGL; además desactiva `game.sound.pauseOnBlur` en online y restaura al salir.
+  - `src/game/main.ts`: conecta `attachOnlineBackgroundTicker(game)`.
+  - `src/game/scenes/MainMenu.ts`: en `startOnlineGame()`, si `document.hidden === true`, inicia la escena de inmediato sin esperar el fade-out.
+  - `src/game/online/online-ui.ts`: `hide()` hace `blur()` del foco DOM dentro del overlay y llama `window.focus()`.
+  - `src/game/online/guest-input.ts` (181 líneas) + `src/game/scenes/OnlineGuestGame.ts` (395 líneas): captura `keydown`/`keyup` nativos de `window` en paralelo a Phaser/táctil (envío inmediato de `guest_input`, combo Rai, limpieza en `blur`) y predicción local de `rightPaddle.y` con reconciliación suave contra `snap.p2.y`.
+- **Verificación:**
+  - `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅.
+  - `tests/online-room-manager.test.mjs`: **5/5** ✅ · `tests/security-csp.spec.ts`: **1/1** ✅.
+  - E2E con **Host oculto y `requestAnimationFrame` completamente detenido** (`verify-online-hidden-host.cjs`): Host entró en `Game`, completó `3-2-1`, sirvió y rebotó la pelota con `97` snapshots en `4.2s`, reloj `1:00 → 0:59 → 0:58 → 0:57`, `p2.y` movido `300 → 55 → 300`, `0` errores JS/WS/CSP (**PASS**) ✅.
+
+## Fix sincronización Online (`hitFlash` bloqueaba `game_snapshot`) (2026-12-28)
+
+- **Causa raíz:** `ball-physics.ts` asignaba `paddleHitFlashP1/P2 = 180` (ms) y `tezuka-controller.ts` restaba `delta` sin acotar a `0` (quedando negativo para siempre). `HostBridge.sendSnapshot()` enviaba ese valor crudo y `server/validation.ts` rechazaba con `INVALID_MESSAGE` (`hitFlash: min(0).max(10)`), congelando al Invitado (pelota, reloj, marcador y paleta derecha) desde el primer golpe mientras `pause_state` seguía funcionando.
+- **Corrección:**
+  - `src/game/scenes/game/tezuka-controller.ts`: `paddleHitFlashP1/P2 = Math.max(0, ... - delta)`.
+  - `src/game/online/host-bridge.ts`: normalizado `hitFlash` a `[0, 1]` (`/ 180`) y añadidos `clamp`/`safeColorInt` + recorte de longitudes de texto para todos los campos de `game_snapshot`.
+  - `server/validation.ts`: rango defensivo `hitFlash: finiteNum.min(0).max(1000)`.
+  - `src/game/online/client.ts`: `console.warn('[OnlineClient] server error:', ...)` para que errores de protocolo nunca fallen en silencio.
+  - `src/game/scenes/Game.ts`: `this.hostBridge.flushNow()` inicial al crear la escena online.
+  - `src/game/scenes/OnlineGuestGame.ts`: listener `window.blur` (limpiado en `shutdown()`) para soltar teclas y evitar movimiento pegado al cambiar de ventana.
+- **Verificación:**
+  - `tests/online-room-manager.test.mjs`: añadido caso de validación `game_snapshot` (`0.75`, `180` OK; `-1` rechazado) → **5/5** ✅.
+  - `node --test` seguridad/proxy/audio: **30/30** ✅.
+  - `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅.
+  - E2E en vivo 2 navegadores con telemetría WebSocket (`verify-online-sync.cjs`): `0` errores `INVALID_MESSAGE`, `p2.y` movido de `300 → 55 → 300`, reloj `1:00 → 0:57`, marcador `1-1` y capturas lado a lado idénticas (incluyendo clon Synchro) ✅.
+
+## Rediseño CRT Arcade del lobby Online (estilo CHOOSE YOUR PADDLE / SELECT GAME MODE) (2026-12-28)
+
+- **Layout y jerarquía visual (`index.html`, `public/styles/online.css`, `src/game/online/online-ui.ts`):**
+  - Eliminado el recuadro compacto; ahora `.online-shell` ocupa `clamp(640px, 82vw, 940px)` con encabezado `ONLINE` (`#c8ff00`) + `LOCAL / LAN MULTIPLAYER` centrado fuera de las tarjetas y capa ambiental de paletas sutiles detrás de la UI (`.online-ambient`, `z-index: 0`, `opacity: 0.14`, oculta `< 1024px`).
+  - Misma paleta exacta de `PaddleSelectView` (`#0c0f18`, `#0d1019`, `#2c3242`, `#c8ff00`, `#35d7ff`, `#ff6fb1`) con scanlines CRT sutiles sobre fondo oscuro.
+  - Barra horizontal superior (`.online-player-card`) con `NICKNAME (2-16)` amplio + pill `OFFLINE` / `CONNECTING` / `ONLINE` con punto de estado + botón `SERVER`.
+  - Banner de error `#online-feedback.is-error` con fondo rojo/naranja semitransparente e icono `!` de advertencia.
+  - Tabs diferenciadas `HOST MATCH` / `JOIN MATCH` (sin repetir `CREATE ROOM`), grid simétrico de 2 columnas (`VISIBILITY` 2 tiles / `MATCH MODE` 3 tiles), CTA sólido lima `CREATE ROOM` (atenuado visualmente con `.is-offline` cuando no hay conexión) y pie unificado en un solo botón secundario `BACK (ESC)`.
+  - `online-ui.ts`: badge actualizado a `'ONLINE'`/`'CONNECTING'`/`'OFFLINE'` y toggle de `.is-offline` en `#online-overlay`.
+  - Cumple reglas: `0` estilos inline, `0` `innerHTML`, `online-ui.ts` `370` líneas y `online.css` compactado por debajo de `500` líneas.
+- **Verificación:**
+  - `pnpm exec tsc --noEmit` ✅ · `pnpm run build-nolog` ✅.
+  - `pnpm exec tsx --test tests/online-room-manager.test.mjs`: **5/5** ✅.
+  - `tests/security-csp.spec.ts`: **1/1** ✅.
+  - E2E 2 navegadores + móvil horizontal (`844×390`) + captura de estado `OFFLINE`: **PASS con 0 errores** ✅.
+
+## Modo Online: servidor WebSocket local/LAN, lobby y partida 1v1 (2026-12-28)
+
+- **Backend (`shared/online-protocol.ts`, `server/validation.ts`, `server/room-helpers.ts`, `server/room-manager.ts`, `server/index.ts`):**
+  - Servidor Node.js + TypeScript + `ws` + `zod` (scripts `pnpm dev:server`, `pnpm start:server`, `pnpm typecheck:server`; escucha `0.0.0.0:3001` e imprime IPs LAN).
+  - Salas públicas y privadas con nombre (`3–24` chars), modo (`classic` / `best_of_3` / `tennis`) y código único de **6 caracteres** en mayúsculas generado con `crypto.randomBytes` sin `0/O/1/I`.
+  - Aprobación obligatoria del host (públicas y privadas), 1 solicitud pendiente a la vez (`ROOM_BUSY`), rechazo/cancelación, rate limiting por IP/socket, payload máximo `16 KiB`, heartbeat `ping/pong` y limpieza de salas inactivas.
+- **Cliente y Lobby Neon Arcade (`src/game/online/settings.ts`, `client.ts`, `online-ui.ts`, `public/styles/online.css`, `index.html`):**
+  - Overlay DOM glassmorphism sin estilos inline ni `innerHTML` (solo `textContent` / `createElement`).
+  - Nickname (`2–16` chars) y URL del servidor (`ws://` / `wss://`, autodetectada o `VITE_WS_URL`) persistidos en `localStorage` (`pong.online-settings.v1`).
+  - CSP actualizada a `connect-src 'self' ws: wss:` en `index.html`, `public/_headers` y `proxy/cloudflare-worker/worker.mjs`.
+- **Menú, selección de paletas y partida (`MainMenu.ts`, `MenuView.ts`, `NavigationController.ts`, `PaddleSelectController.ts`, `Game.ts`, `src/game/online/host-bridge.ts`, `guest-fx.ts`, `src/game/scenes/OnlineGuestGame.ts`, `GameOver.ts`, `hud.ts`, `pause-menu.ts`, `pause-controller.ts`, `input-controller.ts`, `touch-game.ts`):**
+  - Nueva entrada `ONLINE` en el menú principal.
+  - Selección de paletas sincronizada en vivo (Host = P1, Guest = P2, sin repetir paleta).
+  - Host autoritativo ejecutando `Game` + las 14 habilidades (envía snapshots ~30 Hz y eventos `game_fx` discretos); Invitado renderiza cancha, HUD con nicknames, clones, cristales, Yips, contador `3, 2, 1`, SFX y efectos visuales en `OnlineGuestGame`.
+  - Cada jugador usa `W/S` o `↑/↓` (y `W+S`/`↑+↓` para Rai); en móvil solo se muestra la zona táctil izquierda (`rightZoneMode: 'hidden'`).
+  - Pausa global compartida (`PAUSED BY <NICK>`, ambos pueden pausar/reanudar), `F` solo afecta pantalla local, manejo de desconexión, y Game Over con `REMATCH` (voto de ambos), `CHANGE PADDLES` y `LEAVE ROOM`.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · `tests/online-room-manager.test.mjs` **5/5** (incluye WebSocket real) ✅ · tests de seguridad/proxy **30/30** ✅ · E2E 2 navegadores reales en modo Online (crear sala pública, unirse, aprobar por nickname, paletas, `match_start`, pausa sincronizada, 0 errores) ✅ · Playwright regresión **6/6** (`capture-mobile-orientation`, `desktop-no-touch-controls`, `match-modes`, `security-csp`) ✅.
+
 ## Zero Shiki: zona de activación reducida a 40 px totales (2026-12-28)
 
 - **`src/game/effects/zero-shiki.ts`:**

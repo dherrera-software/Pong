@@ -1,4 +1,4 @@
-export type GameMode = 'local' | 'cpu';
+export type GameMode = 'local' | 'cpu' | 'online';
 
 export type MatchType = 'classic' | 'best_of_3' | 'tennis';
 
@@ -16,6 +16,10 @@ export interface GameSettings
     paddleSkinP1?: PaddleSkin;
     paddleSkinP2?: PaddleSkin;
     difficulty?: Difficulty;
+    onlineRole?: 'host' | 'guest';
+    hostNickname?: string;
+    guestNickname?: string;
+    roomCode?: string;
 }
 
 export interface GameResult extends GameSettings

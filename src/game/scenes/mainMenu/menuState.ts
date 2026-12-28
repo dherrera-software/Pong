@@ -1,6 +1,6 @@
 import type { Difficulty, GameMode, MatchType, PaddleSkin } from '../../types';
 
-export type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | 'settings' | 'credits';
+export type MenuState = 'main' | 'difficulty' | 'matchType' | 'paddleSelect' | 'online' | 'settings' | 'credits';
 
 export const MATCH_TYPES: MatchType[] = ['classic', 'best_of_3', 'tennis'];
 

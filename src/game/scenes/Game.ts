@@ -66,11 +66,20 @@ import { HadoukyuAuraEffect } from '../effects/hadoukyu-aura';
 import { ZeroShikiController } from '../effects/zero-shiki';
 import { DarkGreenController } from './game/dark-green-controller';
 import { BlueController } from './game/blue-controller';
+import { HostBridge } from '../online/host-bridge';
+import { onlineClient } from '../online/client';
+import type { GameFxEvent, OnlineGameResult } from '../../../shared/online-protocol';
 
 export class Game extends Scene
 {
     private mode: GameMode = 'local';
     private matchType: MatchType = 'classic';
+    private hostNickname = 'P1';
+    private guestNickname = 'P2';
+    private roomCode?: string;
+    private hostBridge?: HostBridge;
+    private onlineDisconnected = false;
+    private disconnectOverlay?: Phaser.GameObjects.Container;
     private paddleSkinP1: PaddleSkin = 'white';
     private paddleSkinP2: PaddleSkin = 'cyan';
     private tezukaPlayer: 1 | 2 | null = null;
@@ -224,8 +233,13 @@ export class Game extends Scene
 
     init (data: Partial<GameSettings> = {}): void
     {
-        this.mode = data.mode === 'cpu' ? 'cpu' : 'local';
+        this.mode = data.mode === 'cpu' ? 'cpu' : (data.mode === 'online' ? 'online' : 'local');
         this.matchType = data.matchType ?? 'classic';
+        this.hostNickname = data.hostNickname ?? 'P1';
+        this.guestNickname = data.guestNickname ?? 'P2';
+        this.roomCode = data.roomCode;
+        this.onlineDisconnected = false;
+        const abilityMode: 'local' | 'cpu' = this.mode === 'cpu' ? 'cpu' : 'local';
 
         if (this.mode === 'cpu')
         {
@@ -243,53 +257,53 @@ export class Game extends Scene
         }
 
         this.randomWhiteManager = new RandomWhitePaddleManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
 
         this.redAbilities = new RedAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.purpleAbilities = new PurpleAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.brownAbilities = new BrownAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.grayAbilities = new GrayAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.blackAbilities = new BlackAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.darkGreenAbilities = new DarkGreenAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.blueAbilities = new BlueAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.entakuAbilities = new EntakuShotManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
         this.yellowAbilities = new YellowAbilitiesManager(
-            this.mode,
+            abilityMode,
             this.paddleSkinP1,
             this.paddleSkinP2
         );
@@ -303,7 +317,11 @@ export class Game extends Scene
             matchType: this.matchType,
             paddleSkinP1: this.paddleSkinP1,
             paddleSkinP2: this.paddleSkinP2,
-            difficulty: this.mode === 'cpu' ? this.difficulty : undefined
+            difficulty: this.mode === 'cpu' ? this.difficulty : undefined,
+            onlineRole: this.mode === 'online' ? 'host' : undefined,
+            hostNickname: this.mode === 'online' ? this.hostNickname : undefined,
+            guestNickname: this.mode === 'online' ? this.guestNickname : undefined,
+            roomCode: this.mode === 'online' ? this.roomCode : undefined,
         };
 
         this.player1Score = 0;
@@ -366,7 +384,13 @@ export class Game extends Scene
 
         this.tezukaCyclone = new TezukaCycloneEffect(this);
 
-        this.hud = createHud(this, this.mode, this.difficulty, this.matchType);
+        this.hud = createHud(
+            this,
+            this.mode,
+            this.difficulty,
+            this.matchType,
+            this.mode === 'online' ? { p1: this.hostNickname, p2: this.guestNickname } : undefined
+        );
         this.keys = createPlayerControls(this);
         this.tezukaZone = new TezukaZoneManager();
         this.iceAbilities = new IceAbilitiesManager();
@@ -416,12 +440,24 @@ export class Game extends Scene
                 this.resumeGame();
             },
             onRestart: () => {
-                this.restartGame();
+                if (this.mode === 'online') this.leaveOnlineRoom();
+                else this.restartGame();
             },
             onMenu: () => {
                 this.goToMenu();
             }
         });
+        if (this.mode === 'online')
+        {
+            this.pauseMenu.setOnlineMode(true);
+            this.hostBridge = new HostBridge(
+                this.api,
+                () => this.triggerRaiTeleport(2),
+                (paused, byNickname) => this.applyOnlinePauseState(paused, byNickname),
+                (nickname) => this.showOnlineDisconnected(nickname)
+            );
+            this.hostBridge.flushNow();
+        }
 
         bindCollisions(this, this.ball, this.leftPaddle, this.rightPaddle,
             () => this.handlePaddleHit(this.leftPaddle, 1),
@@ -487,11 +523,13 @@ export class Game extends Scene
         // Inicializar controles tÃ¡ctiles (solo dispositivos tÃ¡ctiles)
         const touchCb = {
             onPause: () => this.pauseGame(),
-            onResume: () => this.resumeGame(),
+            onResume: () => {
+                if (this.mode !== 'online') this.resumeGame();
+            },
             onTouchInput: (player: 1 | 2, up: boolean, down: boolean) => {
                 this.setTouchInput(player, up, down);
             },
-            rightZoneMode: (this.mode === 'cpu' ? 'paddle-selector' : 'player2') as 'paddle-selector' | 'player2',
+            rightZoneMode: (this.mode === 'cpu' ? 'paddle-selector' : (this.mode === 'online' ? 'hidden' : 'player2')) as 'paddle-selector' | 'player2' | 'hidden',
             initialCpuPaddle: this.abilities.getCurrentCpuPaddle(),
             onPaddleCycle: (dir: -1 | 1) => {
                 this.cycleCpuPaddle(dir);
@@ -544,6 +582,10 @@ export class Game extends Scene
         this.entaku?.destroy();
         this.match?.clearServeDelayTimer();
         this.match?.cancelCountdownOverlay();
+        this.hostBridge?.destroy();
+        this.hostBridge = undefined;
+        this.disconnectOverlay?.destroy();
+        this.disconnectOverlay = undefined;
         this.time.paused = false;
         this.tweens?.resumeAll();
         this.physics?.world?.resume();
@@ -554,8 +596,15 @@ export class Game extends Scene
 
     update (_time: number, delta: number): void
     {
+        if (this.onlineDisconnected)
+        {
+            this.ballTrail.update(this.ball.x, this.ball.y, false);
+            return;
+        }
+
         if (this.isGameOver || this.isPaused)
         {
+            this.hostBridge?.update(delta);
             this.ballTrail.update(this.ball.x, this.ball.y, false);
             return;
         }
@@ -563,6 +612,7 @@ export class Game extends Scene
         if (this.isCountdown)
         {
             this.updateCountdown(_time);
+            this.hostBridge?.update(delta);
             this.ballTrail.update(this.ball.x, this.ball.y, false);
             return;
         }
@@ -640,6 +690,7 @@ export class Game extends Scene
 
         // --- Rastro de la bola (mismo sistema fluido que en el menÃº) ---
         this.ballTrail.update(this.ball.x, this.ball.y, this.ball.visible && !this.isServing);
+        this.hostBridge?.update(delta);
     }
 
     // â”€â”€ Delegaciones delgadas: conservan la API de la escena para teclado,
@@ -655,12 +706,58 @@ export class Game extends Scene
     public applyWhitePaddleAbility (ability: WhitePaddleAbility): void { this.abilities.applyWhitePaddleAbility(ability); }
     private onFullscreenTriggered (): void
     {
-        if (this.isGameOver || this.isPaused)
+        if (this.isGameOver || this.isPaused || this.mode === 'online')
         {
             return;
         }
 
         this.match.startResumeCountdown();
+    }
+
+    public getRemoteInput (): { up: boolean; down: boolean }
+    {
+        return this.hostBridge?.getRemoteInput() ?? { up: false, down: false };
+    }
+
+    public emitOnlineFx (event: GameFxEvent): void
+    {
+        this.hostBridge?.queueFx(event);
+    }
+
+    public applyOnlinePauseState (paused: boolean, byNickname: string): void
+    {
+        if (paused) this.pause.applyPauseLocal(`PAUSED BY ${byNickname.toUpperCase()}`);
+        else this.pause.applyResumeLocal();
+    }
+
+    public leaveOnlineRoom (): void
+    {
+        onlineClient.leaveRoom();
+        this.pause.hidePauseMenu();
+        this.scene.start('MainMenu');
+    }
+
+    private showOnlineDisconnected (nickname: string): void
+    {
+        if (this.onlineDisconnected || this.isGameOver) return;
+        this.onlineDisconnected = true;
+        this.isPaused = true;
+        this.physics.world.pause();
+        this.time.paused = true;
+        this.pauseMenu.hide();
+        hideTouchControls();
+        this.disconnectOverlay?.destroy();
+        const overlay = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.78).setOrigin(0);
+        const panel = this.add.rectangle(400, 300, 520, 220, 0x080b18, 0.94).setStrokeStyle(2, 0xff4d6d, 0.85);
+        const title = this.add.text(400, 255, `${nickname.toUpperCase()} DISCONNECTED`, {
+            fontFamily: RETRO_FONT, fontSize: 16, color: '#ff99ac',
+        }).setOrigin(0.5);
+        const hint = this.add.text(400, 315, 'PRESS ENTER / ESC TO RETURN', {
+            fontFamily: RETRO_FONT, fontSize: 9, color: '#cbd5e1',
+        }).setOrigin(0.5);
+        this.disconnectOverlay = this.add.container(0, 0, [overlay, panel, title, hint]).setDepth(120);
+        this.input.keyboard?.once('keydown-ENTER', () => this.leaveOnlineRoom());
+        this.input.keyboard?.once('keydown-ESC', () => this.leaveOnlineRoom());
     }
 
     private startCountdown (direction: 1 | -1 = 1): void { this.match.startCountdown(direction); }
@@ -709,7 +806,8 @@ export class Game extends Scene
         {
             if (playerHint === 1) this.raiComboFiredP1 = true;
             else this.raiComboFiredP2 = true;
-            this.triggerRaiTeleport(playerHint);
+            const target: 1 | 2 = this.mode === 'online' ? 1 : playerHint;
+            this.triggerRaiTeleport(target);
         }
     }
 
@@ -731,7 +829,10 @@ export class Game extends Scene
         {
             if (s.blackAbilities.consumeRaiUse())
             {
+                const paddle = player === 1 ? s.leftPaddle : s.rightPaddle;
+                const fromY = paddle.y;
                 s.rai.teleportRai((p) => s.blackAbilities.isBlackPlayer(p), player);
+                s.emitOnlineFx({ type: 'rai_teleport', player, fromY, toY: paddle.y });
                 s.blackAbilities.armRaiShot(s.time.now);
             }
             return;
@@ -741,8 +842,11 @@ export class Game extends Scene
         {
             if (s.randomWhiteManager.consumeRaiUse())
             {
+                const paddle = player === 1 ? s.leftPaddle : s.rightPaddle;
+                const fromY = paddle.y;
                 this.abilities.suppressWhiteAbilityForRai();
                 s.rai.teleportRai((p) => s.randomWhiteManager.isWhitePlayer(p), player);
+                s.emitOnlineFx({ type: 'rai_teleport', player, fromY, toY: paddle.y });
                 s.randomWhiteManager.armRaiShot();
                 console.log(`[Rai] teletransporte paleta blanca (usos restantes: ${s.randomWhiteManager.getRaiUsesRemaining()})`);
             }
@@ -762,6 +866,7 @@ export class Game extends Scene
 
     private goToMenu (): void
     {
+        if (this.mode === 'online') onlineClient.leaveRoom();
         this.pause.hidePauseMenu();
         this.scene.start('MainMenu');
     }
@@ -807,11 +912,34 @@ export class Game extends Scene
             paddleSkinP1: this.paddleSkinP1,
             paddleSkinP2: this.paddleSkinP2,
             difficulty: this.mode === 'cpu' ? this.difficulty : undefined,
+            onlineRole: this.mode === 'online' ? 'host' : undefined,
+            hostNickname: this.mode === 'online' ? this.hostNickname : undefined,
+            guestNickname: this.mode === 'online' ? this.guestNickname : undefined,
+            roomCode: this.mode === 'online' ? this.roomCode : undefined,
             player1Score: this.player1Score,
             player2Score: this.player2Score,
             winner,
             suddenDeath: this.isSuddenDeath
         };
+
+        if (this.mode === 'online' && this.roomCode)
+        {
+            const onlineResult: Omit<OnlineGameResult, 'onlineRole'> = {
+                mode: 'online',
+                matchType: this.matchType,
+                paddleSkinP1: this.paddleSkinP1,
+                paddleSkinP2: this.paddleSkinP2,
+                hostNickname: this.hostNickname,
+                guestNickname: this.guestNickname,
+                roomCode: this.roomCode,
+                player1Score: this.player1Score,
+                player2Score: this.player2Score,
+                winner,
+                suddenDeath: this.isSuddenDeath,
+            };
+            this.hostBridge?.flushNow();
+            onlineClient.sendGameOver(onlineResult);
+        }
 
         this.hud.status.setText('GAME OVER');
         this.hud.status.setFontFamily(RETRO_FONT);

@@ -134,8 +134,12 @@ function syncRightTouchZoneMode(): void {
     const badge = el('touch-right-paddle-label');
 
     const isSelector = touchUiState.rightZoneMode === 'paddle-selector';
+    const isHidden = touchUiState.rightZoneMode === 'hidden';
     if (rightZone) {
         rightZone.classList.toggle('touch-zone--selector', isSelector);
+        if (isHidden) {
+            rightZone.classList.remove('is-visible');
+        }
         rightZone.setAttribute('aria-label', isSelector ? 'Selector de paleta' : 'Controles jugador 2');
         if (isSelector) {
             rightZone.setAttribute('data-paddle', touchUiState.cpuPaddle);
@@ -252,7 +256,11 @@ export function showTouchControls(): void {
     initFullscreenButton();
     syncRightTouchZoneMode();
     el('touch-zone-left')?.classList.add('is-visible');
-    el('touch-zone-right')?.classList.add('is-visible');
+    if (touchUiState.rightZoneMode !== 'hidden') {
+        el('touch-zone-right')?.classList.add('is-visible');
+    } else {
+        el('touch-zone-right')?.classList.remove('is-visible');
+    }
     el('pause-btn-mobile')?.classList.add('is-visible');
     el('fullscreen-btn-mobile')?.classList.add('is-visible');
 }

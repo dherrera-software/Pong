@@ -113,9 +113,9 @@ export class MenuView {
     }
 
     private buildMainMenu(): void {
-        const menuLabels = ['1 PLAYER', '2 PLAYERS', 'SETTINGS', 'CREDITS'];
-        const startY = 250;
-        const spacingY = 46;
+        const menuLabels = ['1 PLAYER', '2 PLAYERS', 'ONLINE', 'SETTINGS', 'CREDITS'];
+        const startY = 232;
+        const spacingY = 42;
 
         this.menuItems.length = 0;
 

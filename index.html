@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -195,6 +195,130 @@
                 <line x1="15" y1="5" x2="15" y2="19"/>
             </svg>
         </button>
+
+        <!-- ===== OVERLAY LOBBY ONLINE ===== -->
+        <div id="online-overlay" class="online-overlay hidden is-offline" role="dialog" aria-modal="true" aria-labelledby="online-title">
+            <div class="online-ambient" aria-hidden="true">
+                <div class="online-ambient__paddle online-ambient__paddle--left"></div>
+                <div class="online-ambient__paddle online-ambient__paddle--right"></div>
+            </div>
+
+            <div class="online-shell">
+                <header class="online-header">
+                    <h2 id="online-title" class="online-title">ONLINE</h2>
+                    <p class="online-subtitle">LOCAL / LAN MULTIPLAYER</p>
+                </header>
+
+                <section class="online-player-card" aria-label="Player and server settings">
+                    <div class="online-profile">
+                        <label class="online-field" for="online-nickname-input">
+                            <span class="online-label">NICKNAME (2-16)</span>
+                            <input id="online-nickname-input" class="online-input" type="text" maxlength="16" placeholder="PLAYER" autocomplete="off" />
+                        </label>
+                        <div class="online-conn-controls">
+                            <span id="online-status-badge" class="online-status-badge">OFFLINE</span>
+                            <button id="online-btn-toggle-server" type="button" class="online-btn online-btn--ghost">SERVER</button>
+                        </div>
+                    </div>
+
+                    <div id="online-server-row" class="online-server-row hidden">
+                        <label class="online-field" for="online-server-input">
+                            <span class="online-label">SERVER URL (WS / WSS)</span>
+                            <input id="online-server-input" class="online-input" type="text" placeholder="ws://localhost:3001" autocomplete="off" />
+                        </label>
+                        <button id="online-btn-connect" type="button" class="online-btn online-btn--accent">CONNECT</button>
+                    </div>
+                </section>
+
+                <p id="online-feedback" class="online-feedback hidden" role="status" aria-live="polite"></p>
+
+                <!-- Vista principal del Lobby -->
+                <div id="online-view-lobby" class="online-view">
+                    <div class="online-tabs" role="tablist">
+                        <button id="online-tab-create" type="button" class="online-tab is-active" role="tab" aria-selected="true">HOST MATCH</button>
+                        <button id="online-tab-join" type="button" class="online-tab" role="tab" aria-selected="false">JOIN MATCH</button>
+                    </div>
+
+                    <div id="online-panel-create" class="online-card online-tab-panel">
+                        <label class="online-field" for="online-room-name-input">
+                            <span class="online-label">ROOM NAME (3-24)</span>
+                            <input id="online-room-name-input" class="online-input" type="text" maxlength="24" placeholder="NEON ARENA" autocomplete="off" />
+                        </label>
+
+                        <div class="online-config-grid">
+                            <div class="online-field">
+                                <span class="online-label">VISIBILITY</span>
+                                <div class="online-toggle-group online-toggle-group--2" role="group" aria-label="Visibilidad">
+                                    <button id="online-vis-public" type="button" class="online-chip is-active">PUBLIC</button>
+                                    <button id="online-vis-private" type="button" class="online-chip">PRIVATE</button>
+                                </div>
+                            </div>
+                            <div class="online-field">
+                                <span class="online-label">MATCH MODE</span>
+                                <div class="online-toggle-group online-toggle-group--3" role="group" aria-label="Modo de juego">
+                                    <button id="online-mode-classic" type="button" class="online-chip is-active">CLASSIC</button>
+                                    <button id="online-mode-bo3" type="button" class="online-chip">BO3</button>
+                                    <button id="online-mode-tennis" type="button" class="online-chip">TENNIS</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="online-btn-create" type="button" class="online-btn online-btn--primary">CREATE ROOM</button>
+                    </div>
+
+                    <div id="online-panel-join" class="online-card online-card--cyan online-tab-panel hidden">
+                        <div class="online-row">
+                            <label class="online-field online-field--code" for="online-code-input">
+                                <span class="online-label">6-CHAR CODE</span>
+                                <input id="online-code-input" class="online-input online-input--code" type="text" maxlength="6" placeholder="A2B3C4" autocomplete="off" />
+                            </label>
+                            <button id="online-btn-join-code" type="button" class="online-btn online-btn--primary">JOIN BY CODE</button>
+                        </div>
+
+                        <div class="online-rooms-header">
+                            <span class="online-label">PUBLIC ROOMS</span>
+                            <button id="online-btn-refresh" type="button" class="online-btn online-btn--ghost">REFRESH</button>
+                        </div>
+                        <div id="online-public-rooms" class="online-rooms-list" aria-live="polite"></div>
+                    </div>
+                </div>
+
+                <!-- Vista de espera del Host -->
+                <div id="online-view-host-wait" class="online-view hidden">
+                    <div class="online-wait-card">
+                        <p id="online-host-room-meta" class="online-wait-meta"></p>
+                        <div class="online-code-box">
+                            <span id="online-host-room-code" class="online-code-value">------</span>
+                            <button id="online-btn-copy-code" type="button" class="online-btn online-btn--ghost">COPY</button>
+                        </div>
+                        <p id="online-host-wait-text" class="online-wait-meta">WAITING FOR CHALLENGER...</p>
+
+                        <div id="online-approval-card" class="online-approval-card hidden">
+                            <p id="online-approval-text" class="online-approval-card__title"></p>
+                            <div class="online-approval-card__actions">
+                                <button id="online-btn-accept" type="button" class="online-btn online-btn--primary">ACCEPT</button>
+                                <button id="online-btn-reject" type="button" class="online-btn online-btn--danger">REJECT</button>
+                            </div>
+                        </div>
+
+                        <button id="online-btn-close-room" type="button" class="online-btn online-btn--danger">CLOSE ROOM</button>
+                    </div>
+                </div>
+
+                <!-- Vista de espera del Invitado -->
+                <div id="online-view-guest-wait" class="online-view hidden">
+                    <div class="online-wait-card">
+                        <p id="online-guest-wait-meta" class="online-wait-meta"></p>
+                        <p class="online-wait-meta">WAITING FOR HOST APPROVAL...</p>
+                        <button id="online-btn-cancel-join" type="button" class="online-btn online-btn--danger">CANCEL</button>
+                    </div>
+                </div>
+
+                <footer class="online-footer">
+                    <button id="online-btn-close" type="button" class="online-btn online-btn--back">BACK (ESC)</button>
+                </footer>
+            </div>
+        </div>
     </div>
 
     <div id="mobile-warning" class="mobile-warning" hidden>

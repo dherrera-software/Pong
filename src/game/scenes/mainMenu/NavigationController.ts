@@ -11,6 +11,7 @@ import type { PaddleSelectController } from './PaddleSelectController';
 
 export interface NavigationHost {
     showPaddleSelectControls(): void;
+    openOnlineLobby(): void;
     startGame(settings: GameSettings): void;
 }
 
@@ -46,6 +47,7 @@ export class NavigationController {
             case 'matchType':
                 return this.view.matchTypeItems;
             case 'paddleSelect':
+            case 'online':
                 return [];
             case 'settings':
                 return this.view.settingsItems;
@@ -57,7 +59,7 @@ export class NavigationController {
     }
 
     navigateMenu(direction: number): void {
-        if (this.store.starting || this.store.menuState === 'credits') return;
+        if (this.store.starting || this.store.menuState === 'credits' || this.store.menuState === 'online') return;
 
         const currentList = this.getCurrentList();
 
@@ -114,11 +116,13 @@ export class NavigationController {
                 playSfx(this.scene, 'button_click');
                 this.switchToMainMenu();
                 break;
+            case 'online':
+                break;
         }
     }
 
     updateCursor(): void {
-        if (this.store.menuState === 'credits' || this.store.menuState === 'paddleSelect') {
+        if (this.store.menuState === 'credits' || this.store.menuState === 'paddleSelect' || this.store.menuState === 'online') {
             this.view.cursorArrow.setVisible(false);
             return;
         }
@@ -169,14 +173,17 @@ export class NavigationController {
         this.view.creditsContainer.setVisible(state === 'credits');
 
         // El título grande y el texto parpadeante solo tienen sentido en el menú principal
-        const showHeader = state !== 'credits' && state !== 'paddleSelect';
+        const showHeader = state !== 'credits' && state !== 'paddleSelect' && state !== 'online';
         this.view.titleText.setVisible(showHeader);
         this.view.subtitleText.setVisible(showHeader);
-        this.view.copyrightText?.setVisible(state !== 'paddleSelect');
+        this.view.copyrightText?.setVisible(state !== 'paddleSelect' && state !== 'online');
         this.view.blinkText.setVisible(state === 'main');
-        this.decorations.setActorsVisible(state !== 'paddleSelect');
+        this.decorations.setActorsVisible(state !== 'paddleSelect' && state !== 'online');
 
-        if (state !== 'paddleSelect') {
+        if (state === 'online') {
+            this.decorations.setAuraSkins('white', 'white');
+            hidePaddleSelectTouchControls();
+        } else if (state !== 'paddleSelect') {
             this.decorations.setAuraSkins('white', 'white');
             hidePaddleSelectTouchControls();
             showNavigationControls();
@@ -251,10 +258,13 @@ export class NavigationController {
                 this.store.pendingMode = 'local';
                 this.switchToMatchTypeMenu();
                 break;
-            case 2: // SETTINGS
+            case 2: // ONLINE
+                this.host.openOnlineLobby();
+                break;
+            case 3: // SETTINGS
                 this.switchToSettingsMenu();
                 break;
-            case 3: // CREDITS
+            case 4: // CREDITS
                 this.switchToCreditsMenu();
                 break;
         }

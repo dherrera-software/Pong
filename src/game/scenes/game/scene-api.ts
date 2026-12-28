@@ -20,6 +20,7 @@ import type { SynchroCloneEffect } from '../../effects/synchro-clone';
 import type { BallTrail } from '../../effects/ball-trail';
 import type { HudElements } from '../../ui/hud';
 import type { PauseMenu } from '../../ui/pause-menu';
+import type { GameFxEvent } from '../../../../shared/online-protocol';
 import type { GameMode, MatchType, PaddleSkin } from '../../types';
 import type { PaddleAI } from '../../ai/PaddleAI';
 import type { createPlayerControls } from '../../ui/player-controls';
@@ -150,6 +151,10 @@ export interface GameScene extends Phaser.Scene
     cancelCountdownOverlay(): void;
     hasPendingServeDelay(): boolean;
     startPendingServeCountdown(): void;
+    getRemoteInput(): { up: boolean; down: boolean };
+    emitOnlineFx(event: GameFxEvent): void;
+    applyOnlinePauseState(paused: boolean, byNickname: string): void;
+    leaveOnlineRoom(): void;
     finishGame(): void;
     scorePoint(scorer: 1 | 2): void;
 }

@@ -13,11 +13,11 @@ export class TezukaController
         const s = this.scene;
         if (s.paddleHitFlashP1 > 0)
         {
-            s.paddleHitFlashP1 -= delta;
+            s.paddleHitFlashP1 = Math.max(0, s.paddleHitFlashP1 - delta);
         }
         if (s.paddleHitFlashP2 > 0)
         {
-            s.paddleHitFlashP2 -= delta;
+            s.paddleHitFlashP2 = Math.max(0, s.paddleHitFlashP2 - delta);
         }
 
         s.tezukaZone.updatePaddleVisual(s.leftPaddle, 1);

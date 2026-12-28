@@ -75,6 +75,7 @@ export class BlueController
         if (!s.blueAbilities.isEnabled()) return;
         if (s.elapsedMs < ABILITIES.BLUE.YIPS_BLINK_AFTER_MS) return;
         this.playEyeBlink();
+        s.emitOnlineFx({ type: 'yips_blink' });
     }
 
     private ensureEyeOverlay (): void

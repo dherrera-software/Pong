@@ -104,16 +104,25 @@ export class InputController
         }
         else
         {
-            const p1 = combineInputs(
-                s.keys.W.isDown,
-                s.keys.S.isDown,
-                s.touchInput.p1
-            );
-            const p2 = combineInputs(
-                s.keys.UP.isDown,
-                s.keys.DOWN.isDown,
-                s.touchInput.p2
-            );
+            const isOnline = s.mode === 'online';
+            const p1 = isOnline
+                ? combineInputs(
+                    s.keys.W.isDown || s.keys.UP.isDown,
+                    s.keys.S.isDown || s.keys.DOWN.isDown,
+                    s.touchInput.p1
+                )
+                : combineInputs(
+                    s.keys.W.isDown,
+                    s.keys.S.isDown,
+                    s.touchInput.p1
+                );
+            const p2 = isOnline
+                ? s.getRemoteInput()
+                : combineInputs(
+                    s.keys.UP.isDown,
+                    s.keys.DOWN.isDown,
+                    s.touchInput.p2
+                );
 
             const invertP1 = s.blue.shouldInvertOpponentControls() && s.blueAbilities.getBluePlayer() === 2;
             const invertP2 = s.blue.shouldInvertOpponentControls() && s.blueAbilities.getBluePlayer() === 1;

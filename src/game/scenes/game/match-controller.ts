@@ -322,12 +322,15 @@ export class MatchController
         s.hud.scoreP1.setText(String(s.player1Score));
         s.hud.scoreP2.setText(String(s.player2Score));
         playSfx(s, 'score');
+        s.emitOnlineFx({ type: 'sfx', key: 'score' });
         s.isServing = true;
         this.physics.stopBall();
         s.cameras.main.shake(100, 0.0025);
+        s.emitOnlineFx({ type: 'shake', duration: 100, intensity: 0.0025 });
 
         // Chispas de gol en el centro
         emitSparks(s.sparkEmitter, GAME_WIDTH / 2, GAME_HEIGHT / 2, COLORS.timer, 15);
+        s.emitOnlineFx({ type: 'sparks', x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2, color: COLORS.timer, count: 15 });
 
         // World of Ice: romper todos los cristales al anotarse un punto para que
         // nunca permanezcan durante el saque inicial de la paleta celeste.
@@ -337,10 +340,12 @@ export class MatchController
             for (const bc of brokenCrystals)
             {
                 s.worldOfIce.playShatter(bc.x, bc.y);
+                s.emitOnlineFx({ type: 'ice_shatter', x: bc.x, y: bc.y });
             }
             if (brokenCrystals.length > 0)
             {
                 playSfx(s, 'ice_crush');
+                s.emitOnlineFx({ type: 'sfx', key: 'ice_crush' });
             }
         }
 
@@ -416,26 +421,27 @@ export class MatchController
     public updateMatchHudStatus (): void
     {
         const s = this.scene;
+        const prefix = s.mode === 'online' ? 'ONLINE' : (s.mode === 'cpu' ? 'VS CPU' : 'VS LOCAL');
         if (s.matchType === 'best_of_3')
         {
             if (s.player1Score === 2 && s.player2Score === 2)
             {
-                s.hud.status.setText('VS LOCAL  DECIDING POINT');
+                s.hud.status.setText(`${prefix}  DECIDING POINT`);
                 s.hud.status.setColor('#ff4d00');
             }
             else if (s.player1Score === 2)
             {
-                s.hud.status.setText('VS LOCAL  MATCH POINT P1');
+                s.hud.status.setText(`${prefix}  MATCH POINT P1`);
                 s.hud.status.setColor('#c8ff00');
             }
             else if (s.player2Score === 2)
             {
-                s.hud.status.setText('VS LOCAL  MATCH POINT P2');
+                s.hud.status.setText(`${prefix}  MATCH POINT P2`);
                 s.hud.status.setColor('#c8ff00');
             }
             else
             {
-                s.hud.status.setText('VS LOCAL  FIRST TO 3');
+                s.hud.status.setText(`${prefix}  FIRST TO 3`);
                 s.hud.status.setColor('#888888');
             }
         }
@@ -448,33 +454,33 @@ export class MatchController
             {
                 if (p1 === p2)
                 {
-                    s.hud.status.setText('VS LOCAL  DEUCE');
+                    s.hud.status.setText(`${prefix}  DEUCE`);
                     s.hud.status.setColor('#ffe600');
                 }
                 else if (p1 === p2 + 1)
                 {
-                    s.hud.status.setText('VS LOCAL  ADVANTAGE P1');
+                    s.hud.status.setText(`${prefix}  ADVANTAGE P1`);
                     s.hud.status.setColor('#c8ff00');
                 }
                 else if (p2 === p1 + 1)
                 {
-                    s.hud.status.setText('VS LOCAL  ADVANTAGE P2');
+                    s.hud.status.setText(`${prefix}  ADVANTAGE P2`);
                     s.hud.status.setColor('#c8ff00');
                 }
             }
             else if (p1 === 5 && p2 < 5)
             {
-                s.hud.status.setText('VS LOCAL  SET POINT P1');
+                s.hud.status.setText(`${prefix}  SET POINT P1`);
                 s.hud.status.setColor('#c8ff00');
             }
             else if (p2 === 5 && p1 < 5)
             {
-                s.hud.status.setText('VS LOCAL  SET POINT P2');
+                s.hud.status.setText(`${prefix}  SET POINT P2`);
                 s.hud.status.setColor('#c8ff00');
             }
             else
             {
-                s.hud.status.setText('VS LOCAL  TENNIS');
+                s.hud.status.setText(`${prefix}  TENNIS`);
                 s.hud.status.setColor('#888888');
             }
         }

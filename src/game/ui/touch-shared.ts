@@ -5,7 +5,7 @@
 
 import type { CpuPaddleChoice } from '../types';
 
-export type RightTouchZoneMode = 'player2' | 'paddle-selector';
+export type RightTouchZoneMode = 'player2' | 'paddle-selector' | 'hidden';
 
 export interface TouchControlCallbacks {
     /** Se llama cuando se debe pausar el juego (overlay vertical o botón pausa). */

@@ -5,7 +5,7 @@ import { PinkTrajectory } from '../scenes/game/pink-trajectory';
 
 const ZERO_SHIKI_STOP_MS = 500;
 const ZERO_SHIKI_HOLD_MS = 350;
-const ZERO_SHIKI_HALF_WIDTH = 40;
+const ZERO_SHIKI_HALF_WIDTH = 20;
 const ZERO_SHIKI_COLOR = 0x34d399;
 const ZERO_SHIKI_CORE = 0xeafff5;
 const DUST_COLOR = 0xd6cfc2;
@@ -24,8 +24,8 @@ interface DustPuff {
  * Zero Shiki Drop / Zero Shiki Serve (paleta verde esmeralda):
  * - Mayor prioridad sobre el resto de habilidades.
  * - Se arma al golpear la paleta verde esmeralda (incluyendo el saque).
- * - Al tocar la pared superior o inferior en la misma zona central que
- *   Iron Pole Strike (x = 400 ± 67.5 px): NO rebota, se pega a la pared,
+ * - Al tocar la pared superior o inferior en la zona central
+ *   x = 400 ± 20 px (40 px de ancho total): NO rebota, se pega a la pared,
  *   rueda en REVERSA levantando polvo y derrape, y frena hasta 0 en 0.5 s.
  * - Al detenerse por completo, concede el punto automáticamente al dueño.
  */

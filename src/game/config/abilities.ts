@@ -162,6 +162,8 @@ export const ABILITIES = {
     GRAY: {
         /** Boost pasivo de velocidad de la paleta gris (+20%). */
         PADDLE_SPEED_BOOST: 0.20,
+        /** Boost de velocidad en los tiros de la paleta gris (+20%, heredado también por las bolas fantasma). */
+        SHOT_SPEED_BOOST: 0.20,
         /** N├â┬║mero m├â┬íximo de bolas fantasma simult├â┬íneas. */
         DUPLICATE_MAX: 5,
         /** Duraci├â┬│n de cada bola fantasma (ms). */

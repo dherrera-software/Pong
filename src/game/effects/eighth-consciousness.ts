@@ -176,7 +176,8 @@ export class EighthConsciousnessEffect
     public update (
         deltaMs: number,
         leftPaddle?: { x: number; y: number },
-        rightPaddle?: { x: number; y: number }
+        rightPaddle?: { x: number; y: number },
+        onCloneHit?: (x: number, y: number, radius: number) => boolean
     ): void
     {
         const step = Math.min(Math.max(deltaMs, 0), 50);
@@ -215,12 +216,6 @@ export class EighthConsciousnessEffect
                 ghost.curveAmp = -ghost.curveAmp;
             }
 
-            if (leftPaddle && rightPaddle && this.hitsPaddle(x, y, ghost.vx, leftPaddle, rightPaddle))
-            {
-                this.clear();
-                return;
-            }
-
             // Desvanecimiento exacto al cruzar los 3/4 de la cancha hacia el rival.
             const totalSpan = Math.max(1, Math.abs(ghost.fadeEndX - ghost.startX));
             const traveled = (x - ghost.startX) * ghost.forwardDir;
@@ -230,6 +225,18 @@ export class EighthConsciousnessEffect
             {
                 this.deactivate(ghost);
                 continue;
+            }
+
+            if (onCloneHit && onCloneHit(x, y, BALL_RADIUS))
+            {
+                this.deactivate(ghost);
+                continue;
+            }
+
+            if (leftPaddle && rightPaddle && this.hitsPaddle(x, y, ghost.vx, leftPaddle, rightPaddle))
+            {
+                this.clear();
+                return;
             }
 
             ghost.image.setPosition(x, y);

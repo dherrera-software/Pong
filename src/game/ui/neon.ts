@@ -101,7 +101,7 @@ function createPaddleTexture (scene: Phaser.Scene, key: string, color: number): 
     graphics.destroy();
 }
 
-export function bindFullscreenKey (scene: Phaser.Scene): void
+export function bindFullscreenKey (scene: Phaser.Scene, onToggle?: () => void): void
 {
     // Eliminar listeners previos para evitar ejecuciones duplicadas si la escena se reinicia
     scene.input.keyboard?.off('keydown-F');
@@ -113,6 +113,7 @@ export function bindFullscreenKey (scene: Phaser.Scene): void
         }
 
         toggleGameFullscreen(scene);
+        onToggle?.();
     });
 }
 

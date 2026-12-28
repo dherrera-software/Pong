@@ -18,6 +18,9 @@ import { playSfx } from '../../audio/sound';
 /** Reloj, marcador, cuenta atrás, desempate y estado del PARTIDO. */
 export class MatchController
 {
+    private serveDelayTimer?: Phaser.Time.TimerEvent;
+    private pendingServeDirection: 1 | -1 | null = null;
+
     constructor (
         private readonly scene: GameScene,
         private readonly physics: BallPhysics,
@@ -27,13 +30,133 @@ export class MatchController
     {
     }
 
+    private showCountdownOverlay (): void
+    {
+        const s = this.scene;
+        // Se fija en el primer update con el tiempo real del reloj (evita desfases en create)
+        s.countdownStart = -1;
+
+        // Limpiar elementos previos si existieran
+        s.countdownText?.destroy();
+        s.countdownBg?.destroy();
+
+        // Fondo oscuro para que el número resalte en el centro
+        s.countdownBg = s.add.rectangle(400, 300, 160, 140, 0x000000, 0.85);
+        s.countdownBg.setStrokeStyle(2, 0xffffff, 0.4);
+        s.countdownBg.setDepth(50);
+
+        // Texto del countdown en el centro de la pantalla
+        s.countdownText = s.add.text(400, 300, '3', {
+            fontFamily: RETRO_FONT,
+            fontSize: 72,
+            color: '#ffffff',
+        })
+        .setOrigin(0.5)
+        .setDepth(51);
+
+        if (s.countdownMode === 'serve')
+        {
+            s.hud.status.setText('');
+        }
+    }
+
+    public cancelCountdownOverlay (): void
+    {
+        const s = this.scene;
+        s.countdownText?.destroy();
+        s.countdownText = undefined;
+        s.countdownBg?.destroy();
+        s.countdownBg = undefined;
+        s.isCountdown = false;
+    }
+
+    public clearServeDelayTimer (): void
+    {
+        if (this.serveDelayTimer)
+        {
+            this.serveDelayTimer.remove(false);
+            this.serveDelayTimer = undefined;
+        }
+        this.pendingServeDirection = null;
+    }
+
+    public hasPendingServeDelay (): boolean
+    {
+        return Boolean(this.serveDelayTimer && this.pendingServeDirection !== null);
+    }
+
+    public startPendingServeCountdown (): void
+    {
+        const direction = this.pendingServeDirection ?? this.scene.nextServeDirection;
+        this.clearServeDelayTimer();
+        this.startCountdown(direction);
+    }
+
+    public startResumeCountdown (): void
+    {
+        const s = this.scene;
+        if (s.isGameOver || s.isPaused)
+        {
+            return;
+        }
+
+        if (s.isCountdown)
+        {
+            s.countdownStart = -1;
+            s.countdownText?.setText('3');
+            return;
+        }
+
+        if (this.hasPendingServeDelay())
+        {
+            this.startPendingServeCountdown();
+            return;
+        }
+
+        if (s.isServing)
+        {
+            this.resumeServeCountdown();
+            return;
+        }
+
+        s.countdownMode = 'resume';
+        s.isCountdown = true;
+        s.physics.world.pause();
+        s.time.paused = true;
+        s.tweens.pauseAll();
+        s.ballTrail?.update(s.ball.x, s.ball.y, false);
+        this.showCountdownOverlay();
+    }
+
+    public resumeServeCountdown (): void
+    {
+        const s = this.scene;
+        if (s.isGameOver || s.isPaused)
+        {
+            return;
+        }
+
+        s.countdownMode = 'serve';
+        s.isCountdown = true;
+        s.physics.world.pause();
+        s.time.paused = true;
+        s.tweens.pauseAll();
+        s.ballTrail?.update(s.ball.x, s.ball.y, false);
+        this.showCountdownOverlay();
+    }
+
     public startCountdown (direction: 1 | -1 = 1): void
     {
         const s = this.scene;
+        this.clearServeDelayTimer();
+        s.countdownMode = 'serve';
         s.isCountdown = true;
         s.isServing = true;
         s.nextServeDirection = direction;
         s.lastServeDirection = direction;
+        s.physics.world.resume();
+        s.time.paused = false;
+        s.tweens.resumeAll();
         this.physics.stopBall();
         this.physics.resetPaddles();
         
@@ -87,28 +210,7 @@ export class MatchController
 
         s.ball.setPosition(GAME_WIDTH / 2, GAME_HEIGHT / 2);
         s.ball.setVisible(true);
-        // Se fija en el primer update con el tiempo real del reloj (evita desfases en create)
-        s.countdownStart = -1;
-
-        // Limpiar elementos previos si existieran
-        s.countdownText?.destroy();
-        s.countdownBg?.destroy();
-
-        // Fondo oscuro para que el número resalte en el centro
-        s.countdownBg = s.add.rectangle(400, 300, 160, 140, 0x000000, 0.85);
-        s.countdownBg.setStrokeStyle(2, 0xffffff, 0.4);
-        s.countdownBg.setDepth(50);
-
-        // Texto del countdown en el centro de la pantalla
-        s.countdownText = s.add.text(400, 300, '3', {
-            fontFamily: RETRO_FONT,
-            fontSize: 72,
-            color: '#ffffff',
-        })
-        .setOrigin(0.5)
-        .setDepth(51);
-
-        s.hud.status.setText('');
+        this.showCountdownOverlay();
     }
 
     public updateCountdown (time: number): void
@@ -124,14 +226,18 @@ export class MatchController
 
         if (remaining <= 0)
         {
-            s.isCountdown = false;
-            s.isServing = false;
-            s.countdownText?.destroy();
-            s.countdownText = undefined;
-            s.countdownBg?.destroy();
-            s.countdownBg = undefined;
-            s.hud.status.setText('');
-            this.physics.serveBall(s.nextServeDirection);
+            const mode = s.countdownMode;
+            this.cancelCountdownOverlay();
+            s.physics.world.resume();
+            s.time.paused = false;
+            s.tweens.resumeAll();
+
+            if (mode === 'serve')
+            {
+                s.isServing = false;
+                s.hud.status.setText('');
+                this.physics.serveBall(s.nextServeDirection);
+            }
             return;
         }
 
@@ -295,7 +401,11 @@ export class MatchController
         const serverDirection: 1 | -1 = s.lastServeDirection === 1 ? -1 : 1;
         s.lastServeDirection = serverDirection;
 
-        s.time.delayedCall(SERVE_DELAY_MS, () => {
+        this.clearServeDelayTimer();
+        this.pendingServeDirection = serverDirection;
+        this.serveDelayTimer = s.time.delayedCall(SERVE_DELAY_MS, () => {
+            this.serveDelayTimer = undefined;
+            this.pendingServeDirection = null;
             if (!s.isGameOver)
             {
                 this.startCountdown(serverDirection);

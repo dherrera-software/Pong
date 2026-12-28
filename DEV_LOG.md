@@ -1,5 +1,48 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Zero Shiki: zona de activación reducida a 40 px totales (2026-12-28)
+
+- **`src/game/effects/zero-shiki.ts`:**
+  - `ZERO_SHIKI_HALF_WIDTH` reducido de `40` a `20` (ancho total de **`40 px`**, `x = 380..420`, equivalente a 2 diámetros de pelota). Actualizado comentario descriptivo.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run build-nolog` ✅.
+
+## Fix devolución de Habu contra paletas clon (Clone Technique y Synchro) (2026-12-28)
+
+- **Causa raíz:**
+  - En `DarkGreenController` (*Clone Technique*), la comprobación discreta `overlapsBall()` permitía *tunneling* cuando *Habu* se mueve a alta velocidad en sus tramos Bézier (`HABU_MAX_VELOCITY = 1600 px/s`).
+  - En `Synchro` (paleta amarilla), `handleSynchroHit()` no cancelaba *Habu* y `YellowController.bindBall()` dependía solo del signo instantáneo de `velocity.x` (que puede retroceder en los bucles de *Habu*), además de poder sufrir *tunneling* con el collider discreto.
+- **Corrección (`src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/dark-green-controller.ts`, `src/game/scenes/game/yellow-controller.ts`, `src/game/scenes/Game.ts`):**
+  - Añadida detección continua de colisión (CCD segmento vs. AABB expandida) en `DarkGreenController.update()` y `YellowController.updateClone()` (eliminado `overlapsBall()` no usado y limpiado BOM en `ball-physics.ts`).
+  - Extraído `BallPhysics.cancelHabuOnCloneHit()` compartido por `handleDarkGreenCloneHit()` y `handleSynchroHit()`, usando `habuBaseSpeed` y `impactY` exacto del impacto y habilitando `Shukuchiho` tras la devolución.
+  - En `YellowController`, `bindBall()` y el chequeo CCD interceptan también `purpleAbilities.isHabuActive() && getShotOwner() !== owner`, con cooldown de `120 ms` para evitar doble rebote.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run build-nolog` ✅ · pruebas de vuelo real en Playwright (Purple vs Clone Technique y Purple vs Synchro, 0 errores) ✅.
+
+## Eighth Consciousness / Clone Technique / Habu y +20% velocidad gris (2026-12-28)
+
+- **+20% velocidad de tiro gris (`src/game/config/abilities.ts`, `src/game/scenes/game/ball-physics.ts`):**
+  - Añadido `ABILITIES.GRAY.SHOT_SPEED_BOOST = 0.20`; aplicado a `hitSpeed` en `handlePaddleHit()` (con el tope normal `BALL_MAX_SPEED` / `SUDDEN_DEATH_MAX_SPEED`). Las 4 bolas fantasma heredan automáticamente el `+20%` al generarse desde `body.velocity`.
+- **Fantasmas eliminan clones de Clone Technique (`src/game/effects/eighth-consciousness.ts`, `src/game/scenes/game/gray-controller.ts`, `src/game/scenes/game/dark-green-controller.ts`):**
+  - Añadido `DarkGreenController.destroyCloneOnHit(x, y, radius)` (chispas + `paddle_hit` + destrucción del clon).
+  - En `EighthConsciousnessEffect.update()` se comprueba el fade de `3/4` **antes** de `onCloneHit` y `hitsPaddle`, de modo que solo los fantasmas aún visibles eliminan clones al impactarlos y se desactivan individualmente.
+- **Habu devuelto por clones (`src/game/scenes/game/purple-controller.ts`, `src/game/scenes/game/ball-physics.ts`, `src/game/scenes/game/dark-green-controller.ts`):**
+  - Añadido `PurpleController.clearEffects()` y `break;` tras rebote contra clon en `DarkGreenController.update()`.
+  - `handleDarkGreenCloneHit()` cancela Habu activo/armado (`endHabu`, `endShot`, `purple.clearEffects()`), usa `habuBaseSpeed` (evitando picos de la tangente Bézier) y devuelve la bola hacia el rival sin recaptura.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run build-nolog` ✅ · verificación funcional Playwright Casos A y B (Gray vs Dark Green + Purple Habu vs Dark Green, 0 errores) ✅.
+
+## Contador 3-2-1 al alternar pantalla completa y salir de pausa (2026-12-28)
+
+- **Pantalla completa (`src/game/ui/neon.ts`, `src/game/ui/touch-shared.ts`, `src/game/ui/touch-game.ts`, `src/game/scenes/Game.ts`):**
+  - `bindFullscreenKey(scene, onToggle?)` y `TouchControlCallbacks.onFullscreenToggle` invocan `Game.onFullscreenTriggered()` al pulsar `F` o `#fullscreen-btn-mobile` durante la partida (sin afectar `MainMenu`/`GameOver` ni toques normales de paletas).
+- **Contador sin reinicio (`src/game/scenes/game/match-controller.ts`, `src/game/scenes/game/scene-api.ts`):**
+  - Añadido `countdownMode: 'serve' | 'resume'` junto con `startResumeCountdown()`, `resumeServeCountdown()`, `cancelCountdownOverlay()`, `hasPendingServeDelay()`, `startPendingServeCountdown()` y `clearServeDelayTimer()`.
+  - En modo `'resume'` se congelan física, reloj de partido, `s.time.paused = true` y `s.tweens.pauseAll()` sin reiniciar posiciones, velocidades, puntaje ni `hud.status`; al terminar se reanuda exactamente desde el estado congelado.
+  - Se guarda el timer de `SERVE_DELAY_MS` en `MatchController` para evitar dobles contadores si se pausa o pulsa `F` tras un gol.
+- **Pausa durante contador y contador al salir (`src/game/scenes/game/pause-controller.ts`):**
+  - `pauseGame()` y `togglePause()` ahora permiten pausar incluso con `isCountdown === true` (con `P`, `ESC` o `#pause-btn-mobile`), cancelando el overlay y preservando `isServing`/`nextServeDirection`.
+  - `resumeGame()` muestra siempre el contador `3, 2, 1` (`serve` si había espera/saque, `resume` si había peloteo) y vuelve a mostrar los controles táctiles para poder pausar también durante ese contador.
+  - `pauseGame()` congela `s.time.paused = true` y `s.tweens.pauseAll()`, y `hidePauseMenu()` / `Game.shutdown()` los restauran y limpian el timer pendiente.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run build-nolog` ✅ · Playwright regresión **6/6** (`capture-mobile-orientation`, `desktop-no-touch-controls`, `match-modes`, `security-csp`) ✅ · verificación funcional de casos 1–4 (PC y móvil, 0 errores) ✅.
+
 ## Fix ciclo de vida `Game.shutdown()` y callback de pausa móvil (2026-12-24)
 
 - **Ciclo de vida `Game` (`src/game/scenes/Game.ts`, `src/game/scenes/game/purple-controller.ts`, `src/game/scenes/game/pause-controller.ts`):**

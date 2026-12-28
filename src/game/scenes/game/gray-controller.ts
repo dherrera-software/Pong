@@ -42,7 +42,12 @@ export class GrayController
             return;
         }
 
-        this.effect.update(delta, this.scene.leftPaddle, this.scene.rightPaddle);
+        this.effect.update(
+            delta,
+            this.scene.leftPaddle,
+            this.scene.rightPaddle,
+            (x, y, radius) => this.scene.darkGreen.destroyCloneOnHit(x, y, radius)
+        );
         this.burst.update(delta);
     }
 

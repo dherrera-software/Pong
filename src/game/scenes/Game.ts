@@ -174,6 +174,7 @@ export class Game extends Scene
     protected serveInFlight = false;
     private isPaused = false;
     private isCountdown = false;
+    protected countdownMode: 'serve' | 'resume' = 'serve';
     protected countdownStart = 0;
     protected nextServeDirection: 1 | -1 = 1;
     protected lastServeDirection: 1 | -1 | null = null; // QuiÃ©n sirviÃ³ el punto anterior
@@ -318,6 +319,7 @@ export class Game extends Scene
         this.serveInFlight = false;
         this.isPaused = false;
         this.isCountdown = false;
+        this.countdownMode = 'serve';
         this.cpuAI = undefined;
         this.raiHeldP1 = { up: false, down: false };
         this.raiHeldP2 = { up: false, down: false };
@@ -427,7 +429,7 @@ export class Game extends Scene
         );
 
         // ColisiÃ³n bolaâ€“clon de Synchro (solo intercepta hacia la paleta dueÃ±a).
-        this.yellow.bindBall(this.ball, () => this.ballPhysics.handleSynchroHit());
+        this.yellow.bindBall(this.ball, (impactY?: number) => this.ballPhysics.handleSynchroHit(impactY));
 
         if (this.mode === 'cpu')
         {
@@ -463,7 +465,10 @@ export class Game extends Scene
         this.input.keyboard!.on('keydown-DOWN', () => this.onRaiKeyState(2, 1, true));
         this.input.keyboard!.on('keyup-DOWN', () => this.onRaiKeyState(2, 1, false));
 
-        bindFullscreenKey(this);
+        bindFullscreenKey(this, () => this.onFullscreenTriggered());
+
+        this.time.paused = false;
+        this.tweens.resumeAll();
 
         this.input.keyboard!.addKey('P').on('down', () => this.togglePause());
         this.input.keyboard!.addKey('ESC').on('down', () => this.togglePause());
@@ -494,6 +499,7 @@ export class Game extends Scene
             onRaiTap: (player: 1 | 2, _dir: -1 | 1) => {
                 this.triggerRaiTeleport(player);
             },
+            onFullscreenToggle: () => this.onFullscreenTriggered(),
         };
         initOrientationLock(touchCb);
         initTouchControls(touchCb);
@@ -536,6 +542,11 @@ export class Game extends Scene
         this.darkGreen?.destroy();
         this.blue?.destroy();
         this.entaku?.destroy();
+        this.match?.clearServeDelayTimer();
+        this.match?.cancelCountdownOverlay();
+        this.time.paused = false;
+        this.tweens?.resumeAll();
+        this.physics?.world?.resume();
         clearOrientationCallbacks();
         hideTouchControls();
         hideNavigationControls();
@@ -642,7 +653,22 @@ export class Game extends Scene
     private updateTezukaEffects (delta: number): void { this.tezuka.updateTezukaEffects(delta); }
     private resetPaddles (): void { this.ballPhysics.resetPaddles(); }
     public applyWhitePaddleAbility (ability: WhitePaddleAbility): void { this.abilities.applyWhitePaddleAbility(ability); }
+    private onFullscreenTriggered (): void
+    {
+        if (this.isGameOver || this.isPaused)
+        {
+            return;
+        }
+
+        this.match.startResumeCountdown();
+    }
+
     private startCountdown (direction: 1 | -1 = 1): void { this.match.startCountdown(direction); }
+    public startResumeCountdown (): void { this.match.startResumeCountdown(); }
+    public resumeServeCountdown (): void { this.match.resumeServeCountdown(); }
+    public cancelCountdownOverlay (): void { this.match.cancelCountdownOverlay(); }
+    public hasPendingServeDelay (): boolean { return this.match.hasPendingServeDelay(); }
+    public startPendingServeCountdown (): void { this.match.startPendingServeCountdown(); }
     private toggleEasterEggTezuka (): void { this.abilities.toggleEasterEggTezuka(); }
     private toggleEasterEggIce (): void { this.abilities.toggleEasterEggIce(); }
     private toggleEasterEggYellow (): void { this.abilities.toggleEasterEggYellow(); }

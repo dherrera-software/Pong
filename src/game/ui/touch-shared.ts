@@ -22,6 +22,8 @@ export interface TouchControlCallbacks {
     onPaddleCycle?: (direction: -1 | 1) => void;
     /** Doble toque arriba/abajo para habilidad Rai (paleta negra). */
     onRaiTap?: (player: 1 | 2, dir: -1 | 1) => void;
+    /** Se llama al pulsar el botón táctil de pantalla completa durante una partida. */
+    onFullscreenToggle?: () => void;
 }
 
 export type NavDirection = 'up' | 'down' | 'left' | 'right';

@@ -1,4 +1,4 @@
-﻿import type { GameScene } from './scene-api';
+import type { GameScene } from './scene-api';
 import { ABILITIES } from '../../config/abilities';
 import { GAME_WIDTH, GAME_HEIGHT, PADDLE_HEIGHT, PADDLE_WIDTH, PADDLE_MARGIN, BALL_RADIUS, MAX_BOUNCE_ANGLE } from '../../config/gameplay';
 import { PaddleKiAura } from '../../effects/paddle-aura';
@@ -25,6 +25,8 @@ interface CloneItem {
 export class DarkGreenController
 {
     private readonly clones: CloneItem[] = [];
+    private prevBallX: number | null = null;
+    private prevBallY: number | null = null;
 
     constructor (private readonly scene: GameScene) {}
 
@@ -142,42 +144,131 @@ export class DarkGreenController
         return Math.max(minY, Math.min(maxY, bestMid));
     }
 
-    /** Si la bola toca un clon, lo devuelve y elimina el clon. */
+    /** Si la bola toca o atraviesa un clon (CCD), lo devuelve y elimina el clon. */
     public update (_delta: number): void
     {
         const s = this.scene;
         if (!s.darkGreenAbilities.isEnabled()) {
+            this.prevBallX = null;
+            this.prevBallY = null;
             if (this.clones.length > 0) this.clearClones();
             return;
         }
-        if (s.isGameOver || s.isServing || s.isCountdown) return;
+        if (s.isGameOver || s.isServing || s.isCountdown) {
+            this.prevBallX = null;
+            this.prevBallY = null;
+            return;
+        }
 
         const ball = s.ball;
         const bBody = ball.body as Phaser.Physics.Arcade.Body;
+        const x0 = this.prevBallX ?? ball.x;
+        const y0 = this.prevBallY ?? ball.y;
+        const x1 = ball.x;
+        const y1 = ball.y;
+
+        let hitClone: CloneItem | null = null;
+        let bestT = Infinity;
+        let bestHitY = ball.y;
 
         for (let i = this.clones.length - 1; i >= 0; i--) {
             const clone = this.clones[i];
             clone.aura.update(clone.image, true, false, _delta);
 
-            if (this.overlapsBall(clone.image, ball)) {
-                this.deflectBallFromClone(clone, bBody);
-                this.destroyClone(clone);
+            const hit = this.segmentIntersectsClone(x0, y0, x1, y1, clone.image.x, clone.image.y);
+            if (hit && hit.t < bestT) {
+                bestT = hit.t;
+                bestHitY = hit.hitY;
+                hitClone = clone;
             }
         }
+
+        if (hitClone) {
+            this.deflectBallFromClone(hitClone, bBody, bestHitY);
+            this.destroyClone(hitClone);
+        }
+
+        this.prevBallX = ball.x;
+        this.prevBallY = ball.y;
     }
 
-    private overlapsBall(cloneImg: Phaser.Physics.Arcade.Image, ball: Phaser.Physics.Arcade.Image): boolean
+    /** Intersección continua segmento-AABB expandida (evita tunneling con tiros rápidos como Habu). */
+    private segmentIntersectsClone (
+        x0: number,
+        y0: number,
+        x1: number,
+        y1: number,
+        cx: number,
+        cy: number
+    ): { t: number; hitY: number } | null
     {
-        const dx = Math.abs(ball.x - cloneImg.x);
-        const dy = Math.abs(ball.y - cloneImg.y);
-        return dx <= (PADDLE_WIDTH / 2 + BALL_RADIUS) && dy <= (PADDLE_HEIGHT / 2 + BALL_RADIUS);
+        const halfW = PADDLE_WIDTH / 2 + BALL_RADIUS;
+        const halfH = PADDLE_HEIGHT / 2 + BALL_RADIUS;
+        const minX = cx - halfW;
+        const maxX = cx + halfW;
+        const minY = cy - halfH;
+        const maxY = cy + halfH;
+
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        let tMin = 0;
+        let tMax = 1;
+
+        if (Math.abs(dx) < 1e-6) {
+            if (x0 < minX || x0 > maxX) return null;
+        } else {
+            let tx1 = (minX - x0) / dx;
+            let tx2 = (maxX - x0) / dx;
+            if (tx1 > tx2) { const tmp = tx1; tx1 = tx2; tx2 = tmp; }
+            tMin = Math.max(tMin, tx1);
+            tMax = Math.min(tMax, tx2);
+            if (tMin > tMax) return null;
+        }
+
+        if (Math.abs(dy) < 1e-6) {
+            if (y0 < minY || y0 > maxY) return null;
+        } else {
+            let ty1 = (minY - y0) / dy;
+            let ty2 = (maxY - y0) / dy;
+            if (ty1 > ty2) { const tmp = ty1; ty1 = ty2; ty2 = tmp; }
+            tMin = Math.max(tMin, ty1);
+            tMax = Math.min(tMax, ty2);
+            if (tMin > tMax) return null;
+        }
+
+        return { t: tMin, hitY: y0 + dy * tMin };
     }
 
-    private deflectBallFromClone(clone: CloneItem, _body: Phaser.Physics.Arcade.Body): void
+    /** Destruye un clon si una bola fantasma (p. ej. Eighth Consciousness) impacta con él. */
+    public destroyCloneOnHit (x: number, y: number, radius: number = BALL_RADIUS): boolean
+    {
+        if (!this.scene.darkGreenAbilities.isEnabled() || this.clones.length === 0) return false;
+
+        const halfW = PADDLE_WIDTH / 2;
+        const halfH = PADDLE_HEIGHT / 2;
+
+        for (let i = this.clones.length - 1; i >= 0; i--) {
+            const clone = this.clones[i];
+            const closestX = Math.max(clone.image.x - halfW, Math.min(x, clone.image.x + halfW));
+            const closestY = Math.max(clone.image.y - halfH, Math.min(y, clone.image.y + halfH));
+            const dx = x - closestX;
+            const dy = y - closestY;
+            if ((dx * dx) + (dy * dy) <= radius * radius) {
+                emitSparks(this.scene.sparkEmitter, clone.image.x, clone.image.y, 0x1f7a4a, 10);
+                playSfx(this.scene, 'paddle_hit');
+                this.destroyClone(clone);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private deflectBallFromClone(clone: CloneItem, _body: Phaser.Physics.Arcade.Body, impactY?: number): void
     {
         const s = this.scene as any;
         if (s.ballPhysics && typeof s.ballPhysics.handleDarkGreenCloneHit === 'function') {
-            s.ballPhysics.handleDarkGreenCloneHit(clone.image.x, clone.image.y);
+            s.ballPhysics.handleDarkGreenCloneHit(clone.image.x, clone.image.y, impactY);
             return;
         }
 
@@ -187,13 +278,14 @@ export class DarkGreenController
         if (!owner) return;
         const body = scene.ball.body as Phaser.Physics.Arcade.Body;
         const direction: 1 | -1 = owner === 1 ? 1 : -1;
-        const rel = Math.max(-1, Math.min(1, (scene.ball.y - clone.image.y) / (PADDLE_HEIGHT / 2)));
+        const hitY = impactY ?? scene.ball.y;
+        const rel = Math.max(-1, Math.min(1, (hitY - clone.image.y) / (PADDLE_HEIGHT / 2)));
         const angle = rel * MAX_BOUNCE_ANGLE * 0.9;
         const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
         const speed = Math.max(scene.currentBallSpeed, currentSpeed);
         body.setVelocity(Math.cos(angle) * speed * direction, Math.sin(angle) * speed);
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
-        scene.ball.setX(clone.image.x + (direction === 1 ? edgeOffset : -edgeOffset));
+        scene.ball.setPosition(clone.image.x + (direction === 1 ? edgeOffset : -edgeOffset), hitY);
         scene.iceAbilities.setLastBallHitter(owner);
         emitSparks(scene.sparkEmitter, scene.ball.x, scene.ball.y, 0x1f7a4a, 10);
         playSfx(scene, 'paddle_hit');
@@ -232,11 +324,15 @@ export class DarkGreenController
 
     public resetRound (): void
     {
+        this.prevBallX = null;
+        this.prevBallY = null;
         this.clearClones();
     }
 
     public destroy (): void
     {
+        this.prevBallX = null;
+        this.prevBallY = null;
         this.clearClones();
     }
 }

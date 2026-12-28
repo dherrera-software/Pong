@@ -253,6 +253,10 @@ export class PurpleController {
         this.visuals.clear();
     }
 
+    public clearEffects(): void {
+        this.stopVisual();
+    }
+
     public destroy(): void {
         this.stopVisual();
         this.visuals.destroy();

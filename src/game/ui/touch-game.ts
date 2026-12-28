@@ -225,6 +225,7 @@ export function initFullscreenButton(): void {
         e.preventDefault();
         e.stopPropagation();
         toggleFullscreen();
+        touchUiState.gameCallbacks?.onFullscreenToggle?.();
     });
 
     fsBtn.addEventListener(
@@ -233,6 +234,7 @@ export function initFullscreenButton(): void {
             e.preventDefault();
             e.stopPropagation();
             toggleFullscreen();
+        touchUiState.gameCallbacks?.onFullscreenToggle?.();
         },
         { passive: false }
     );

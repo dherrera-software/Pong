@@ -1,4 +1,5 @@
 import { ABILITIES } from '../../config/abilities';
+import { BALL_RADIUS, PADDLE_HEIGHT, PADDLE_WIDTH } from '../../config/gameplay';
 import { MoonVolleyEffect } from '../../effects/moon-volley';
 import type { GameScene } from './scene-api';
 
@@ -11,6 +12,10 @@ import type { GameScene } from './scene-api';
 export class YellowController
 {
     private readonly moonVolley: MoonVolleyEffect;
+    private onCloneHit?: (impactY?: number) => void;
+    private synchroHitCooldownMs = 0;
+    private prevBallX: number | null = null;
+    private prevBallY: number | null = null;
 
     constructor (private readonly scene: GameScene)
     {
@@ -19,19 +24,25 @@ export class YellowController
 
     /**
      * Registra la colisión bola–clon. El clon solo intercepta la bola cuando
-     * esta viaja hacia la paleta dueña, así nunca bloquea el propio tiro.
+     * esta viaja hacia la paleta dueña (o si viene un Habu rival), así nunca bloquea el propio tiro.
      */
     public bindBall (
         ball: Phaser.Physics.Arcade.Image,
-        onHit: () => void
+        onHit: (impactY?: number) => void
     ): void
     {
+        this.onCloneHit = onHit;
         this.scene.physics.add.collider(
             ball,
             this.scene.synchroClone.getImage(),
-            onHit,
             () => {
-                if (!this.scene.yellowAbilities.isEnabled())
+                this.synchroHitCooldownMs = 120;
+                onHit();
+                this.prevBallX = ball.x;
+                this.prevBallY = ball.y;
+            },
+            () => {
+                if (!this.scene.yellowAbilities.isEnabled() || this.synchroHitCooldownMs > 0)
                 {
                     return false;
                 }
@@ -43,7 +54,10 @@ export class YellowController
                 }
 
                 const velocityX = (ball.body as Phaser.Physics.Arcade.Body).velocity.x;
-                return owner === 1 ? velocityX < 0 : velocityX > 0;
+                const incomingByVel = owner === 1 ? velocityX < 0 : velocityX > 0;
+                const incomingHabu = this.scene.purpleAbilities.isHabuActive()
+                    && this.scene.purpleAbilities.getShotOwner() !== owner;
+                return incomingByVel || incomingHabu;
             }
         );
     }
@@ -215,10 +229,13 @@ export class YellowController
 
     private updateClone (delta: number): void
     {
+        this.synchroHitCooldownMs = Math.max(0, this.synchroHitCooldownMs - delta);
         const manager = this.scene.yellowAbilities;
 
         if (!manager.isEnabled())
         {
+            this.prevBallX = null;
+            this.prevBallY = null;
             if (this.scene.synchroClone.isActive())
             {
                 this.scene.synchroClone.clear();
@@ -229,6 +246,8 @@ export class YellowController
         const owner = manager.getYellowPlayer();
         if (!owner)
         {
+            this.prevBallX = null;
+            this.prevBallY = null;
             return;
         }
 
@@ -241,10 +260,90 @@ export class YellowController
         }
 
         this.scene.synchroClone.follow(paddle, delta);
+
+        const s = this.scene;
+        if (s.isGameOver || s.isServing || s.isCountdown || s.serveInFlight || !s.synchroClone.isActive())
+        {
+            this.prevBallX = null;
+            this.prevBallY = null;
+            return;
+        }
+
+        const ball = s.ball;
+        const body = ball.body as Phaser.Physics.Arcade.Body;
+        const x0 = this.prevBallX ?? ball.x;
+        const y0 = this.prevBallY ?? ball.y;
+        const cloneImg = s.synchroClone.getImage();
+        const incomingByVel = owner === 1 ? body.velocity.x < 0 : body.velocity.x > 0;
+        const incomingHabu = s.purpleAbilities.isHabuActive()
+            && s.purpleAbilities.getShotOwner() !== owner;
+
+        if (this.synchroHitCooldownMs === 0 && (incomingByVel || incomingHabu))
+        {
+            const hit = this.segmentIntersectsPaddle(x0, y0, ball.x, ball.y, cloneImg.x, cloneImg.y);
+            if (hit)
+            {
+                this.synchroHitCooldownMs = 120;
+                this.onCloneHit?.(hit.hitY);
+            }
+        }
+
+        this.prevBallX = ball.x;
+        this.prevBallY = ball.y;
+    }
+
+    /** Intersección continua segmento-AABB expandida para evitar tunneling en Synchro. */
+    private segmentIntersectsPaddle (
+        x0: number,
+        y0: number,
+        x1: number,
+        y1: number,
+        cx: number,
+        cy: number
+    ): { t: number; hitY: number } | null
+    {
+        const halfW = PADDLE_WIDTH / 2 + BALL_RADIUS;
+        const halfH = PADDLE_HEIGHT / 2 + BALL_RADIUS;
+        const minX = cx - halfW;
+        const maxX = cx + halfW;
+        const minY = cy - halfH;
+        const maxY = cy + halfH;
+
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        let tMin = 0;
+        let tMax = 1;
+
+        if (Math.abs(dx) < 1e-6) {
+            if (x0 < minX || x0 > maxX) return null;
+        } else {
+            let tx1 = (minX - x0) / dx;
+            let tx2 = (maxX - x0) / dx;
+            if (tx1 > tx2) { const tmp = tx1; tx1 = tx2; tx2 = tmp; }
+            tMin = Math.max(tMin, tx1);
+            tMax = Math.min(tMax, tx2);
+            if (tMin > tMax) return null;
+        }
+
+        if (Math.abs(dy) < 1e-6) {
+            if (y0 < minY || y0 > maxY) return null;
+        } else {
+            let ty1 = (minY - y0) / dy;
+            let ty2 = (maxY - y0) / dy;
+            if (ty1 > ty2) { const tmp = ty1; ty1 = ty2; ty2 = tmp; }
+            tMin = Math.max(tMin, ty1);
+            tMax = Math.min(tMax, ty2);
+            if (tMin > tMax) return null;
+        }
+
+        return { t: tMin, hitY: y0 + dy * tMin };
     }
 
     public resetRound (): void
     {
+        this.prevBallX = null;
+        this.prevBallY = null;
+        this.synchroHitCooldownMs = 0;
         this.scene.yellowAbilities.resetRound();
         this.scene.spinServe.end();
         this.moonVolley.clear();
@@ -260,6 +359,9 @@ export class YellowController
     /** Limpia efectos sin regenerar el clon (Game Over, pausa o salida). */
     public clearEffects (): void
     {
+        this.prevBallX = null;
+        this.prevBallY = null;
+        this.synchroHitCooldownMs = 0;
         this.scene.yellowAbilities.resetRound();
         this.scene.spinServe.end();
         this.scene.synchroClone.clear();
@@ -287,6 +389,9 @@ export class YellowController
 
     public destroy (): void
     {
+        this.prevBallX = null;
+        this.prevBallY = null;
+        this.synchroHitCooldownMs = 0;
         this.scene.spinServe.destroy();
         this.scene.synchroClone.destroy();
         this.moonVolley.destroy();

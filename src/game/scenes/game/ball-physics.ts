@@ -653,6 +653,17 @@ export class BallPhysics
             s.blue.onBluePaddleHit();
         }
 
+        // Gray: Eighth Consciousness (+20% velocidad de tiro, heredado también por las bolas fantasma).
+        const isGrayHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'gray'
+            && s.grayAbilities.isGrayPlayer(player);
+        if (isGrayHitter)
+        {
+            hitSpeed = Math.min(
+                s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED,
+                hitSpeed * (1 + ABILITIES.GRAY.SHOT_SPEED_BOOST)
+            );
+        }
+
         const baseAngle = moonVolleyAngle ?? (relativeImpact * MAX_BOUNCE_ANGLE);
         const hadoukyuAngleOffset = isOrangeHitter
             ? (Math.random() < 0.5 ? -1 : 1) * ABILITIES.ORANGE.HADOUKYU_ANGLE_BOOST
@@ -726,8 +737,6 @@ export class BallPhysics
         // Si la bola real toca una paleta, las bolas fantasma activas desaparecen.
         s.gray.clearEffects();
         // Cada golpe del jugador gris invoca bolas fantasma hasta el tope.
-        const isGrayHitter = (player === 1 ? s.paddleSkinP1 : s.paddleSkinP2) === 'gray'
-            && s.grayAbilities.isGrayPlayer(player);
         if (isGrayHitter) {
             s.gray.spawnDuplicates(body);
         }
@@ -865,7 +874,26 @@ export class BallPhysics
      * Rebote de la bola contra el clon de Synchro.
      * El clon devuelve la bola hacia el lado rival, pero no intercepta saques.
      */
-﻿    public handleDarkGreenCloneHit (cloneX: number, cloneY: number): void
+    /** Cancela Habu si es interceptado por una paleta clon (Clone Technique o Synchro). */
+    private cancelHabuOnCloneHit (): { wasActive: boolean; baseSpeed: number }
+    {
+        const s = this.scene;
+        const wasActive = s.purpleAbilities.isHabuActive();
+        const baseSpeed = wasActive ? s.purpleAbilities.getHabuBase().speed : 0;
+        if (wasActive || s.purpleAbilities.isHabuArmed())
+        {
+            s.purpleAbilities.endHabu();
+            s.purpleAbilities.endShot();
+            s.purple.clearEffects();
+        }
+        if (s.purpleAbilities.isEnabled())
+        {
+            s.purpleAbilities.enableShukuchiho();
+        }
+        return { wasActive, baseSpeed };
+    }
+
+    public handleDarkGreenCloneHit (cloneX: number, cloneY: number, impactY?: number): void
     {
         const s = this.scene;
         if (s.isGameOver || s.serveInFlight) return;
@@ -874,16 +902,22 @@ export class BallPhysics
         if (!owner) return;
 
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
+        const { wasActive: habuWasActive, baseSpeed: habuBaseSpeed } = this.cancelHabuOnCloneHit();
+
         const direction: 1 | -1 = owner === 1 ? 1 : -1;
-        const rel = Math.max(-1, Math.min(1, (s.ball.y - cloneY) / (PADDLE_HEIGHT / 2)));
+        const hitY = impactY ?? s.ball.y;
+        const rel = Math.max(-1, Math.min(1, (hitY - cloneY) / (PADDLE_HEIGHT / 2)));
         const angle = rel * MAX_BOUNCE_ANGLE * 0.9;
-        const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
-        const speed = Math.max(s.currentBallSpeed, currentSpeed);
+        const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        const currentSpeed = habuWasActive && habuBaseSpeed > 0
+            ? habuBaseSpeed
+            : Math.hypot(body.velocity.x, body.velocity.y);
+        const speed = Math.min(maxSpeed, Math.max(s.currentBallSpeed, currentSpeed));
 
         body.setVelocity(Math.cos(angle) * speed * direction, Math.sin(angle) * speed);
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
-        s.ball.setX(cloneX + (direction === 1 ? edgeOffset : -edgeOffset));
+        s.ball.setPosition(cloneX + (direction === 1 ? edgeOffset : -edgeOffset), hitY);
 
         s.iceAbilities.setLastBallHitter(owner);
         this.registerBounce();
@@ -891,7 +925,7 @@ export class BallPhysics
         playSfx(s, 'paddle_hit');
     }
 
-    public handleSynchroHit (): void
+    public handleSynchroHit (impactY?: number): void
     {
         const s = this.scene;
         if (s.isGameOver || s.serveInFlight)
@@ -910,16 +944,22 @@ export class BallPhysics
         // El clon nunca hereda ni activa la Moon Volley de la paleta real.
         s.yellow.endMoonVolley();
 
+        const { wasActive: habuWasActive, baseSpeed: habuBaseSpeed } = this.cancelHabuOnCloneHit();
+
         const body = s.ball.body as Phaser.Physics.Arcade.Body;
         const direction: 1 | -1 = owner === 1 ? 1 : -1;
+        const hitY = impactY ?? s.ball.y;
         const relativeImpact = PhaserMath.Clamp(
-            (s.ball.y - clone.y) / (PADDLE_HEIGHT / 2),
+            (hitY - clone.y) / (PADDLE_HEIGHT / 2),
             -1,
             1
         );
         const angle = relativeImpact * MAX_BOUNCE_ANGLE * 0.85;
-        const currentSpeed = Math.hypot(body.velocity.x, body.velocity.y);
-        const speed = Math.max(s.currentBallSpeed, currentSpeed);
+        const maxSpeed = s.isSuddenDeath ? SUDDEN_DEATH_MAX_SPEED : BALL_MAX_SPEED;
+        const currentSpeed = habuWasActive && habuBaseSpeed > 0
+            ? habuBaseSpeed
+            : Math.hypot(body.velocity.x, body.velocity.y);
+        const speed = Math.min(maxSpeed, Math.max(s.currentBallSpeed, currentSpeed));
 
         body.setVelocity(
             Math.cos(angle) * speed * direction,
@@ -927,7 +967,7 @@ export class BallPhysics
         );
 
         const edgeOffset = (PADDLE_WIDTH / 2) + BALL_RADIUS + 1;
-        s.ball.setX(clone.x + (direction === 1 ? edgeOffset : -edgeOffset));
+        s.ball.setPosition(clone.x + (direction === 1 ? edgeOffset : -edgeOffset), hitY);
 
         // El clon act+�a como una devoluci+�n de la paleta due+�a.
         s.iceAbilities.setLastBallHitter(owner);

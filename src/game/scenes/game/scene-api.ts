@@ -131,6 +131,7 @@ export interface GameScene extends Phaser.Scene
     serveInFlight: boolean;
     isPaused: boolean;
     isCountdown: boolean;
+    countdownMode: 'serve' | 'resume';
     countdownStart: number;
     nextServeDirection: 1 | -1;
     lastServeDirection: 1 | -1 | null;
@@ -144,6 +145,11 @@ export interface GameScene extends Phaser.Scene
     applyWhitePaddleAbility(ability: WhitePaddleAbility): void;
     updatePaddleVisuals(delta?: number): void;
     startCountdown(direction?: 1 | -1): void;
+    startResumeCountdown(): void;
+    resumeServeCountdown(): void;
+    cancelCountdownOverlay(): void;
+    hasPendingServeDelay(): boolean;
+    startPendingServeCountdown(): void;
     finishGame(): void;
     scorePoint(scorer: 1 | 2): void;
 }

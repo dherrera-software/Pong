@@ -16,10 +16,16 @@ export class PauseController
     public pauseGame (): void
     {
         const s = this.scene;
-        if (s.isGameOver || s.isCountdown || s.isPaused) return;
+        if (s.isGameOver || s.isPaused) return;
+        if (s.isCountdown)
+        {
+            s.cancelCountdownOverlay();
+        }
         s.isPaused = true;
         s.pauseMenu.show();
         s.physics.world.pause();
+        s.time.paused = true;
+        s.tweens.pauseAll();
         s.ballTrail?.update(s.ball.x, s.ball.y, false);
         hideTouchControls();
         showNavigationControls({
@@ -38,15 +44,26 @@ export class PauseController
         if (!s.isPaused) return;
         s.isPaused = false;
         s.pauseMenu.hide();
-        s.physics.world.resume();
         hideNavigationControls();
         showTouchControls();
+        if (s.hasPendingServeDelay())
+        {
+            s.startPendingServeCountdown();
+        }
+        else if (s.isServing)
+        {
+            s.resumeServeCountdown();
+        }
+        else
+        {
+            s.startResumeCountdown();
+        }
     }
 
     public togglePause (): void
     {
         const s = this.scene;
-        if (s.isGameOver || s.isCountdown)
+        if (s.isGameOver)
         {
             return;
         }
@@ -86,7 +103,10 @@ export class PauseController
         const s = this.scene;
         s.isPaused = false;
         s.pauseMenu.hide();
+        s.cancelCountdownOverlay();
         s.physics.world.resume();
+        s.time.paused = false;
+        s.tweens.resumeAll();
         hideNavigationControls();
         hideTouchControls();
     }

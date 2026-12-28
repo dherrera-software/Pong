@@ -1,5 +1,13 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Fix URL por defecto de Online en Cloudflare Pages (`pong-4lf.pages.dev`) (2026-12-28)
+
+- **Causa raíz:** al abrir `https://pong-4lf.pages.dev` (sin `VITE_WS_URL` en variables de entorno de Cloudflare Pages), `getDefaultServerUrl()` caía en `wss://pong-4lf.pages.dev:3001` y `isStaleGithubPagesWsUrl()` solo limpiaba `.github.io:3001`.
+- **Corrección (`src/game/online/settings.ts`):**
+  - Añadidos `PROD_DEFAULT_WS_URL = 'wss://pong-online-server.dherrera200106.workers.dev'` e `isLocalOrLanHost()`.
+  - En cualquier host público (`pages.dev`, `github.io`, previews) apunta automáticamente al Worker en producción si no hay `VITE_WS_URL`; en `localhost` / LAN sigue usando `ws(s)://<host>:3001`.
+  - `isStaleStaticHostWsUrl()` migra automáticamente URLs guardadas en `localStorage` que apunten al puerto `3001` de un dominio público.
+
 ## Backend Online en producción: Cloudflare Worker + SQLite Durable Object (2026-12-28)
 
 - **Worker + Durable Object (`server/cf-worker/worker.ts`, `server/cf-worker/wrangler.toml`):**

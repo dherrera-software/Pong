@@ -34,6 +34,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        env:
+          VITE_WS_URL: ${{ vars.VITE_WS_URL || 'wss://pong-online-server.dherrera200106.workers.dev' }}
         run: pnpm build-nolog
 
       - name: Configure Pages

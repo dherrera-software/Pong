@@ -167,6 +167,10 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
                 case 'leave_room':
                     roomManager.leaveRoom(peer, now);
                     break;
+                case 'ping':
+                    roomManager.touchPeer(peer, now);
+                    peer.send({ type: 'pong' });
+                    break;
             }
         });
 

@@ -199,6 +199,7 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     }),
     z.object({ type: z.literal('rematch_vote'), action: z.enum(['rematch', 'change_paddles']) }),
     z.object({ type: z.literal('leave_room') }),
+    z.object({ type: z.literal('ping') }),
 ]);
 
 export function parseClientMessage(raw: string): { ok: true; data: ClientMessage } | { ok: false; error: string } {

@@ -1,5 +1,20 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Backend Online en producción: Cloudflare Worker + SQLite Durable Object (2026-12-28)
+
+- **Worker + Durable Object (`server/cf-worker/worker.ts`, `server/cf-worker/wrangler.toml`):**
+  - Desplegado en plan Free de Cloudflare como `pong-online-server`: `https://pong-online-server.dherrera200106.workers.dev` / **`wss://pong-online-server.dherrera200106.workers.dev`** (`Worker Startup Time: 16 ms`).
+  - Usa `new_sqlite_classes = ["PongLobbyHub"]` (requisito del plan Free), manteniendo las salas **100% en RAM** (0 lecturas/escrituras SQLite durante partidas).
+  - Script agregado en `package.json`: `pnpm run deploy:online`.
+- **Núcleo compartido compatible con Node y Workers:**
+  - `server/room-helpers.ts`: `globalThis.crypto.getRandomValues` en lugar de `node:crypto`.
+  - `shared/online-protocol.ts`, `server/validation.ts`, `server/room-manager.ts` (`touchPeer`), `server/index.ts`: mensajes keepalive `ping`/`pong` para evitar desconexión por inactividad de 100 s en Cloudflare.
+- **Cliente y despliegue Pages:**
+  - `src/game/online/client.ts`: keepalive cada `25 s` + mensajes de error amigables en producción (sin mencionar `pnpm dev:server` fuera de `localhost`).
+  - `src/game/online/settings.ts`: descarta URLs obsoletas en `localStorage` que apunten a `*.github.io:3001`.
+  - `.github/workflows/deploy-pages.yml`: inyecta `VITE_WS_URL` con `wss://pong-online-server.dherrera200106.workers.dev`.
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `wrangler deploy --dry-run` y despliegue real ✅ · smoke test en vivo `wss://` (`/health`, `ping`/`pong`, crear sala `QHXF7B`, unirse, aprobar y pasar a `paddle_select`) ✅ · `tests/online-room-manager.test.mjs` **5/5** ✅ · `tests/security-csp.spec.ts` **1/1** ✅.
+
 ## Fix Host en pestaña oculta / sin foco y entrada nativa + predicción en Invitado (2026-12-28)
 
 - **Causa raíz:**

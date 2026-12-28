@@ -223,7 +223,8 @@ export type ClientMessage =
     | { type: 'pause_toggle'; paused: boolean }
     | { type: 'game_over'; result: Omit<OnlineGameResult, 'onlineRole'> }
     | { type: 'rematch_vote'; action: RematchAction }
-    | { type: 'leave_room' };
+    | { type: 'leave_room' }
+    | { type: 'ping' };
 
 export type ServerMessage =
     | { type: 'rooms_list'; rooms: PublicRoomSummary[] }
@@ -238,4 +239,5 @@ export type ServerMessage =
     | { type: 'pause_state'; state: PauseStatePayload }
     | { type: 'game_over'; result: OnlineGameResult }
     | { type: 'peer_disconnected'; nickname: string }
-    | { type: 'error'; code: ErrorCode; message: string };
+    | { type: 'error'; code: ErrorCode; message: string }
+    | { type: 'pong' };

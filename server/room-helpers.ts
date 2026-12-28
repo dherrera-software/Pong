@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import {
     ROOM_CODE_ALPHABET,
     ROOM_CODE_LENGTH,
@@ -50,7 +49,8 @@ export interface RoomRecord {
 export function generateUniqueRoomCode(existingCodes: { has(code: string): boolean }): string {
     const len = ROOM_CODE_ALPHABET.length;
     for (let attempt = 0; attempt < 64; attempt++) {
-        const bytes = crypto.randomBytes(ROOM_CODE_LENGTH);
+        const bytes = new Uint8Array(ROOM_CODE_LENGTH);
+        globalThis.crypto.getRandomValues(bytes);
         let code = '';
         for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
             code += ROOM_CODE_ALPHABET[bytes[i] % len];

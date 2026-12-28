@@ -15,7 +15,8 @@
     "dev-nolog": "vite --config vite/config.dev.mjs",
     "build-nolog": "vite build --config vite/config.prod.mjs",
     "deploy:cf": "pnpm exec wrangler pages deploy dist --project-name pong-4lf",
-    "deploy:worker": "pnpm exec wrangler deploy --config proxy/cloudflare-worker/wrangler.toml"
+    "deploy:worker": "pnpm exec wrangler deploy --config proxy/cloudflare-worker/wrangler.toml",
+    "deploy:online": "pnpm exec wrangler deploy --config server/cf-worker/wrangler.toml"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

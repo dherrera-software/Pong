@@ -396,6 +396,11 @@ export class RoomManager {
         this.peers.delete(peer.id);
     }
 
+    public touchPeer(peer: PeerHandle, now: number = Date.now()): void {
+        const room = this.getRoomForPeer(peer);
+        if (room) room.lastActivityAt = now;
+    }
+
     public pruneIdleRooms(now: number = Date.now()): number {
         let removed = 0;
         let publicChanged = false;

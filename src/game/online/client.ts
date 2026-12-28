@@ -38,8 +38,20 @@ export interface OnlineClientState {
 type StateListener = (state: OnlineClientState) => void;
 type MessageListener = (msg: ServerMessage) => void;
 
+const KEEPALIVE_INTERVAL_MS = 25_000;
+
+function isLocalWsUrl(url: string): boolean {
+    try {
+        const parsed = new URL(url.trim());
+        return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+    } catch {
+        return false;
+    }
+}
+
 export class OnlineClient {
     private ws: WebSocket | null = null;
+    private keepaliveTimer: number | null = null;
     private state: OnlineClientState;
     private readonly stateListeners = new Set<StateListener>();
     private readonly messageListeners = new Set<MessageListener>();
@@ -141,6 +153,7 @@ export class OnlineClient {
             this.state.connecting = false;
             this.state.connected = true;
             this.state.lastError = null;
+            this.startKeepalive();
             this.emitState();
             this.send({ type: 'list_rooms' });
         });
@@ -158,6 +171,7 @@ export class OnlineClient {
 
         socket.addEventListener('close', () => {
             if (this.ws !== socket) return;
+            this.stopKeepalive();
             const wasConnected = this.state.connected;
             this.ws = null;
             this.state.connected = false;
@@ -168,18 +182,39 @@ export class OnlineClient {
             this.state.publicRooms = [];
             this.state.lastError = wasConnected
                 ? 'Disconnected from server'
-                : 'Could not reach server (check URL & pnpm dev:server)';
+                : (isLocalWsUrl(url)
+                    ? 'Could not reach local server (run pnpm dev:server or check SERVER URL)'
+                    : 'Could not reach online server (check SERVER URL or try again later)');
             this.emitState();
         });
 
         socket.addEventListener('error', () => {
             if (this.ws !== socket) return;
-            this.state.lastError = 'Connection error (check URL & pnpm dev:server)';
+            this.state.lastError = isLocalWsUrl(url)
+                ? 'Could not reach local server (run pnpm dev:server or check SERVER URL)'
+                : 'Could not reach online server (check SERVER URL or try again later)';
             this.emitState();
         });
     }
 
+    private startKeepalive(): void {
+        this.stopKeepalive();
+        this.keepaliveTimer = window.setInterval(() => {
+            if (this.isConnected()) {
+                this.send({ type: 'ping' });
+            }
+        }, KEEPALIVE_INTERVAL_MS);
+    }
+
+    private stopKeepalive(): void {
+        if (this.keepaliveTimer !== null) {
+            window.clearInterval(this.keepaliveTimer);
+            this.keepaliveTimer = null;
+        }
+    }
+
     public disconnect(emit = true): void {
+        this.stopKeepalive();
         if (this.ws) {
             const old = this.ws;
             this.ws = null;
@@ -286,6 +321,7 @@ export class OnlineClient {
     }
 
     private handleServerMessage(msg: ServerMessage): void {
+        if (msg.type === 'pong') return;
         switch (msg.type) {
             case 'rooms_list':
                 this.state.publicRooms = msg.rooms;

@@ -41,6 +41,15 @@ export function isValidWsUrl(raw: string): boolean {
     }
 }
 
+function isStaleGithubPagesWsUrl(url: string): boolean {
+    try {
+        const parsed = new URL(url.trim());
+        return parsed.hostname.endsWith('.github.io') && parsed.port === String(DEFAULT_WS_PORT);
+    } catch {
+        return false;
+    }
+}
+
 export function loadOnlineSettings(): OnlineSettings {
     const fallback: OnlineSettings = {
         nickname: '',
@@ -52,8 +61,9 @@ export function loadOnlineSettings(): OnlineSettings {
         if (!raw) return fallback;
         const parsed = JSON.parse(raw) as Partial<OnlineSettings>;
         const nickname = sanitizeNickname(parsed.nickname);
-        const serverUrl = typeof parsed.serverUrl === 'string' && isValidWsUrl(parsed.serverUrl)
-            ? parsed.serverUrl.trim()
+        const savedUrl = typeof parsed.serverUrl === 'string' ? parsed.serverUrl.trim() : '';
+        const serverUrl = savedUrl && isValidWsUrl(savedUrl) && !isStaleGithubPagesWsUrl(savedUrl)
+            ? savedUrl
             : fallback.serverUrl;
         return { nickname, serverUrl };
     } catch {

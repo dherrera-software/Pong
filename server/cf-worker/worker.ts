@@ -131,7 +131,7 @@ export class PongLobbyHub {
             }
 
             const msg = parsed.data;
-            const isStream = msg.type === 'player_input' || msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx';
+            const isStream = msg.type === 'player_input' || msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx' || msg.type === 'rtc_signal';
             if (isStream) {
                 if (!allowRate(streamBucket, now, STREAM_WINDOW_MS, STREAM_MAX_PER_WINDOW)) return;
             } else if (msg.type === 'create_room' || msg.type === 'join_room') {
@@ -185,6 +185,15 @@ export class PongLobbyHub {
                     break;
                 case 'game_over':
                     this.roomManager.handleGameOver(peer, msg.result, now);
+                    break;
+                case 'rtc_signal':
+                    this.roomManager.relayRtcSignal(peer, msg.signal, now);
+                    break;
+                case 'rtc_ready':
+                    this.roomManager.setRtcReady(peer, msg.ready, now);
+                    break;
+                case 'p2p_game_over':
+                    this.roomManager.handleP2pGameOver(peer, msg.result, now);
                     break;
                 case 'rematch_vote':
                     this.roomManager.handleRematchVote(peer, msg.action, now);

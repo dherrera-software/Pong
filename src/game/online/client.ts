@@ -8,6 +8,7 @@ import {
     type OnlineMatchSettings,
     type OnlineMatchType,
     type OnlineRole,
+    type OnlineTransport,
     type PauseStatePayload,
     type PublicRoomSummary,
     type RematchAction,
@@ -15,6 +16,8 @@ import {
     type RoomVisibility,
     type ServerMessage,
 } from '../../../shared/online-protocol';
+import { P2pHostSim } from './p2p-host-sim';
+import { P2pTransport, type P2pDataMessage } from './p2p-transport';
 import { isValidWsUrl, loadOnlineSettings, sanitizeNickname, saveOnlineSettings } from './settings';
 
 export interface OnlinePendingJoin {
@@ -57,6 +60,10 @@ export class OnlineClient {
     private lastPingAt = 0;
     private rttMs = 0;
     private hasRttSample = false;
+    private activeTransport: OnlineTransport = 'server';
+    private p2pSessionKey = '';
+    private readonly p2p: P2pTransport;
+    private readonly p2pSim: P2pHostSim;
     private state: OnlineClientState;
     private readonly stateListeners = new Set<StateListener>();
     private readonly messageListeners = new Set<MessageListener>();
@@ -64,28 +71,30 @@ export class OnlineClient {
     constructor() {
         const saved = loadOnlineSettings();
         this.state = {
-            connected: false,
-            connecting: false,
-            serverUrl: saved.serverUrl,
-            nickname: saved.nickname,
-            role: null,
-            room: null,
-            pendingJoin: null,
-            publicRooms: [],
-            lastError: null,
-            lastNotice: null,
+            connected: false, connecting: false, serverUrl: saved.serverUrl, nickname: saved.nickname,
+            role: null, room: null, pendingJoin: null, publicRooms: [], lastError: null, lastNotice: null,
         };
+        this.p2p = new P2pTransport({
+            sendSignal: (signal) => { this.send({ type: 'rtc_signal', signal }); },
+            onReadyChange: (ready) => { this.send({ type: 'rtc_ready', ready }); },
+            onMessage: (msg) => this.handleP2pMessage(msg),
+            onDrop: () => { this.send({ type: 'rtc_ready', ready: false }); },
+        });
+        this.p2pSim = new P2pHostSim({
+            onLocalSnapshot: (snapshot) => this.dispatchMessage({ type: 'game_snapshot', snapshot }),
+            onLocalFx: (events) => this.dispatchMessage({ type: 'game_fx', events }),
+            onLocalPause: (state) => this.dispatchMessage({ type: 'pause_state', state }),
+            onSendState: (msg) => { this.p2p.sendState(msg); },
+            onSendEvent: (msg) => { this.p2p.sendEvent(msg); },
+            onGameOver: (result) => { this.send({ type: 'p2p_game_over', result }); },
+        });
     }
 
-    public getState(): OnlineClientState {
-        return { ...this.state };
-    }
-
-    public isConnected(): boolean {
-        return this.state.connected && this.ws?.readyState === WebSocket.OPEN;
-    }
-
+    public getActiveTransport(): OnlineTransport { return this.activeTransport; }
+    public getState(): OnlineClientState { return { ...this.state }; }
+    public isConnected(): boolean { return this.state.connected && this.ws?.readyState === WebSocket.OPEN; }
     public getRttMs(): number {
+        if (this.activeTransport === 'p2p') return this.state.role === 'host' ? 0 : this.p2p.getRttMs();
         return this.rttMs;
     }
 
@@ -237,6 +246,7 @@ export class OnlineClient {
 
     public disconnect(emit = true): void {
         this.stopKeepalive();
+        this.teardownP2p();
         if (this.ws) {
             const old = this.ws;
             this.ws = null;
@@ -312,40 +322,64 @@ export class OnlineClient {
     }
 
     public sendPlayerInput(input: GuestInputPayload): void {
+        if (this.activeTransport === 'p2p') {
+            if (this.state.role === 'host' && this.p2pSim.isRunning()) { this.p2pSim.setInput(1, input); return; }
+            if (this.state.role === 'guest' && this.p2p.isReady()) { this.p2p.sendState({ type: 'player_input', input }); return; }
+        }
         this.send({ type: 'player_input', input });
     }
 
-    public sendGuestInput(input: GuestInputPayload): void {
-        this.send({ type: 'guest_input', input });
-    }
-
-    public sendGameSnapshot(snapshot: GameSnapshotPayload): void {
-        this.send({ type: 'game_snapshot', snapshot });
-    }
-
-    public sendGameFx(events: GameFxEvent[]): void {
-        if (events.length === 0) return;
-        this.send({ type: 'game_fx', events });
-    }
+    public sendGuestInput(input: GuestInputPayload): void { this.send({ type: 'guest_input', input }); }
+    public sendGameSnapshot(snapshot: GameSnapshotPayload): void { this.send({ type: 'game_snapshot', snapshot }); }
+    public sendGameFx(events: GameFxEvent[]): void { if (events.length > 0) this.send({ type: 'game_fx', events }); }
 
     public sendPauseToggle(paused: boolean): void {
+        if (this.activeTransport === 'p2p') {
+            if (this.state.role === 'host' && this.p2pSim.isRunning()) { this.p2pSim.togglePause(1, paused); return; }
+            if (this.state.role === 'guest' && this.p2p.isReady()) { this.p2p.sendEvent({ type: 'pause_toggle', paused }); return; }
+        }
         this.send({ type: 'pause_toggle', paused });
     }
 
-    public sendGameOver(result: Omit<OnlineGameResult, 'onlineRole'>): void {
-        this.send({ type: 'game_over', result });
-    }
-
-    public sendRematchVote(action: RematchAction): void {
-        this.send({ type: 'rematch_vote', action });
-    }
+    public sendGameOver(result: Omit<OnlineGameResult, 'onlineRole'>): void { this.send({ type: 'game_over', result }); }
+    public sendRematchVote(action: RematchAction): void { this.send({ type: 'rematch_vote', action }); }
 
     public leaveRoom(): void {
+        this.teardownP2p();
         this.send({ type: 'leave_room' });
         this.state.room = null;
         this.state.role = null;
         this.state.pendingJoin = null;
         this.emitState();
+    }
+
+    private teardownP2p(): void {
+        this.p2pSim.stop();
+        this.p2p.close(false);
+        this.p2pSessionKey = '';
+        this.activeTransport = 'server';
+    }
+
+    private syncP2pSession(room: RoomStatePayload, role: OnlineRole): void {
+        const hasGuest = Boolean(room.guestNickname);
+        const keepPhase = room.phase === 'paddle_select' || room.phase === 'playing' || room.phase === 'game_over';
+        if (!hasGuest || !keepPhase) { this.teardownP2p(); return; }
+        const key = `${room.code}:${room.guestNickname}`;
+        if (this.p2pSessionKey === key) return;
+        this.p2pSessionKey = key;
+        void this.p2p.start(role);
+    }
+
+    private handleP2pMessage(msg: P2pDataMessage): void {
+        if (msg.type === 'player_input') { this.p2pSim.setInput(2, msg.input); return; }
+        if (msg.type === 'pause_toggle') { this.p2pSim.togglePause(2, msg.paused); return; }
+        if (msg.type === 'game_snapshot' || msg.type === 'game_fx' || msg.type === 'pause_state') {
+            this.dispatchMessage(msg);
+        }
+    }
+
+    private dispatchMessage(msg: ServerMessage): void {
+        for (const listener of this.messageListeners) listener(msg);
     }
 
     private handleServerMessage(msg: ServerMessage): void {
@@ -355,6 +389,10 @@ export class OnlineClient {
                 this.rttMs = this.hasRttSample ? (this.rttMs * 0.7 + sample * 0.3) : sample;
                 this.hasRttSample = true;
             }
+            return;
+        }
+        if (msg.type === 'rtc_signal') {
+            void this.p2p.handleSignal(msg.signal);
             return;
         }
         switch (msg.type) {
@@ -367,14 +405,22 @@ export class OnlineClient {
                 this.state.role = msg.role;
                 this.state.pendingJoin = null;
                 this.state.lastError = null;
+                this.syncP2pSession(msg.room, msg.role);
                 this.emitState();
                 break;
+            case 'match_start':
+                this.activeTransport = msg.settings.transport ?? 'server';
+                if (this.activeTransport === 'p2p' && msg.settings.onlineRole === 'host') {
+                    this.p2pSim.start(msg.settings);
+                } else {
+                    this.p2pSim.stop();
+                }
+                break;
+            case 'game_over':
+                this.p2pSim.stop();
+                break;
             case 'join_pending':
-                this.state.pendingJoin = {
-                    code: msg.code,
-                    roomName: msg.roomName,
-                    hostNickname: msg.hostNickname,
-                };
+                this.state.pendingJoin = { code: msg.code, roomName: msg.roomName, hostNickname: msg.hostNickname };
                 this.state.lastError = null;
                 this.state.lastNotice = null;
                 this.emitState();
@@ -385,6 +431,7 @@ export class OnlineClient {
                 this.emitState();
                 break;
             case 'room_closed':
+                this.teardownP2p();
                 this.state.room = null;
                 this.state.role = null;
                 this.state.pendingJoin = null;
@@ -392,6 +439,7 @@ export class OnlineClient {
                 this.emitState();
                 break;
             case 'peer_disconnected':
+                this.teardownP2p();
                 this.state.lastNotice = `${msg.nickname} disconnected`;
                 this.emitState();
                 break;
@@ -403,10 +451,7 @@ export class OnlineClient {
             default:
                 break;
         }
-
-        for (const listener of this.messageListeners) {
-            listener(msg);
-        }
+        this.dispatchMessage(msg);
     }
 
     private emitState(): void {

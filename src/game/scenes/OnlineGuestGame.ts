@@ -78,6 +78,10 @@ export class OnlineGuestGame extends Scene
     private oppVy = 0;
     private oppSnapAt = 0;
     private lastOppRawY: number | null = null;
+    private lastSnapSeq = 0;
+    private netBadgeText?: Phaser.GameObjects.Text;
+    private netBadgeAccumMs = 0;
+    private lastNetBadge = '';
 
     constructor ()
     {
@@ -114,6 +118,10 @@ export class OnlineGuestGame extends Scene
         this.oppVy = 0;
         this.oppSnapAt = 0;
         this.lastOppRawY = null;
+        this.lastSnapSeq = 0;
+        this.netBadgeText = undefined;
+        this.netBadgeAccumMs = 0;
+        this.lastNetBadge = '';
     }
 
     create (): void
@@ -152,6 +160,10 @@ export class OnlineGuestGame extends Scene
             p1: this.hostNickname,
             p2: this.guestNickname,
         });
+        this.netBadgeText = this.add.text(GAME_WIDTH - 14, GAME_HEIGHT - 16, '', {
+            fontFamily: RETRO_FONT, fontSize: 8, color: '#64748b',
+        }).setOrigin(1, 0.5).setDepth(20);
+        this.refreshNetBadge();
         this.keys = createPlayerControls(this);
         this.guestInput = new GuestInputController(this.keys, this.localPlayer);
 
@@ -220,6 +232,8 @@ export class OnlineGuestGame extends Scene
         }
 
         this.guestInput.update(delta);
+        this.netBadgeAccumMs += delta;
+        if (this.netBadgeAccumMs >= 1000) { this.netBadgeAccumMs = 0; this.refreshNetBadge(); }
 
         const snap = this.latestSnap;
         if (this.localPlayer === 1)
@@ -361,6 +375,8 @@ export class OnlineGuestGame extends Scene
         switch (msg.type)
         {
             case 'game_snapshot': {
+                if (msg.snapshot.seq <= this.lastSnapSeq) break;
+                this.lastSnapSeq = msg.snapshot.seq;
                 const now = performance.now();
                 const oppRawY = this.localPlayer === 1 ? msg.snapshot.p2.y : msg.snapshot.p1.y;
                 const dtSec = this.oppSnapAt > 0 ? (now - this.oppSnapAt) / 1000 : 0;
@@ -434,6 +450,21 @@ export class OnlineGuestGame extends Scene
         playSfx(this, 'wall_bounce');
     }
 
+    private refreshNetBadge (): void
+    {
+        if (!this.netBadgeText) return;
+        const t = onlineClient.getActiveTransport();
+        const label = t === 'p2p'
+            ? (this.localPlayer === 1 ? 'P2P HOST' : `P2P ${Math.round(onlineClient.getRttMs())}MS`)
+            : `SRV ${Math.round(onlineClient.getRttMs())}MS`;
+        if (label !== this.lastNetBadge)
+        {
+            this.lastNetBadge = label;
+            this.netBadgeText.setText(label);
+            this.netBadgeText.setColor(t === 'p2p' ? '#4ade80' : '#94a3b8');
+        }
+    }
+
     private leaveRoomToMenu (): void
     {
         if (this.leaving) return;
@@ -453,6 +484,8 @@ export class OnlineGuestGame extends Scene
         this.countdownBg = undefined;
         this.disconnectOverlay?.destroy();
         this.disconnectOverlay = undefined;
+        this.netBadgeText?.destroy();
+        this.netBadgeText = undefined;
         this.auraP1?.destroy();
         this.auraP2?.destroy();
         this.fxPlayer?.destroy();

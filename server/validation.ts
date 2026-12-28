@@ -159,6 +159,31 @@ const fxEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('tezuka_pulse'), x: boundedCoord, y: boundedCoord }),
 ]);
 
+const matchResultSchema = z.object({
+    mode: z.literal('online'),
+    matchType: matchTypeSchema,
+    paddleSkinP1: paddleSkinSchema,
+    paddleSkinP2: paddleSkinSchema,
+    hostNickname: nicknameSchema,
+    guestNickname: nicknameSchema,
+    roomCode: roomCodeSchema,
+    player1Score: z.number().int().min(0).max(999),
+    player2Score: z.number().int().min(0).max(999),
+    winner: playerNum,
+    suddenDeath: z.boolean(),
+});
+
+const rtcSignalSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('offer'), sdp: z.string().min(1).max(16_000) }),
+    z.object({ kind: z.literal('answer'), sdp: z.string().min(1).max(16_000) }),
+    z.object({
+        kind: z.literal('ice'),
+        candidate: z.string().max(2048),
+        sdpMid: z.string().max(64).nullable().optional(),
+        sdpMLineIndex: z.number().int().min(0).max(16).nullable().optional(),
+    }),
+]);
+
 const clientMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('list_rooms') }),
     z.object({
@@ -187,22 +212,10 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('game_snapshot'), snapshot: snapshotSchema }),
     z.object({ type: z.literal('game_fx'), events: z.array(fxEventSchema).max(MAX_FX_EVENTS_PER_BATCH) }),
     z.object({ type: z.literal('pause_toggle'), paused: z.boolean() }),
-    z.object({
-        type: z.literal('game_over'),
-        result: z.object({
-            mode: z.literal('online'),
-            matchType: matchTypeSchema,
-            paddleSkinP1: paddleSkinSchema,
-            paddleSkinP2: paddleSkinSchema,
-            hostNickname: nicknameSchema,
-            guestNickname: nicknameSchema,
-            roomCode: roomCodeSchema,
-            player1Score: z.number().int().min(0).max(999),
-            player2Score: z.number().int().min(0).max(999),
-            winner: playerNum,
-            suddenDeath: z.boolean(),
-        }),
-    }),
+    z.object({ type: z.literal('game_over'), result: matchResultSchema }),
+    z.object({ type: z.literal('rtc_signal'), signal: rtcSignalSchema }),
+    z.object({ type: z.literal('rtc_ready'), ready: z.boolean() }),
+    z.object({ type: z.literal('p2p_game_over'), result: matchResultSchema }),
     z.object({ type: z.literal('rematch_vote'), action: z.enum(['rematch', 'change_paddles']) }),
     z.object({ type: z.literal('leave_room') }),
     z.object({ type: z.literal('ping') }),

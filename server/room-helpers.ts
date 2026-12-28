@@ -3,6 +3,7 @@ import {
     ROOM_CODE_LENGTH,
     type OnlineMatchType,
     type OnlinePaddleSkin,
+    type OnlineTransport,
     type PublicRoomSummary,
     type RoomPhase,
     type RoomStatePayload,
@@ -44,6 +45,9 @@ export interface RoomRecord {
     rematchP2: boolean;
     paused: boolean;
     pausedBy: string;
+    rtcReadyP1: boolean;
+    rtcReadyP2: boolean;
+    transport: OnlineTransport;
 }
 
 export function generateUniqueRoomCode(existingCodes: { has(code: string): boolean }): string {

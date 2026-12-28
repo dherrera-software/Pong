@@ -9,8 +9,8 @@ export const ROOM_NAME_MIN = 3;
 export const ROOM_NAME_MAX = 24;
 
 export const DEFAULT_WS_PORT = 3001;
-export const ONLINE_PROTOCOL_VERSION = 2;
-export const MAX_WS_PAYLOAD_BYTES = 16 * 1024;
+export const ONLINE_PROTOCOL_VERSION = 3;
+export const MAX_WS_PAYLOAD_BYTES = 32 * 1024;
 export const MAX_FX_EVENTS_PER_BATCH = 24;
 export const PADDLE_SKIN_COUNT = 14;
 
@@ -34,7 +34,13 @@ export type OnlinePaddleSkin =
 export type RoomVisibility = 'public' | 'private';
 export type RoomPhase = 'waiting' | 'pending_approval' | 'paddle_select' | 'playing' | 'game_over';
 export type OnlineRole = 'host' | 'guest';
+export type OnlineTransport = 'p2p' | 'server';
 export type RematchAction = 'rematch' | 'change_paddles';
+
+export type RtcSignalPayload =
+    | { kind: 'offer'; sdp: string }
+    | { kind: 'answer'; sdp: string }
+    | { kind: 'ice'; candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null };
 
 export interface PublicRoomSummary {
     code: string;
@@ -68,6 +74,7 @@ export interface OnlineMatchSettings {
     paddleSkinP1: OnlinePaddleSkin;
     paddleSkinP2: OnlinePaddleSkin;
     onlineRole: OnlineRole;
+    transport?: OnlineTransport;
     hostNickname: string;
     guestNickname: string;
     roomCode: string;
@@ -231,6 +238,9 @@ export type ClientMessage =
     | { type: 'game_over'; result: Omit<OnlineGameResult, 'onlineRole'> }
     | { type: 'rematch_vote'; action: RematchAction }
     | { type: 'leave_room' }
+    | { type: 'rtc_signal'; signal: RtcSignalPayload }
+    | { type: 'rtc_ready'; ready: boolean }
+    | { type: 'p2p_game_over'; result: Omit<OnlineGameResult, 'onlineRole'> }
     | { type: 'ping' };
 
 export type ServerMessage =
@@ -246,5 +256,6 @@ export type ServerMessage =
     | { type: 'pause_state'; state: PauseStatePayload }
     | { type: 'game_over'; result: OnlineGameResult }
     | { type: 'peer_disconnected'; nickname: string }
+    | { type: 'rtc_signal'; signal: RtcSignalPayload }
     | { type: 'error'; code: ErrorCode; message: string }
     | { type: 'pong' };

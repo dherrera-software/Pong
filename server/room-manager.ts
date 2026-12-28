@@ -8,6 +8,7 @@ import {
     type OnlineMatchType,
     type RematchAction,
     type RoomVisibility,
+    type RtcSignalPayload,
     type ServerMessage,
 } from '../shared/online-protocol';
 import {
@@ -84,6 +85,9 @@ export class RoomManager {
             rematchP2: false,
             paused: false,
             pausedBy: '',
+            rtcReadyP1: false,
+            rtcReadyP2: false,
+            transport: 'server',
         };
         this.rooms.set(code, room);
         this.peerToRoom.set(peer.id, code);
@@ -125,88 +129,52 @@ export class RoomManager {
     public cancelJoin(peer: PeerHandle, now: number = Date.now()): void {
         const code = this.peerToPendingRoom.get(peer.id);
         if (!code) return;
-
         this.peerToPendingRoom.delete(peer.id);
         const room = this.rooms.get(code);
         if (!room || room.pendingGuest?.peer.id !== peer.id) return;
-
         room.pendingGuest = null;
-        if (room.phase === 'pending_approval') {
-            room.phase = 'waiting';
-        }
+        if (room.phase === 'pending_approval') room.phase = 'waiting';
         room.lastActivityAt = now;
         this.emitRoomState(room);
-        if (room.visibility === 'public') {
-            this.broadcastRoomsList();
-        }
+        if (room.visibility === 'public') this.broadcastRoomsList();
     }
 
     public approveGuest(peer: PeerHandle, accept: boolean, now: number = Date.now()): void {
         const room = this.getRoomForPeer(peer);
-        if (!room) {
-            this.sendError(peer, 'NOT_IN_ROOM', 'Not in a room');
-            return;
-        }
-        if (room.host.peer.id !== peer.id) {
-            this.sendError(peer, 'NOT_HOST', 'Only the host can approve or reject players');
-            return;
-        }
-        if (room.phase !== 'pending_approval' || !room.pendingGuest) {
-            this.sendError(peer, 'INVALID_STATE', 'No pending join request');
-            return;
-        }
-
+        if (!room) { this.sendError(peer, 'NOT_IN_ROOM', 'Not in a room'); return; }
+        if (room.host.peer.id !== peer.id) { this.sendError(peer, 'NOT_HOST', 'Only the host can approve or reject players'); return; }
+        if (room.phase !== 'pending_approval' || !room.pendingGuest) { this.sendError(peer, 'INVALID_STATE', 'No pending join request'); return; }
         const challenger = room.pendingGuest;
         this.peerToPendingRoom.delete(challenger.peer.id);
         room.pendingGuest = null;
         room.lastActivityAt = now;
-
         if (!accept) {
             room.phase = 'waiting';
-            challenger.peer.send({
-                type: 'join_rejected',
-                code: room.code,
-                reason: 'Host declined your request',
-            });
+            challenger.peer.send({ type: 'join_rejected', code: room.code, reason: 'Host declined your request' });
             this.emitRoomState(room);
-            if (room.visibility === 'public') {
-                this.broadcastRoomsList();
-            }
+            if (room.visibility === 'public') this.broadcastRoomsList();
             return;
         }
-
         room.guest = challenger;
         room.phase = 'paddle_select';
-        room.p1SkinIndex = 1;
-        room.p2SkinIndex = 2;
-        room.p1Ready = false;
-        room.p2Ready = false;
-        room.rematchP1 = false;
-        room.rematchP2 = false;
-        room.paused = false;
-        room.pausedBy = '';
+        room.p1SkinIndex = 1; room.p2SkinIndex = 2;
+        room.p1Ready = false; room.p2Ready = false;
+        room.rematchP1 = false; room.rematchP2 = false;
+        room.paused = false; room.pausedBy = '';
+        room.rtcReadyP1 = false; room.rtcReadyP2 = false;
+        room.transport = 'server';
         this.peerToRoom.set(challenger.peer.id, room.code);
-
         this.emitRoomState(room);
-        if (room.visibility === 'public') {
-            this.broadcastRoomsList();
-        }
+        if (room.visibility === 'public') this.broadcastRoomsList();
     }
 
     public setPaddleCursor(peer: PeerHandle, skinIndex: number, now: number = Date.now()): void {
         const room = this.getRoomForPeer(peer);
         if (!room || room.phase !== 'paddle_select') return;
-
         const isHost = room.host.peer.id === peer.id;
-        if (isHost) {
-            if (room.p1Ready) return;
-            room.p1SkinIndex = skinIndex;
-        } else if (room.guest?.peer.id === peer.id) {
-            if (room.p2Ready) return;
-            room.p2SkinIndex = skinIndex;
-        } else {
-            return;
-        }
+        if (isHost) { if (room.p1Ready) return; room.p1SkinIndex = skinIndex; }
+        else if (room.guest?.peer.id === peer.id) { if (room.p2Ready) return; room.p2SkinIndex = skinIndex; }
+        else return;
         room.lastActivityAt = now;
         this.emitRoomState(room);
     }
@@ -214,27 +182,18 @@ export class RoomManager {
     public setPaddleReady(peer: PeerHandle, ready: boolean, now: number = Date.now()): void {
         const room = this.getRoomForPeer(peer);
         if (!room || room.phase !== 'paddle_select' || !room.guest) return;
-
         const isHost = room.host.peer.id === peer.id;
         if (!isHost && room.guest.peer.id !== peer.id) return;
-
-        if (ready && room.p1SkinIndex === room.p2SkinIndex) {
-            const otherReady = isHost ? room.p2Ready : room.p1Ready;
-            if (otherReady) {
-                this.sendError(peer, 'SAME_PADDLE', 'Cannot choose the same paddle style');
-                return;
-            }
+        if (ready && room.p1SkinIndex === room.p2SkinIndex && (isHost ? room.p2Ready : room.p1Ready)) {
+            this.sendError(peer, 'SAME_PADDLE', 'Cannot choose the same paddle style');
+            return;
         }
-
-        if (isHost) room.p1Ready = ready;
-        else room.p2Ready = ready;
+        if (isHost) room.p1Ready = ready; else room.p2Ready = ready;
         room.lastActivityAt = now;
-
         if (room.p1Ready && room.p2Ready && room.p1SkinIndex !== room.p2SkinIndex) {
             this.startMatch(room);
             return;
         }
-
         this.emitRoomState(room);
     }
 
@@ -280,7 +239,31 @@ export class RoomManager {
     }
 
     public handleGameOver(_peer: PeerHandle, _result: Omit<OnlineGameResult, 'onlineRole'>, _now: number = Date.now()): void {
-        // Ignorado: solo el servidor autoritativo decide y publica el resultado final.
+        // Ignorado: en modo servidor solo ServerMatchSim cierra; en P2P se usa p2p_game_over.
+    }
+
+    public relayRtcSignal(peer: PeerHandle, signal: RtcSignalPayload, now: number = Date.now()): void {
+        const room = this.getRoomForPeer(peer);
+        if (!room || !room.guest) return;
+        const target = room.host.peer.id === peer.id ? room.guest : (room.guest.peer.id === peer.id ? room.host : null);
+        if (!target) return;
+        room.lastActivityAt = now;
+        target.peer.send({ type: 'rtc_signal', signal });
+    }
+
+    public setRtcReady(peer: PeerHandle, ready: boolean, now: number = Date.now()): void {
+        const room = this.getRoomForPeer(peer);
+        if (!room || !room.guest) return;
+        if (room.host.peer.id === peer.id) room.rtcReadyP1 = ready;
+        else if (room.guest.peer.id === peer.id) room.rtcReadyP2 = ready;
+        else return;
+        room.lastActivityAt = now;
+    }
+
+    public handleP2pGameOver(peer: PeerHandle, result: Omit<OnlineGameResult, 'onlineRole'>, now: number = Date.now()): void {
+        const room = this.getRoomForPeer(peer);
+        if (!room || room.phase !== 'playing' || room.transport !== 'p2p' || room.host.peer.id !== peer.id) return;
+        this.finishAuthoritativeMatch(room.code, result, now);
     }
 
     public finishAuthoritativeMatch(code: string, result: Omit<OnlineGameResult, 'onlineRole'>, now: number = Date.now()): void {
@@ -364,6 +347,9 @@ export class RoomManager {
             room.rematchP2 = false;
             room.paused = false;
             room.pausedBy = '';
+            room.rtcReadyP1 = false;
+            room.rtcReadyP2 = false;
+            room.transport = 'server';
             room.lastActivityAt = now;
             room.host.peer.send({ type: 'peer_disconnected', nickname: guestNick });
             this.emitRoomState(room);
@@ -414,12 +400,15 @@ export class RoomManager {
         room.pausedBy = '';
         room.rematchP1 = false;
         room.rematchP2 = false;
+        const useP2p = room.rtcReadyP1 && room.rtcReadyP2;
+        room.transport = useP2p ? 'p2p' : 'server';
 
         const baseSettings: Omit<OnlineMatchSettings, 'onlineRole'> = {
             mode: 'online',
             matchType: room.matchType,
             paddleSkinP1: SKIN_LIST[room.p1SkinIndex] ?? 'white',
             paddleSkinP2: SKIN_LIST[room.p2SkinIndex] ?? 'cyan',
+            transport: room.transport,
             hostNickname: room.host.nickname,
             guestNickname: room.guest.nickname,
             roomCode: room.code,
@@ -428,13 +417,12 @@ export class RoomManager {
         room.host.peer.send({ type: 'match_start', settings: { ...baseSettings, onlineRole: 'host' } });
         room.guest.peer.send({ type: 'match_start', settings: { ...baseSettings, onlineRole: 'guest' } });
         this.emitRoomState(room);
-        if (room.visibility === 'public') {
-            this.broadcastRoomsList();
+        if (room.visibility === 'public') this.broadcastRoomsList();
+        if (!useP2p) {
+            this.simRunner.startForRoom(room, baseSettings.paddleSkinP1, baseSettings.paddleSkinP2, (result) => {
+                this.finishAuthoritativeMatch(room.code, result);
+            });
         }
-
-        this.simRunner.startForRoom(room, baseSettings.paddleSkinP1, baseSettings.paddleSkinP2, (result) => {
-            this.finishAuthoritativeMatch(room.code, result);
-        });
     }
 
     public shutdown(): void {

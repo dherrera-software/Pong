@@ -108,7 +108,7 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
             }
 
             const msg = parsed.data;
-            const isStream = msg.type === 'player_input' || msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx';
+            const isStream = msg.type === 'player_input' || msg.type === 'guest_input' || msg.type === 'game_snapshot' || msg.type === 'game_fx' || msg.type === 'rtc_signal';
 
             if (isStream) {
                 if (!allowRate(streamBucket, now, STREAM_WINDOW_MS, STREAM_MAX_PER_WINDOW)) return;
@@ -163,6 +163,15 @@ export function startOnlineServer(options: { host?: string; port?: number } = {}
                     break;
                 case 'game_over':
                     roomManager.handleGameOver(peer, msg.result, now);
+                    break;
+                case 'rtc_signal':
+                    roomManager.relayRtcSignal(peer, msg.signal, now);
+                    break;
+                case 'rtc_ready':
+                    roomManager.setRtcReady(peer, msg.ready, now);
+                    break;
+                case 'p2p_game_over':
+                    roomManager.handleP2pGameOver(peer, msg.result, now);
                     break;
                 case 'rematch_vote':
                     roomManager.handleRematchVote(peer, msg.action, now);

@@ -6,8 +6,7 @@ import type {
     OnlineMatchType,
     OnlinePaddleSkin,
 } from '../../shared/online-protocol';
-import { ABILITIES } from '../../src/game/config/abilities';
-import { BALL_BASE_SPEED, BALL_MAX_SPEED, BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH, MATCH_DURATION_MS, PADDLE_HEIGHT, PADDLE_MARGIN, PLAYER_MAX_SPEED, PLAYER_SPEED } from '../../src/game/config/gameplay';
+import { BALL_BASE_SPEED, BALL_MAX_SPEED, BALL_RADIUS, GAME_HEIGHT, GAME_WIDTH, PADDLE_MARGIN, PLAYER_SPEED } from '../../src/game/config/gameplay';
 import { TezukaZoneManager } from '../../src/game/logic/tezuka-zone';
 import { IceAbilitiesManager } from '../../src/game/logic/ice-abilities';
 import { RandomWhitePaddleManager, type WhitePaddleAbility } from '../../src/game/logic/random-white-paddle';
@@ -47,13 +46,13 @@ import { MatchController } from '../../src/game/scenes/game/match-controller';
 import type { GameScene } from '../../src/game/scenes/game/scene-api';
 import { HeadlessGameObject, HeadlessPhysicsWorld, HeadlessTime, HeadlessTweens } from './headless-objects';
 import { buildAuthoritativeSnapshot } from './snapshot-builder';
+import { updateSymmetricPaddles, type PlayerNetInput } from './sim-paddles';
 
 const SNAPSHOT_INTERVAL_MS = 16;
 const IDLE_SNAPSHOT_INTERVAL_MS = 120;
 
 export interface ServerMatchConfig { roomCode: string; matchType: OnlineMatchType; paddleSkinP1: OnlinePaddleSkin; paddleSkinP2: OnlinePaddleSkin; hostNickname: string; guestNickname: string; }
 export interface ServerMatchCallbacks { onSnapshot(snapshot: GameSnapshotPayload): void; onFx(events: GameFxEvent[]): void; onGameOver(result: Omit<OnlineGameResult, 'onlineRole'>): void; }
-interface PlayerNetInput { up: boolean; down: boolean; y?: number; receivedAt: number; }
 
 export class ServerMatchSim {
     public readonly mode = 'online' as const;
@@ -112,6 +111,8 @@ export class ServerMatchSim {
     public whiteHasHit = false;
     public whitePendingAbility: WhitePaddleAbility | null = null;
     public pinkWonderCastleActive = false;
+    public pinkIronPoleStrikeActive = false;
+    public pinkTemporalDifferenceHellActive = false;
 
     public readonly abilities: AbilityController;
     public readonly ice: IceController;
@@ -136,7 +137,9 @@ export class ServerMatchSim {
     public player2Score = 0;
     public elapsedMs = 0;
     public bounceCount = 0;
+    public speedLevel = 0;
     public currentBallSpeed = BALL_BASE_SPEED;
+    public lastTimerLabel = '';
     public isServing = true;
     public serveInFlight = false;
     public isPaused = false;
@@ -246,6 +249,11 @@ export class ServerMatchSim {
         this.tezukaZone.setEnabled(2, this.tezukaPlayer === 2);
         this.iceAbilities.setEnabled(this.icePlayer !== null);
 
+        const hasPink = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
+        this.pinkWonderCastleActive = hasPink;
+        this.pinkIronPoleStrikeActive = hasPink;
+        this.pinkTemporalDifferenceHellActive = hasPink;
+
         this.physics.add.collider(this.ball, this.leftPaddle, () => this.ballPhysics.handlePaddleHit(this.leftPaddle as unknown as Phaser.Physics.Arcade.Image, 1));
         this.physics.add.collider(this.ball, this.rightPaddle, () => this.ballPhysics.handlePaddleHit(this.rightPaddle as unknown as Phaser.Physics.Arcade.Image, -1));
         this.yellow.bindBall(this.ball as unknown as Phaser.Physics.Arcade.Image, (impactY?: number) => this.ballPhysics.handleSynchroHit(impactY));
@@ -307,7 +315,7 @@ export class ServerMatchSim {
             return;
         }
 
-        this.updateSymmetricPaddles(delta, now);
+        updateSymmetricPaddles(this, this.inputs, delta, now);
         this.physicsWorld.step(delta);
 
         this.tezuka.updatePaddleVisuals(delta);
@@ -328,63 +336,6 @@ export class ServerMatchSim {
         this.ballPhysics.checkForGoal();
 
         this.maybeSendSnapshot(delta);
-    }
-
-    private updateSymmetricPaddles(delta: number, now: number): void {
-        const tNow = this.time.now;
-        this.redAbilities.clearExpiredStun(tNow);
-        const timeProgress = this.isSuddenDeath ? 1 : Math.min(1, Math.max(0, this.elapsedMs / MATCH_DURATION_MS));
-        const baseRamp = 1 + ((PLAYER_MAX_SPEED / PLAYER_SPEED) - 1) * timeProgress;
-        const wonderBoost = this.isPinkWonderCastleBoostActive();
-        const frozenPlayer = this.iceAbilities.isFrozen() ? this.iceAbilities.getFrozenPlayer() : null;
-
-        for (const p of [1, 2] as const) {
-            const skin = p === 1 ? this.paddleSkinP1 : this.paddleSkinP2;
-            const oppBlue = p === 1 ? 2 : 1;
-            const paddle = p === 1 ? this.leftPaddle : this.rightPaddle;
-            const raw = this.inputs[p];
-            const invert = this.blue.shouldInvertOpponentControls() && this.blueAbilities.getBluePlayer() === oppBlue;
-            const up = invert ? raw.down : raw.up;
-            const down = invert ? raw.up : raw.down;
-            const blocked = frozenPlayer === p || this.redAbilities.isStunned(p, tNow);
-            const boost = baseRamp
-                * (wonderBoost && skin === 'pink' ? 1.3 : 1)
-                * (skin === 'red' && this.redAbilities.isEnabled() ? (1 + ABILITIES.RED.SPLIT_STEP_SPEED_BOOST) : 1)
-                * (this.grayAbilities.isGrayPlayer(p) ? (1 + ABILITIES.GRAY.PADDLE_SPEED_BOOST) : 1)
-                * (skin === 'gold' && this.entakuAbilities.isEntakuPlayer(p) ? (1 + ABILITIES.GOLD.PADDLE_SPEED_BOOST_STAR_BIBLE) : 1)
-                * (this.darkGreenAbilities.isDarkGreenPlayer(p) ? (1 + ABILITIES.DARK_GREEN.PADDLE_SPEED_BOOST) : 1)
-                * (this.blueAbilities.isBluePlayer(p) ? (1 + ABILITIES.BLUE.PADDLE_SPEED_BOOST) : 1)
-                * this.blackAbilities.getKaWeakenMultiplier(p, tNow)
-                * this.ballPhysics.getHadoukyuPaddleSpeedMultiplier(p)
-                * this.redAbilities.getOpponentSlowMultiplier(p);
-            const speed = blocked ? 0 : Math.min(PLAYER_MAX_SPEED, PLAYER_SPEED * boost);
-            if (p === 1) this.currentP1Speed = speed;
-            else this.currentP2Speed = speed;
-
-            const dir = blocked ? 0 : (Number(down) - Number(up));
-            paddle.body!.setVelocityY(dir * speed);
-
-            if (!blocked && typeof raw.y === 'number' && Number.isFinite(raw.y)) {
-                const ageMs = now - raw.receivedAt;
-                const halfH = PADDLE_HEIGHT / 2;
-                const targetY = Math.max(halfH, Math.min(GAME_HEIGHT - halfH, raw.y));
-                const diff = targetY - paddle.y;
-                if (dir !== 0) {
-                    if (ageMs > 120 || Math.abs(diff) <= 0.5) raw.y = undefined;
-                    else if (Math.sign(diff) === dir || Math.abs(diff) > 36) {
-                        const maxStep = Math.min(95, Math.max(48, speed * (delta / 1000) * 2.5));
-                        paddle.setY(paddle.y + Math.max(-maxStep, Math.min(maxStep, diff)));
-                        if (Math.abs(diff) <= maxStep) raw.y = undefined;
-                    }
-                } else if (ageMs > 250 || Math.abs(diff) <= 0.5) {
-                    raw.y = undefined;
-                } else {
-                    const maxStep = Math.min(95, Math.max(48, speed * (delta / 1000) * 2.5));
-                    paddle.setY(paddle.y + Math.max(-maxStep, Math.min(maxStep, diff)));
-                    if (Math.abs(diff) <= maxStep) raw.y = undefined;
-                }
-            }
-        }
     }
 
     private triggerRaiTeleport(player: 1 | 2): void {
@@ -447,6 +398,12 @@ export class ServerMatchSim {
         if (this.fxQueue.length > 0) this.cb.onFx(this.fxQueue.splice(0, 24));
     }
 
+    public getPinkWonderCastleActive(): boolean { return this.pinkWonderCastleActive; }
+    public setPinkWonderCastleActive(v: boolean): void { this.pinkWonderCastleActive = v; }
+    public getPinkIronPoleStrikeActive(): boolean { return this.pinkIronPoleStrikeActive; }
+    public setPinkIronPoleStrikeActive(v: boolean): void { this.pinkIronPoleStrikeActive = v; }
+    public getPinkTemporalDifferenceHellActive(): boolean { return this.pinkTemporalDifferenceHellActive; }
+    public setPinkTemporalDifferenceHellActive(v: boolean): void { this.pinkTemporalDifferenceHellActive = v; }
     public isPinkWonderCastleBoostActive(): boolean {
         const pinkActive = this.paddleSkinP1 === 'pink' || this.paddleSkinP2 === 'pink';
         return pinkActive && this.pinkWonderCastleActive && !this.ballPhysics.isOpponentWallBounceActive();

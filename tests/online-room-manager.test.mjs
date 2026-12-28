@@ -99,12 +99,53 @@ test('RoomManager enforces host approval, ROOM_BUSY, rejection, and paddle confl
     rm.setPaddleReady(guest2, true);
     assert.equal(guest2.last('error').code, 'SAME_PADDLE');
 
-    // Distinct paddles start match
+    // Distinct paddles start match -> missing rtc_ready automatically falls back to 'server'
     rm.setPaddleCursor(guest2, 4);
     rm.setPaddleReady(guest2, true);
     assert.equal(host.last('match_start').settings.onlineRole, 'host');
+    assert.equal(host.last('match_start').settings.transport, 'server');
     assert.equal(guest2.last('match_start').settings.onlineRole, 'guest');
+    assert.equal(guest2.last('match_start').settings.transport, 'server');
     assert.equal(host.last('match_start').settings.guestNickname, 'Rival2');
+    rm.shutdown();
+});
+
+test('RoomManager relays rtc_signal, selects P2P when both ready, and restricts p2p_game_over to host in P2P mode', () => {
+    const rm = new RoomManager();
+    const host = createFakePeer('h_p2p');
+    const guest = createFakePeer('g_p2p');
+    rm.registerPeer(host);
+    rm.registerPeer(guest);
+
+    rm.createRoom(host, { nickname: 'H', roomName: 'P2P Arena', visibility: 'private', matchType: 'classic', protocolVersion: ONLINE_PROTOCOL_VERSION });
+    const code = host.last('room_state').room.code;
+    rm.requestJoin(guest, { nickname: 'G', code, protocolVersion: ONLINE_PROTOCOL_VERSION });
+    rm.approveGuest(host, true);
+
+    rm.relayRtcSignal(host, { kind: 'offer', sdp: 'v=0 offer' });
+    assert.equal(guest.last('rtc_signal').signal.kind, 'offer');
+    rm.relayRtcSignal(guest, { kind: 'answer', sdp: 'v=0 answer' });
+    assert.equal(host.last('rtc_signal').signal.kind, 'answer');
+
+    rm.setRtcReady(host, true);
+    rm.setRtcReady(guest, true);
+    rm.setPaddleReady(host, true);
+    rm.setPaddleReady(guest, true);
+    assert.equal(host.last('match_start').settings.transport, 'p2p');
+    assert.equal(guest.last('match_start').settings.transport, 'p2p');
+
+    const res = {
+        mode: 'online', matchType: 'classic', paddleSkinP1: 'brown', paddleSkinP2: 'yellow',
+        hostNickname: 'H', guestNickname: 'G', roomCode: code,
+        player1Score: 3, player2Score: 1, winner: 1, suddenDeath: false,
+    };
+    // Guest cannot close P2P match
+    rm.handleP2pGameOver(guest, res);
+    assert.equal(host.last('game_over'), null);
+    // Host closes P2P match -> both receive game_over with role
+    rm.handleP2pGameOver(host, res);
+    assert.equal(host.last('game_over').result.onlineRole, 'host');
+    assert.equal(guest.last('game_over').result.onlineRole, 'guest');
     rm.shutdown();
 });
 

@@ -1,5 +1,27 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Opción 3 — Híbrido WebRTC P2P directo + Fallback automático a servidor + Fix `ServerMatchSim` (2026-12-28)
+
+- **Bugs reales de `ServerMatchSim` corregidos (auditoría completa de `GameScene`):**
+  - Faltaban 7 miembros usados por controladores (`speedLevel`, `lastTimerLabel`, `pinkIronPoleStrikeActive`, `pinkTemporalDifferenceHellActive` y los 6 getters/setters de habilidades rosas); añadido en `server/sim/server-match-sim.ts` (`456` líneas) tras extraer `updateSymmetricPaddles` a `server/sim/sim-paddles.ts` (`82` líneas).
+  - `src/game/online/guest-ball.ts`: corregido falso `hardSnap` (`vxFlipped` ahora compara contra la velocidad predicha actual `this.vx` en lugar de `lastVxSign` obsoleto).
+- **Señalización WebRTC P2P y Fallback (`ONLINE_PROTOCOL_VERSION = 3`):**
+  - `shared/online-protocol.ts`, `server/validation.ts`, `server/room-helpers.ts`, `server/room-manager.ts` (`464` líneas), `server/index.ts`, `server/cf-worker/worker.ts` (desplegado como versión **`35713ebb-ac98-4671-9947-1d707a2ee2b4`**, `204.74 KiB` gzip):
+    - Nuevos mensajes `rtc_signal` (offer/answer/ICE en bucket stream), `rtc_ready` y `p2p_game_over` (solo aceptado del Host cuando `transport === 'p2p'`; `game_over` clásico sigue bloqueado).
+    - `startMatch()` elige `transport: 'p2p'` si ambos pares completan WebRTC (sin arrancar `ServerMatchSim` en Cloudflare) o cae automáticamente a `transport: 'server'`.
+- **Transporte P2P cliente (`src/game/online/` + `OnlineGuestGame.ts`):**
+  - `src/game/online/p2p-transport.ts` (`296` líneas): doble `RTCDataChannel` (`pong-state` UDP no ordenado `maxRetransmits: 0` para `60 Hz` e inputs; `pong-events` ordenado para FX/pausa/RTT), cola de ICE candidatos y degradación limpia si falta `RTCPeerConnection` o falla ICE.
+  - `src/game/online/p2p-host-sim.ts` (`150` líneas): ejecuta `ServerMatchSim` en el navegador del Host usando `public/online-ticker.js` (`16 ms`, inmune a pestañas en segundo plano).
+  - `src/game/online/client.ts` (`477` líneas): negocia P2P al entrar en `paddle_select` y lo mantiene vivo durante revanchas (`game_over → rematch`), enrutando inputs/pausa por P2P o WS según `activeTransport`.
+  - `src/game/scenes/OnlineGuestGame.ts` (`499` líneas): descarta snapshots UDP fuera de orden (`seq <= lastSnapSeq`) y añade badge discreto (`P2P HOST` / `P2P XXms` / `SRV XXms`).
+- **Verificación:**
+  - `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅.
+  - `tests/online-room-manager.test.mjs`: **6/6** ✅ · Playwright offline (`match-modes`, `security-csp`): **2/2** ✅.
+  - Stress test multipunto de las **14 paletas** (`test-all-skins-multipoint.mts`): **7/7 enfrentamientos con ≥ 2 puntos, 0 crashes, 0 NaN** ✅.
+  - E2E real 2 navegadores (`verify-online-p2p.mts`):
+    - **WebRTC P2P + Revancha:** `4/4` `match_start` con `transport: 'p2p'`, **`wsGameplayCount: 0`**, **`srvSnaps: { p1: 0, p2: 0 }`**, `0` errores JS/WS/CSP ✅.
+    - **Fallback automático a servidor:** sin `RTCPeerConnection` en invitado → `transport: 'server'`, `srvSnaps: { p1: 183, p2: 182 }`, `0` errores ✅.
+
 ## Opción 1 — Optimización Online (60 Hz, cero thrash HUD/GPU, predicción de rebote, `sam`) (2026-12-28)
 
 - **Cambios aplicados:**

@@ -27,7 +27,6 @@ export class GuestBallInterpolator {
     private targetY = GAME_HEIGHT / 2;
     private errX = 0;
     private errY = 0;
-    private lastVxSign = 0;
     private initialized = false;
 
     private isLinearFlight(snap: GameSnapshotPayload): boolean {
@@ -124,7 +123,8 @@ export class GuestBallInterpolator {
             nextVy = projected.vy;
         }
 
-        const vxFlipped = this.lastVxSign !== 0 && vxSign !== 0 && vxSign !== this.lastVxSign;
+        const predVxSign = Math.sign(this.vx);
+        const vxMismatch = predVxSign !== 0 && vxSign !== 0 && vxSign !== predVxSign;
         const dist = Math.hypot(nextX - ball.x, nextY - ball.y);
         const hardSnap = !this.initialized
             || Boolean(snap.ball.snap)
@@ -132,13 +132,12 @@ export class GuestBallInterpolator {
             || snap.countdown.active
             || snap.paused
             || dist > 160
-            || (vxFlipped && dist > 90);
+            || (vxMismatch && dist > 90);
 
         this.vx = nextVx;
         this.vy = nextVy;
         this.targetX = nextX;
         this.targetY = nextY;
-        this.lastVxSign = vxSign;
         this.initialized = true;
 
         if (hardSnap) {

@@ -48,7 +48,8 @@ import type { GameScene } from '../../src/game/scenes/game/scene-api';
 import { HeadlessGameObject, HeadlessPhysicsWorld, HeadlessTime, HeadlessTweens } from './headless-objects';
 import { buildAuthoritativeSnapshot } from './snapshot-builder';
 
-const SNAPSHOT_INTERVAL_MS = 33;
+const SNAPSHOT_INTERVAL_MS = 16;
+const IDLE_SNAPSHOT_INTERVAL_MS = 120;
 
 export interface ServerMatchConfig { roomCode: string; matchType: OnlineMatchType; paddleSkinP1: OnlinePaddleSkin; paddleSkinP2: OnlinePaddleSkin; hostNickname: string; guestNickname: string; }
 export interface ServerMatchCallbacks { onSnapshot(snapshot: GameSnapshotPayload): void; onFx(events: GameFxEvent[]): void; onGameOver(result: Omit<OnlineGameResult, 'onlineRole'>): void; }
@@ -85,7 +86,7 @@ export class ServerMatchSim {
     public readonly sound = { play: (key: string) => this.queueSfx(key) };
 
     public readonly hud = { scoreP1: new HeadlessGameObject(), scoreP2: new HeadlessGameObject(), timer: new HeadlessGameObject(), status: new HeadlessGameObject() };
-    public readonly sparkEmitter = { tint: 0xffffff, setPosition() { return this; }, set particleTint(v: number) { this.tint = v; }, get particleTint() { return this.tint; }, explode: () => {} };
+    public readonly ballTrail = { update() {}, reset() {}, destroy() {} }; public readonly sparkEmitter = { tint: 0xffffff, setPosition() { return this; }, set particleTint(v: number) { this.tint = v; }, get particleTint() { return this.tint; }, explode: () => {} };
 
     public readonly tezukaZone: TezukaZoneManager;
     public readonly tezukaCyclone: TezukaCycloneEffect;
@@ -363,13 +364,24 @@ export class ServerMatchSim {
             const dir = blocked ? 0 : (Number(down) - Number(up));
             paddle.body!.setVelocityY(dir * speed);
 
-            if (!blocked && typeof raw.y === 'number' && Number.isFinite(raw.y) && now - raw.receivedAt <= 250) {
+            if (!blocked && typeof raw.y === 'number' && Number.isFinite(raw.y)) {
+                const ageMs = now - raw.receivedAt;
                 const halfH = PADDLE_HEIGHT / 2;
                 const targetY = Math.max(halfH, Math.min(GAME_HEIGHT - halfH, raw.y));
                 const diff = targetY - paddle.y;
-                if (Math.abs(diff) > 0.5) {
+                if (dir !== 0) {
+                    if (ageMs > 120 || Math.abs(diff) <= 0.5) raw.y = undefined;
+                    else if (Math.sign(diff) === dir || Math.abs(diff) > 36) {
+                        const maxStep = Math.min(95, Math.max(48, speed * (delta / 1000) * 2.5));
+                        paddle.setY(paddle.y + Math.max(-maxStep, Math.min(maxStep, diff)));
+                        if (Math.abs(diff) <= maxStep) raw.y = undefined;
+                    }
+                } else if (ageMs > 250 || Math.abs(diff) <= 0.5) {
+                    raw.y = undefined;
+                } else {
                     const maxStep = Math.min(95, Math.max(48, speed * (delta / 1000) * 2.5));
                     paddle.setY(paddle.y + Math.max(-maxStep, Math.min(maxStep, diff)));
+                    if (Math.abs(diff) <= maxStep) raw.y = undefined;
                 }
             }
         }
@@ -417,8 +429,9 @@ export class ServerMatchSim {
         const cdKey = `${this.isCountdown ? 1 : 0}:${this.countdownText?.text ?? ''}`;
         const velKey = `${Math.sign(body.velocity.x)}:${Math.sign(body.velocity.y)}:${this.isServing ? 1 : 0}`;
         const urgent = scoreKey !== this.lastScoreKey || cdKey !== this.lastCountdownKey || velKey !== this.lastVelKey;
+        const interval = (this.isPaused || this.isCountdown) ? IDLE_SNAPSHOT_INTERVAL_MS : SNAPSHOT_INTERVAL_MS;
         this.snapshotAccumMs += delta;
-        if (urgent || this.snapshotAccumMs >= SNAPSHOT_INTERVAL_MS) {
+        if (urgent || this.snapshotAccumMs >= interval - 2) {
             this.snapshotAccumMs = 0;
             this.lastScoreKey = scoreKey;
             this.lastCountdownKey = cdKey;

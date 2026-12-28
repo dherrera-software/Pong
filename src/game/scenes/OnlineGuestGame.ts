@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { playMusic, playSfx, setAudioSuppressed } from '../audio/sound';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, RETRO_FONT } from '../config/gameplay';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PADDLE_HEIGHT, RETRO_FONT } from '../config/gameplay';
 import { PaddleKiAura } from '../effects/paddle-aura';
 import { BallTrail } from '../effects/ball-trail';
 import { createCourtObjects } from '../logic/court';
@@ -65,6 +65,19 @@ export class OnlineGuestGame extends Scene
     private disconnected = false;
     private invertVisual = false;
     private unsubscribeMsg: (() => void) | null = null;
+    private lastScoreP1 = -1;
+    private lastScoreP2 = -1;
+    private lastTimerLabel = '';
+    private lastSuddenDeath: boolean | null = null;
+    private lastStatusText = '';
+    private lastStatusColor = '';
+    private lastBallTint = -1;
+    private lastP1Tint = -1;
+    private lastP2Tint = -1;
+    private oppTargetY = GAME_HEIGHT / 2;
+    private oppVy = 0;
+    private oppSnapAt = 0;
+    private lastOppRawY: number | null = null;
 
     constructor ()
     {
@@ -88,6 +101,19 @@ export class OnlineGuestGame extends Scene
         this.countdownBg = undefined;
         this.countdownText = undefined;
         this.disconnectOverlay = undefined;
+        this.lastScoreP1 = -1;
+        this.lastScoreP2 = -1;
+        this.lastTimerLabel = '';
+        this.lastSuddenDeath = null;
+        this.lastStatusText = '';
+        this.lastStatusColor = '';
+        this.lastBallTint = -1;
+        this.lastP1Tint = -1;
+        this.lastP2Tint = -1;
+        this.oppTargetY = GAME_HEIGHT / 2;
+        this.oppVy = 0;
+        this.oppSnapAt = 0;
+        this.lastOppRawY = null;
     }
 
     create (): void
@@ -210,39 +236,47 @@ export class OnlineGuestGame extends Scene
             return;
         }
 
-        this.ballInterp.step(this.ball, delta, snap);
+        this.ballInterp.step(this.ball, delta, snap, this.leftPaddle.y, this.rightPaddle.y);
 
         this.ball.setVisible(snap.ball.visible);
         this.ball.setAlpha(snap.ball.alpha);
-        if (snap.ball.tint !== 0xffffff) this.ball.setTint(snap.ball.tint);
-        else this.ball.clearTint();
+        if (snap.ball.tint !== this.lastBallTint) {
+            this.lastBallTint = snap.ball.tint;
+            if (snap.ball.tint !== 0xffffff) this.ball.setTint(snap.ball.tint); else this.ball.clearTint();
+        }
 
         this.leftPaddle.setX(snap.p1.x);
         this.rightPaddle.setX(snap.p2.x);
-        if (this.localPlayer === 1)
-        {
-            this.rightPaddle.setY(this.rightPaddle.y + (snap.p2.y - this.rightPaddle.y) * Math.min(1, delta / 18));
-        }
-        else
-        {
-            this.leftPaddle.setY(this.leftPaddle.y + (snap.p1.y - this.leftPaddle.y) * Math.min(1, delta / 18));
-        }
+        const oppPaddle = this.localPlayer === 1 ? this.rightPaddle : this.leftPaddle;
+        const canLeadOpp = !snap.paused && !snap.countdown.active && !snap.isServing;
+        const leadSec = canLeadOpp ? Math.max(0, Math.min(0.035, (performance.now() - this.oppSnapAt) / 1000)) : 0;
+        const halfH = PADDLE_HEIGHT / 2;
+        const desiredOppY = Math.max(halfH, Math.min(GAME_HEIGHT - halfH, this.oppTargetY + this.oppVy * leadSec));
+        oppPaddle.setY(oppPaddle.y + (desiredOppY - oppPaddle.y) * (1 - Math.exp(-delta / 32)));
 
-        if (snap.p1.tint !== 0xffffff) this.leftPaddle.setTint(snap.p1.tint);
-        else this.leftPaddle.clearTint();
-        if (snap.p2.tint !== 0xffffff) this.rightPaddle.setTint(snap.p2.tint);
-        else this.rightPaddle.clearTint();
+        if (snap.p1.tint !== this.lastP1Tint) {
+            this.lastP1Tint = snap.p1.tint;
+            if (snap.p1.tint !== 0xffffff) this.leftPaddle.setTint(snap.p1.tint); else this.leftPaddle.clearTint();
+        }
+        if (snap.p2.tint !== this.lastP2Tint) {
+            this.lastP2Tint = snap.p2.tint;
+            if (snap.p2.tint !== 0xffffff) this.rightPaddle.setTint(snap.p2.tint); else this.rightPaddle.clearTint();
+        }
 
         this.auraP1.update(this.leftPaddle, true, snap.p1.hitFlash > 0, delta);
         this.auraP2.update(this.rightPaddle, true, snap.p2.hitFlash > 0, delta);
 
-        this.hud.scoreP1.setText(String(snap.scoreP1));
-        this.hud.scoreP2.setText(String(snap.scoreP2));
-        this.hud.timer.setText(snap.timerLabel);
-        this.hud.timer.setFontSize(snap.suddenDeath ? 14 : 20);
-        this.hud.timer.setColor(snap.suddenDeath ? '#ff4d00' : '#ffffff');
-        this.hud.status.setText(snap.statusText);
-        this.hud.status.setColor(snap.statusColor || '#888888');
+        if (snap.scoreP1 !== this.lastScoreP1) { this.lastScoreP1 = snap.scoreP1; this.hud.scoreP1.setText(String(snap.scoreP1)); }
+        if (snap.scoreP2 !== this.lastScoreP2) { this.lastScoreP2 = snap.scoreP2; this.hud.scoreP2.setText(String(snap.scoreP2)); }
+        if (snap.timerLabel !== this.lastTimerLabel) { this.lastTimerLabel = snap.timerLabel; this.hud.timer.setText(snap.timerLabel); }
+        if (snap.suddenDeath !== this.lastSuddenDeath) {
+            this.lastSuddenDeath = snap.suddenDeath;
+            this.hud.timer.setFontSize(snap.suddenDeath ? 14 : 20);
+            this.hud.timer.setColor(snap.suddenDeath ? '#ff4d00' : '#ffffff');
+        }
+        if (snap.statusText !== this.lastStatusText) { this.lastStatusText = snap.statusText; this.hud.status.setText(snap.statusText); }
+        const nextStatusColor = snap.statusColor || '#888888';
+        if (nextStatusColor !== this.lastStatusColor) { this.lastStatusColor = nextStatusColor; this.hud.status.setColor(nextStatusColor); }
 
         this.syncCountdown(snap.countdown.active, snap.countdown.label);
 
@@ -326,10 +360,20 @@ export class OnlineGuestGame extends Scene
     {
         switch (msg.type)
         {
-            case 'game_snapshot':
+            case 'game_snapshot': {
+                const now = performance.now();
+                const oppRawY = this.localPlayer === 1 ? msg.snapshot.p2.y : msg.snapshot.p1.y;
+                const dtSec = this.oppSnapAt > 0 ? (now - this.oppSnapAt) / 1000 : 0;
+                this.oppVy = (this.lastOppRawY !== null && dtSec >= 0.008 && dtSec <= 0.2)
+                    ? Math.max(-750, Math.min(750, (oppRawY - this.lastOppRawY) / dtSec))
+                    : 0;
+                this.lastOppRawY = oppRawY;
+                this.oppTargetY = oppRawY;
+                this.oppSnapAt = now;
                 this.latestSnap = msg.snapshot;
-                this.ballInterp.onSnapshot(msg.snapshot, onlineClient.getRttMs(), this.ball);
+                this.ballInterp.onSnapshot(msg.snapshot, onlineClient.getRttMs(), this.ball, this.leftPaddle.y, this.rightPaddle.y);
                 break;
+            }
             case 'game_fx':
                 for (const ev of msg.events)
                 {

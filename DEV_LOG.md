@@ -1,5 +1,23 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Opción 1 — Optimización Online (60 Hz, cero thrash HUD/GPU, predicción de rebote, `sam`) (2026-12-28)
+
+- **Cambios aplicados:**
+  - `server/cf-worker/worker.ts`: migrado Durable Object a `global-lobby-sam-v2` con `{ locationHint: 'sam' }` (desplegado en Cloudflare como versión **`0481e97f-0139-4810-b887-25e7c1b28031`**, `204.20 KiB` gzip).
+  - `server/sim/server-match-sim.ts` (`499` líneas):
+    - Corregido `SNAPSHOT_INTERVAL_MS` de `33` (`48 ms` reales / `20.8 Hz`) a `16` (`60 Hz` en juego activo; `120 ms` en pausa/countdown).
+    - Corregida micro-vibración en `updateSymmetricPaddles` (`raw.y` se consume al aplicarse y no empuja hacia atrás contra la dirección actual salvo desfase `> 36 px`).
+    - Añadido stub `ballTrail` (el E2E detectó un crash real cuando `BrownController` ocultaba la pelota en su saque online).
+  - `src/game/online/guest-ball.ts`: predicción visual de rebote contra paletas alineadas (elimina el pegado + teletransporte), suavizado independiente del framerate para habilidades curvas (`Habu`, `Entaku`, `Zero Shiki`) y reconciliación exponencial (`1 - Math.exp(-deltaMs / 55)`).
+  - `src/game/scenes/OnlineGuestGame.ts` (`466` líneas): caché de valores HUD y tintes para evitar `gl.texImage2D` por frame; interpolación continua y lead `<= 35 ms` en paleta rival.
+  - `src/game/online/guest-fx.ts`: evita `crystals.map(...)` vacío por frame, evita `setTexture` redundante en Synchro y usa `zeroDirty` para `zeroGraphics.clear()`.
+  - `src/game/online/bg-ticker.ts` (`31` líneas): eliminado el loop Web Worker de `16 ms` innecesario en modo servidor autoritativo (mantiene `pauseOnBlur = false` en sala y `resetDelta()` al volver a la pestaña).
+- **Métricas en vivo (`wss://pong-online-server.dherrera200106.workers.dev`):**
+  - Cadencia de snapshots en juego activo: **`48 ms` (`20.8 Hz`) → `16 ms` p50 / `18 ms` p90 / `23 ms` máx (`60 Hz`, `0` > `35 ms`)**.
+  - `activeSimSpeedRatio`: **`0.986×`** · `activeSnapsH: 79 === activeSnapsG: 79`.
+  - RTT (`EZE`): **`188–200 ms` (p50 `190 ms`)** — Cloudflare `locationHint: 'sam'` es best-effort y mantuvo la colocación remota en `~190 ms` (si tras probar se busca `< 30 ms`, el siguiente paso es la **Opción 3: WebRTC P2P** con fallback a este servidor).
+- **Verificación:** `tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · `online-room-manager.test.mjs` **5/5** ✅ · Playwright offline (`match-modes`, `security-csp`) **2/2** ✅ · E2E `Match 1 → Pausa → GameOver → REMATCH → Match 2` (`171`/`169` snaps, `1-0`, `0` errores JS/WS) ✅.
+
 ## Fix split-brain Online en revancha, clientes cacheados y `game_over` autoritativo (2026-12-28)
 
 - **Causas raíz encontradas:**

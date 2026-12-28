@@ -7,7 +7,7 @@ const CONTROL_MAX_PER_WINDOW = 25;
 const STREAM_WINDOW_MS = 1_000;
 const STREAM_MAX_PER_WINDOW = 160;
 const PRUNE_INTERVAL_MS = 60_000;
-const LOBBY_OBJECT_NAME = 'global-lobby-v1';
+const LOBBY_OBJECT_NAME = 'global-lobby-sam-v2';
 
 interface RateBucket {
     windowStart: number;
@@ -28,7 +28,7 @@ interface DurableObjectStubLike {
 
 interface DurableObjectNamespaceLike {
     idFromName(name: string): unknown;
-    get(id: unknown): DurableObjectStubLike;
+    get(id: unknown, options?: { locationHint?: string }): DurableObjectStubLike;
 }
 
 export interface Env {
@@ -224,7 +224,7 @@ export default {
 
         if (request.method === 'GET' && upgrade.toLowerCase() === 'websocket') {
             const id = env.LOBBY_HUB.idFromName(LOBBY_OBJECT_NAME);
-            return env.LOBBY_HUB.get(id).fetch(request);
+            return env.LOBBY_HUB.get(id, { locationHint: 'sam' }).fetch(request);
         }
 
         if (request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/')) {

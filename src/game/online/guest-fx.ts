@@ -19,6 +19,7 @@ import { emitSparks } from '../particles';
 const EYE_TEX_KEY = 'guest-yips-eye-blink';
 const EYE_W = 400;
 const EYE_H = 300;
+const EMPTY_CRYSTALS: Array<{ x: number; y: number; rotation: number; pulse: number }> = [];
 
 /**
  * Reproductor de efectos visuales y SFX en el cliente Invitado.
@@ -47,6 +48,7 @@ export class GuestFxPlayer
     private readonly synchroAura: PaddleKiAura;
     private readonly synchroImg: Phaser.GameObjects.Image;
     private readonly zeroGraphics: Phaser.GameObjects.Graphics;
+    private zeroDirty = false;
     private crystalPulse = 0;
 
     private eyeTex?: Phaser.Textures.CanvasTexture;
@@ -90,12 +92,14 @@ export class GuestFxPlayer
         setAudioSuppressed(snap.flags.audioSuppressed);
 
         this.crystalPulse += delta * 0.004;
-        const crystalList = snap.crystals.map((c, idx) => ({
-            x: c.x,
-            y: c.y,
-            rotation: 0,
-            pulse: this.crystalPulse + idx * 0.8,
-        }));
+        const crystalList = snap.crystals.length === 0
+            ? EMPTY_CRYSTALS
+            : snap.crystals.map((c, idx) => ({
+                x: c.x,
+                y: c.y,
+                rotation: 0,
+                pulse: this.crystalPulse + idx * 0.8,
+            }));
         this.worldOfIce.renderCrystals(crystalList, delta);
         this.worldOfIce.updateShatter(delta);
 
@@ -116,7 +120,8 @@ export class GuestFxPlayer
 
         if (snap.synchro?.active)
         {
-            this.synchroImg.setTexture(snap.synchro.owner === 1 ? 'neon-paddle-p1' : 'neon-paddle-p2');
+            const nextKey = snap.synchro.owner === 1 ? 'neon-paddle-p1' : 'neon-paddle-p2';
+            if (this.synchroImg.texture.key !== nextKey) this.synchroImg.setTexture(nextKey);
             this.synchroImg.setPosition(snap.synchro.x, snap.synchro.y).setVisible(true);
             this.synchroAura.update(this.synchroImg as unknown as Phaser.Physics.Arcade.Image, true, false, delta);
         }
@@ -156,15 +161,21 @@ export class GuestFxPlayer
             this.entakuPhase = 'idle';
         }
 
-        this.zeroGraphics.clear();
         if (snap.flags.zeroShikiActive)
         {
+            this.zeroGraphics.clear();
+            this.zeroDirty = true;
             this.zeroGraphics.fillStyle(0x34d399, 0.28);
             this.zeroGraphics.fillCircle(this.ball.x, this.ball.y, 18);
             this.zeroGraphics.lineStyle(2, 0x34d399, 0.85);
             this.zeroGraphics.strokeCircle(this.ball.x, this.ball.y, 13);
             this.zeroGraphics.fillStyle(0xeafff5, 0.65);
             this.zeroGraphics.fillCircle(this.ball.x, this.ball.y, 7);
+        }
+        else if (this.zeroDirty)
+        {
+            this.zeroGraphics.clear();
+            this.zeroDirty = false;
         }
 
         if (this.blinking)

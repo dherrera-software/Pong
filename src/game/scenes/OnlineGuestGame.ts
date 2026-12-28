@@ -7,6 +7,7 @@ import { createCourtObjects } from '../logic/court';
 import { onlineClient, type GameSnapshotPayload, type ServerMessage } from '../online/client';
 import { GuestFxPlayer } from '../online/guest-fx';
 import { GuestInputController } from '../online/guest-input';
+import { GuestBallInterpolator } from '../online/guest-ball';
 import { initParticlesSafely } from '../particles';
 import type { GameSettings, MatchType, PaddleSkin } from '../types';
 import { createHud, type HudElements } from '../ui/hud';
@@ -57,6 +58,7 @@ export class OnlineGuestGame extends Scene
 
     private latestSnap: GameSnapshotPayload | null = null;
     private guestInput!: GuestInputController;
+    private ballInterp = new GuestBallInterpolator();
     private localPaused = false;
     private leaving = false;
     private disconnected = false;
@@ -76,6 +78,7 @@ export class OnlineGuestGame extends Scene
         this.hostNickname = data.hostNickname ?? 'HOST';
         this.guestNickname = data.guestNickname ?? 'GUEST';
         this.latestSnap = null;
+        this.ballInterp = new GuestBallInterpolator();
         this.localPaused = false;
         this.leaving = false;
         this.disconnected = false;
@@ -195,19 +198,7 @@ export class OnlineGuestGame extends Scene
             return;
         }
 
-        const blend = Math.min(1, delta / 22);
-        const ballDist = Math.hypot(snap.ball.x - this.ball.x, snap.ball.y - this.ball.y);
-        if (ballDist > 120 || snap.ball.snap || snap.isServing)
-        {
-            this.ball.setPosition(snap.ball.x, snap.ball.y);
-        }
-        else
-        {
-            this.ball.setPosition(
-                this.ball.x + (snap.ball.x - this.ball.x) * blend,
-                this.ball.y + (snap.ball.y - this.ball.y) * blend
-            );
-        }
+        this.ballInterp.step(this.ball, delta, snap);
 
         this.ball.setVisible(snap.ball.visible);
         this.ball.setAlpha(snap.ball.alpha);
@@ -317,8 +308,16 @@ export class OnlineGuestGame extends Scene
         {
             case 'game_snapshot':
                 this.latestSnap = msg.snapshot;
+                this.ballInterp.onSnapshot(msg.snapshot, onlineClient.getRttMs(), this.ball);
                 break;
             case 'game_fx':
+                for (const ev of msg.events)
+                {
+                    if (ev.type === 'rai_teleport' && ev.player === 2)
+                    {
+                        this.guestInput.notifyAuthoritativeTeleport(ev.toY);
+                    }
+                }
                 this.fxPlayer.playEvents(msg.events, this.leftPaddle, this.rightPaddle);
                 break;
             case 'pause_state':

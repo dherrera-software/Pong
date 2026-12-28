@@ -83,6 +83,7 @@ export interface GuestInputPayload {
     up: boolean;
     down: boolean;
     rai?: boolean;
+    y?: number;
 }
 
 export interface SnapshotCrystal {
@@ -126,6 +127,8 @@ export interface GameSnapshotPayload {
         hitFlash: number;
         frozen: boolean;
         bloodStacks: number;
+        speed?: number;
+        stunned?: boolean;
     };
     scoreP1: number;
     scoreP2: number;

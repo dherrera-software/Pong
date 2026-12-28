@@ -39,6 +39,7 @@ type StateListener = (state: OnlineClientState) => void;
 type MessageListener = (msg: ServerMessage) => void;
 
 const KEEPALIVE_INTERVAL_MS = 25_000;
+const MATCH_PING_INTERVAL_MS = 3_000;
 
 function isLocalWsUrl(url: string): boolean {
     try {
@@ -52,6 +53,9 @@ function isLocalWsUrl(url: string): boolean {
 export class OnlineClient {
     private ws: WebSocket | null = null;
     private keepaliveTimer: number | null = null;
+    private lastPingAt = 0;
+    private rttMs = 0;
+    private hasRttSample = false;
     private state: OnlineClientState;
     private readonly stateListeners = new Set<StateListener>();
     private readonly messageListeners = new Set<MessageListener>();
@@ -78,6 +82,10 @@ export class OnlineClient {
 
     public isConnected(): boolean {
         return this.state.connected && this.ws?.readyState === WebSocket.OPEN;
+    }
+
+    public getRttMs(): number {
+        return this.rttMs;
     }
 
     public subscribe(listener: StateListener): () => void {
@@ -199,11 +207,21 @@ export class OnlineClient {
 
     private startKeepalive(): void {
         this.stopKeepalive();
+        let lastSentPingAt = 0;
+        const sendPing = () => {
+            if (!this.isConnected()) return;
+            const now = performance.now();
+            this.lastPingAt = now;
+            lastSentPingAt = now;
+            this.send({ type: 'ping' });
+        };
+        sendPing();
         this.keepaliveTimer = window.setInterval(() => {
-            if (this.isConnected()) {
-                this.send({ type: 'ping' });
+            const interval = this.state.room ? MATCH_PING_INTERVAL_MS : KEEPALIVE_INTERVAL_MS;
+            if (performance.now() - lastSentPingAt >= interval) {
+                sendPing();
             }
-        }, KEEPALIVE_INTERVAL_MS);
+        }, 1_000);
     }
 
     private stopKeepalive(): void {
@@ -211,6 +229,9 @@ export class OnlineClient {
             window.clearInterval(this.keepaliveTimer);
             this.keepaliveTimer = null;
         }
+        this.lastPingAt = 0;
+        this.rttMs = 0;
+        this.hasRttSample = false;
     }
 
     public disconnect(emit = true): void {
@@ -321,7 +342,14 @@ export class OnlineClient {
     }
 
     private handleServerMessage(msg: ServerMessage): void {
-        if (msg.type === 'pong') return;
+        if (msg.type === 'pong') {
+            if (this.lastPingAt > 0) {
+                const sample = Math.max(0, Math.min(300, performance.now() - this.lastPingAt));
+                this.rttMs = this.hasRttSample ? (this.rttMs * 0.7 + sample * 0.3) : sample;
+                this.hasRttSample = true;
+            }
+            return;
+        }
         switch (msg.type) {
             case 'rooms_list':
                 this.state.publicRooms = msg.rooms;

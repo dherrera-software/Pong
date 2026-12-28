@@ -25,12 +25,13 @@ function safeColorInt(v: number): number
  */
 export class HostBridge
 {
-    private remoteInput = { up: false, down: false };
+    private remoteInput: { up: boolean; down: boolean; y?: number; receivedAt: number } = { up: false, down: false, receivedAt: 0 };
     private fxQueue: GameFxEvent[] = [];
     private snapshotAccumMs = 0;
     private seq = 0;
     private lastScoreKey = '';
     private lastCountdownKey = '';
+    private lastVelKey = '';
     private unsubscribeMsg: (() => void) | null = null;
     private disconnectedHandled = false;
 
@@ -44,9 +45,14 @@ export class HostBridge
         this.unsubscribeMsg = onlineClient.onMessage((msg) => this.handleMessage(msg));
     }
 
-    public getRemoteInput (): { up: boolean; down: boolean }
+    public getRemoteInput (): { up: boolean; down: boolean; y?: number; receivedAt: number }
     {
         return this.remoteInput;
+    }
+
+    public clearRemoteY (): void
+    {
+        this.remoteInput.y = undefined;
     }
 
     public queueFx (event: GameFxEvent): void
@@ -69,9 +75,11 @@ export class HostBridge
         if (!onlineClient.isConnected()) return;
 
         const s = this.scene;
+        const body = s.ball.body as Phaser.Physics.Arcade.Body;
         const scoreKey = `${s.player1Score}:${s.player2Score}:${s.isPaused ? 1 : 0}`;
         const cdKey = `${s.isCountdown ? 1 : 0}:${s.countdownText?.text ?? ''}`;
-        const urgent = scoreKey !== this.lastScoreKey || cdKey !== this.lastCountdownKey;
+        const velKey = `${Math.sign(body.velocity.x)}:${Math.sign(body.velocity.y)}:${s.isServing ? 1 : 0}`;
+        const urgent = scoreKey !== this.lastScoreKey || cdKey !== this.lastCountdownKey || velKey !== this.lastVelKey;
 
         this.snapshotAccumMs += delta;
         if (urgent || this.snapshotAccumMs >= SNAPSHOT_INTERVAL_MS)
@@ -79,6 +87,7 @@ export class HostBridge
             this.snapshotAccumMs = 0;
             this.lastScoreKey = scoreKey;
             this.lastCountdownKey = cdKey;
+            this.lastVelKey = velKey;
             this.sendSnapshot();
         }
 
@@ -95,8 +104,14 @@ export class HostBridge
             case 'guest_input':
                 this.remoteInput.up = msg.input.up;
                 this.remoteInput.down = msg.input.down;
+                if (typeof msg.input.y === 'number' && Number.isFinite(msg.input.y))
+                {
+                    this.remoteInput.y = msg.input.y;
+                    this.remoteInput.receivedAt = performance.now();
+                }
                 if (msg.input.rai)
                 {
+                    this.remoteInput.y = undefined;
                     this.onRemoteRai();
                 }
                 break;
@@ -174,6 +189,8 @@ export class HostBridge
                 hitFlash: Math.round(clamp(s.paddleHitFlashP2 / 180, 0, 1) * 100) / 100,
                 frozen: frozenPlayer === 2,
                 bloodStacks: permTarget === 2 ? clamp(Math.trunc(permStacks), 0, 10) : 0,
+                speed: clamp(Math.round(s.currentP2Speed), 0, 2000),
+                stunned: s.redAbilities.isStunned(2, s.time.now),
             },
             scoreP1: clamp(Math.trunc(s.player1Score), 0, 999),
             scoreP2: clamp(Math.trunc(s.player2Score), 0, 999),

@@ -2,13 +2,16 @@ import { GAME_HEIGHT, PADDLE_HEIGHT, PLAYER_SPEED } from '../config/gameplay';
 import type { GameKeys } from '../ui/player-controls';
 import { onlineClient, type GameSnapshotPayload } from './client';
 
+const SEND_INTERVAL_MS = 28;
+const IDLE_SETTLE_MS = 240;
+
 /**
- * Controlador de entrada nativa y predicción local para `OnlineGuestGame`.
+ * Controlador de entrada nativa y predicción sin rubber-band para `OnlineGuestGame`.
  * - Escucha `window` `keydown`/`keyup` (W/S/ArrowUp/ArrowDown) en paralelo a
- *   Phaser `GameKeys` y controles táctiles, despachando `guest_input` al instante.
- * - Limpia estado en `blur` para evitar paletas pegadas.
- * - Predice el movimiento vertical local de la paleta derecha (P2) y reconcilia
- *   suavemente con `snap.p2.y` del Host autoritativo.
+ *   Phaser `GameKeys` y táctil, enviando `{ up, down, y }` al instante.
+ * - No arrastra la paleta hacia snapshots viejos mientras el invitado se mueve
+ *   ni justo al soltar la tecla; solo reconcilia en reset de ronda, freeze/stun,
+ *   teletransporte Rai o tras `>= 240 ms` en reposo.
  */
 export class GuestInputController {
     private nativeUpW = false;
@@ -17,8 +20,11 @@ export class GuestInputController {
     private nativeDownArrow = false;
     private touchUp = false;
     private touchDown = false;
-    private lastSent = { up: false, down: false };
+    private lastSent = { up: false, down: false, y: GAME_HEIGHT / 2 };
     private sendAccumMs = 0;
+    private idleMs = 0;
+    private localY = GAME_HEIGHT / 2;
+    private p2Speed = PLAYER_SPEED;
     private raiHeld = { up: false, down: false };
     private raiComboFired = false;
     private paused = false;
@@ -64,8 +70,8 @@ export class GuestInputController {
         this.raiHeld.down = false;
         this.raiComboFired = false;
         if (this.lastSent.up || this.lastSent.down) {
-            this.lastSent = { up: false, down: false };
-            onlineClient.sendGuestInput({ up: false, down: false });
+            this.lastSent = { up: false, down: false, y: this.roundY(this.localY) };
+            onlineClient.sendGuestInput({ up: false, down: false, y: this.lastSent.y });
         }
     };
 
@@ -73,6 +79,10 @@ export class GuestInputController {
         window.addEventListener('keydown', this.onKeyDown);
         window.addEventListener('keyup', this.onKeyUp);
         window.addEventListener('blur', this.onBlur);
+    }
+
+    private roundY(y: number): number {
+        return Math.round(y * 10) / 10;
     }
 
     private classifyKey(e: KeyboardEvent): 'w' | 's' | 'up' | 'down' | null {
@@ -86,8 +96,8 @@ export class GuestInputController {
     public setPaused(paused: boolean): void {
         this.paused = paused;
         if (paused && (this.lastSent.up || this.lastSent.down)) {
-            this.lastSent = { up: false, down: false };
-            onlineClient.sendGuestInput({ up: false, down: false });
+            this.lastSent = { up: false, down: false, y: this.roundY(this.localY) };
+            onlineClient.sendGuestInput({ up: false, down: false, y: this.lastSent.y });
         }
     }
 
@@ -95,6 +105,13 @@ export class GuestInputController {
         this.touchUp = up;
         this.touchDown = down;
         if (!this.paused) this.flushIfChanged(true);
+    }
+
+    public notifyAuthoritativeTeleport(toY: number): void {
+        const halfH = PADDLE_HEIGHT / 2;
+        this.localY = Math.max(halfH, Math.min(GAME_HEIGHT - halfH, toY));
+        this.idleMs = 0;
+        this.lastSent.y = this.roundY(this.localY);
     }
 
     public sendRaiTap(): void {
@@ -124,11 +141,12 @@ export class GuestInputController {
 
     private flushIfChanged(force: boolean): void {
         const next = this.getCombined();
+        const y = this.roundY(this.localY);
         const changed = next.up !== this.lastSent.up || next.down !== this.lastSent.down;
         if (changed || (force && (next.up || next.down))) {
             this.sendAccumMs = 0;
-            this.lastSent = next;
-            onlineClient.sendGuestInput(next);
+            this.lastSent = { up: next.up, down: next.down, y };
+            onlineClient.sendGuestInput({ up: next.up, down: next.down, y });
         }
     }
 
@@ -136,11 +154,13 @@ export class GuestInputController {
         if (this.paused) return;
         this.sendAccumMs += delta;
         const next = this.getCombined();
+        const y = this.roundY(this.localY);
         const changed = next.up !== this.lastSent.up || next.down !== this.lastSent.down;
-        if (changed || ((next.up || next.down) && this.sendAccumMs >= 50)) {
+        const moving = next.up || next.down;
+        if (changed || (moving && this.sendAccumMs >= SEND_INTERVAL_MS)) {
             this.sendAccumMs = 0;
-            this.lastSent = next;
-            onlineClient.sendGuestInput(next);
+            this.lastSent = { up: next.up, down: next.down, y };
+            onlineClient.sendGuestInput({ up: next.up, down: next.down, y });
         }
     }
 
@@ -148,10 +168,20 @@ export class GuestInputController {
         const halfH = PADDLE_HEIGHT / 2;
         const minY = halfH;
         const maxY = GAME_HEIGHT - halfH;
-        const blocked = this.paused || Boolean(snap?.paused) || Boolean(snap?.countdown.active) || Boolean(snap?.p2.frozen);
 
-        if (blocked) {
-            return snap ? currentY + (snap.p2.y - currentY) * Math.min(1, delta / 18) : currentY;
+        if (snap && typeof snap.p2.speed === 'number' && snap.p2.speed > 0) {
+            this.p2Speed = snap.p2.speed;
+        }
+
+        const authoritativeLock = Boolean(snap?.isServing || snap?.countdown.active || snap?.paused || snap?.p2.frozen || snap?.p2.stunned);
+        if (this.paused || authoritativeLock) {
+            this.idleMs = 0;
+            if (snap) {
+                this.localY = currentY + (snap.p2.y - currentY) * Math.min(1, delta / 18);
+                return this.localY;
+            }
+            this.localY = currentY;
+            return currentY;
         }
 
         const raw = this.getCombined();
@@ -160,17 +190,27 @@ export class GuestInputController {
         const down = invert ? raw.up : raw.down;
         const dir = Number(down) - Number(up);
 
-        let predictedY = currentY + dir * PLAYER_SPEED * (delta / 1000);
-        if (predictedY < minY) predictedY = minY;
-        else if (predictedY > maxY) predictedY = maxY;
+        if (dir !== 0) {
+            this.idleMs = 0;
+            let nextY = currentY + dir * this.p2Speed * (delta / 1000);
+            if (nextY < minY) nextY = minY;
+            else if (nextY > maxY) nextY = maxY;
+            this.localY = nextY;
+            return nextY;
+        }
 
-        if (!snap) return predictedY;
+        this.idleMs += delta;
+        this.localY = currentY;
 
-        // Reconciliación suave con el Host autoritativo (más firme si hay desfase grande).
-        const diff = snap.p2.y - predictedY;
-        if (Math.abs(diff) > 120) return snap.p2.y;
-        const alpha = dir !== 0 ? Math.min(0.28, delta / 90) : Math.min(1, delta / 20);
-        return predictedY + diff * alpha;
+        if (snap && this.idleMs >= IDLE_SETTLE_MS) {
+            const diff = snap.p2.y - this.localY;
+            if (Math.abs(diff) > 1 && Math.abs(diff) <= 120) {
+                this.localY += diff * Math.min(1, delta / 60);
+            } else if (Math.abs(diff) > 120) {
+                this.localY = snap.p2.y;
+            }
+        }
+        return this.localY;
     }
 
     public destroy(): void {

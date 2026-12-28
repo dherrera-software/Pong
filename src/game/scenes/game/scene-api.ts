@@ -52,6 +52,7 @@ export interface GameScene extends Phaser.Scene
     icePlayer: 1 | 2 | null;
     paddleHitFlashP1: number;
     paddleHitFlashP2: number;
+    currentP2Speed: number;
 
     leftPaddle: Phaser.Physics.Arcade.Image;
     rightPaddle: Phaser.Physics.Arcade.Image;
@@ -151,7 +152,8 @@ export interface GameScene extends Phaser.Scene
     cancelCountdownOverlay(): void;
     hasPendingServeDelay(): boolean;
     startPendingServeCountdown(): void;
-    getRemoteInput(): { up: boolean; down: boolean };
+    getRemoteInput(): { up: boolean; down: boolean; y?: number; receivedAt: number };
+    clearRemoteInputY(): void;
     emitOnlineFx(event: GameFxEvent): void;
     applyOnlinePauseState(paused: boolean, byNickname: string): void;
     leaveOnlineRoom(): void;

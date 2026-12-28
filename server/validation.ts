@@ -55,6 +55,7 @@ const guestInputSchema = z.object({
     up: z.boolean(),
     down: z.boolean(),
     rai: z.boolean().optional(),
+    y: boundedCoord.optional(),
 });
 
 const paddleSnapSchema = z.object({
@@ -64,6 +65,8 @@ const paddleSnapSchema = z.object({
     hitFlash: finiteNum.min(0).max(1000),
     frozen: z.boolean(),
     bloodStacks: z.number().int().min(0).max(10),
+    speed: finiteNum.min(0).max(2000).optional(),
+    stunned: z.boolean().optional(),
 });
 
 const snapshotSchema = z.object({

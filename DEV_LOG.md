@@ -1,5 +1,21 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Compensación de latencia Online para el Invitado (2026-12-28)
+
+- **Protocolo y validación (`shared/online-protocol.ts`, `server/validation.ts`):**
+  - Campos opcionales compatibles hacia atrás: `y?: number` en `GuestInputPayload`, y `speed?: number` + `stunned?: boolean` en `snapshot.p2`.
+- **Medición de RTT, snapshots urgentes y sync P2 (`src/game/online/client.ts`, `host-bridge.ts`, `scene-api.ts`, `Game.ts`, `input-controller.ts`):**
+  - `OnlineClient`: ping cada `3 s` en sala activa (`25 s` fuera) con RTT suavizado (`EWMA 0.7/0.3`, `getRttMs()`).
+  - `HostBridge`: snapshot inmediato (`0 ms`) al cambiar el signo de `vx`/`vy` o `isServing` (rebotes/saques/golpes), más `p2.speed` y `p2.stunned`.
+  - `InputController`: aplica `y` enviada por el invitado acotada por velocidad legal (`maxStep`), actualizando el collider (`updateFromGameObject()`), y la limpia en `rai_teleport`.
+- **Paleta sin rubber-band y pelota extrapolada (`src/game/online/guest-input.ts`, `guest-ball.ts`, `OnlineGuestGame.ts`):**
+  - `GuestInputController`: respuesta local `0 ms` a velocidad real (`p2.speed`), envío cada `28 ms` y al soltar la tecla; solo reconcilia en reset de ronda, freeze/stun, teletransporte Rai o tras `240 ms` en reposo.
+  - `GuestBallInterpolator`: avanza la pelota cada frame con `(vx, vy)` + proyección de medio RTT (con rebote en paredes y tope en paletas) y decaimiento suave de error residual.
+- **Verificación bajo `90 ms` RTT simulado (`verify-online-lagcomp.cjs`):**
+  - Paleta derecha: **`guestStoppedY: 142.9` === `hostConvergedP2Y: 142.9` (`driftPx: 0`)**.
+  - Pelota: lag promedio reducido de `37.4 px` a `21.8 px` (`1.9 px` en vuelo estable).
+  - `tsc --noEmit` ✅ · `typecheck:server` ✅ · `build-nolog` ✅ · `online-room-manager.test.mjs` **5/5** ✅ · `security-csp.spec.ts` **1/1** ✅.
+
 ## Fix URL por defecto de Online en Cloudflare Pages (`pong-4lf.pages.dev`) (2026-12-28)
 
 - **Causa raíz:** al abrir `https://pong-4lf.pages.dev` (sin `VITE_WS_URL` en variables de entorno de Cloudflare Pages), `getDefaultServerUrl()` caía en `wss://pong-4lf.pages.dev:3001` y `isStaleGithubPagesWsUrl()` solo limpiaba `.github.io:3001`.

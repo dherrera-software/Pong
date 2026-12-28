@@ -1,7 +1,7 @@
 import type { GameScene } from './scene-api';
 import { combineInputs, updatePlayerPaddle } from '../../ui/player-controls';
 import { ABILITIES } from '../../config/abilities';
-import { MATCH_DURATION_MS, PLAYER_MAX_SPEED, PLAYER_SPEED } from '../../config/gameplay';
+import { GAME_HEIGHT, MATCH_DURATION_MS, PADDLE_HEIGHT, PLAYER_MAX_SPEED, PLAYER_SPEED } from '../../config/gameplay';
 
 /** Traducción de teclado + táctil a movimiento de paletas (incluye congelación/buffs/stun). */
 export class InputController
@@ -140,8 +140,29 @@ export class InputController
             const shukuP1 = this.getShukuchihoBoost(1, p1Blocked ? 0 : p1Dir);
             const shukuP2 = this.getShukuchihoBoost(2, p2Blocked ? 0 : p2Dir);
 
+            s.currentP2Speed = p2Blocked ? 0 : Math.min(PLAYER_MAX_SPEED, PLAYER_SPEED * p2BoostBase * shukuP2);
+
             updatePlayerPaddle(s.leftPaddle, p1Blocked ? false : p1Up, p1Blocked ? false : p1Down, p1BoostBase * shukuP1);
             updatePlayerPaddle(s.rightPaddle, p2Blocked ? false : p2Up, p2Blocked ? false : p2Down, p2BoostBase * shukuP2);
+
+            // Sincronización de posición P2 enviada por el invitado (acotada por velocidad legal).
+            if (isOnline && !p2Blocked && 'y' in p2 && typeof p2.y === 'number' && Number.isFinite(p2.y))
+            {
+                const remoteAge = performance.now() - (p2 as { receivedAt?: number }).receivedAt!;
+                if (remoteAge <= 250)
+                {
+                    const halfH = PADDLE_HEIGHT / 2;
+                    const targetY = Math.max(halfH, Math.min(GAME_HEIGHT - halfH, p2.y));
+                    const diff = targetY - s.rightPaddle.y;
+                    if (Math.abs(diff) > 0.5)
+                    {
+                        const maxStep = Math.min(95, Math.max(48, s.currentP2Speed * (delta / 1000) * 2.5));
+                        const step = Math.max(-maxStep, Math.min(maxStep, diff));
+                        s.rightPaddle.setY(s.rightPaddle.y + step);
+                        (s.rightPaddle.body as Phaser.Physics.Arcade.Body).updateFromGameObject();
+                    }
+                }
+            }
         }
     }
 }

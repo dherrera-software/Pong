@@ -86,6 +86,7 @@ export class Game extends Scene
     private icePlayer: 1 | 2 | null = null;
     protected paddleHitFlashP1 = 0;
     protected paddleHitFlashP2 = 0;
+    protected currentP2Speed = 500;
     private difficulty: Difficulty = 'medium';
 
     // Estado de habilidades de la paleta rosa (activadas cuando skin es pink)
@@ -714,9 +715,14 @@ export class Game extends Scene
         this.match.startResumeCountdown();
     }
 
-    public getRemoteInput (): { up: boolean; down: boolean }
+    public getRemoteInput (): { up: boolean; down: boolean; y?: number; receivedAt: number }
     {
-        return this.hostBridge?.getRemoteInput() ?? { up: false, down: false };
+        return this.hostBridge?.getRemoteInput() ?? { up: false, down: false, receivedAt: 0 };
+    }
+
+    public clearRemoteInputY (): void
+    {
+        this.hostBridge?.clearRemoteY();
     }
 
     public emitOnlineFx (event: GameFxEvent): void

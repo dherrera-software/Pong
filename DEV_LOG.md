@@ -1,5 +1,22 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Animación cósmica de `Big Bang` (paleta morada, Offline + Online) (2026-12-29)
+
+- **Efecto visual (`src/game/effects/big-bang-visuals.ts`, `367` líneas, compatible headless vía `BlendModes`):**
+  - Colores añadidos en `ABILITIES.PURPLE` (`src/game/config/abilities.ts`): `BIG_BANG_COLOR` (`0x9333ea`), `BIG_BANG_GLOW` (`0xc084fc`), `BIG_BANG_ACCENT` (`0xf472b6`) y `BIG_BANG_CORE` (`0xffffff`).
+  - **Lanzamiento (`'launch'`):** cono direccional violeta/magenta, anillo expansivo, destello estelar de 8 puntas, chispas frontales y sacudida (`75 ms`, `0.0028`).
+  - **Vuelo activo:** núcleo supernova pulsante con estrella giratoria de 4 puntas, estela de plasma cónica (`22` puntos) y brasas cósmicas; se sobrecarga en magenta/dorado (`0xfde68a`) tras el rebote en pared (`+30%` velocidad).
+  - **Detonación en pared (`'wall'`):** explosión de supernova con múltiples anillos de choque concéntricos, destello estelar asimétrico de 10 puntas, `24` esquirlas cósmicas, sacudida (`120 ms`, `0.0045`) y flash violeta (`90 ms`).
+  - **Devolución rival (`'impact'`):** onda de absorción violeta/lavanda (`-20%` velocidad), `14` chispas disipándose y sacudida (`95 ms`, `0.0035`), limpiando el aura mientras las partículas remanentes terminan de desvanecerse.
+- **Integración y paridad Online:**
+  - `src/game/scenes/game/purple-controller.ts` (`323` líneas) y `src/game/scenes/game/ball-physics.ts`: `playBigBangBurst()`, `isBigBangBoosted()`, actualización en `updateHabu()` antes de early returns y limpieza segura en fin de punto/escena.
+  - `shared/online-protocol.ts` (`298` líneas), `server/validation.ts` (`270` líneas), `server/sim/snapshot-builder.ts` (`159` líneas) y `src/game/online/guest-fx.ts` (`492` líneas): flags opcionales `bigBangActive`/`bigBangBoosted` y evento `big_bang_burst` (`launch | wall | impact`).
+- **Verificación:**
+  - `tests/online-abilities.test.mjs` + `tests/online-room-manager.test.mjs`: **19/19 PASS** (nuevo test `Purple (Big Bang)` validando `launch`, `wall`, `impact`, flags y esquema) ✅.
+  - `npx tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · todos los archivos `< 500` líneas ✅.
+  - Capturas en vivo (`verify-bigbang.mjs`, `0` errores JS): lanzamiento, vuelo cósmico, detonación en pared y absorción al devolver ✅.
+  - Worker desplegado en Cloudflare como versión **`9a07ff45-8388-4e14-b2db-22626321bbf8`** (`209.77 KiB` gzip, startup `18 ms`).
+
 ## Fix lag mutuo Online: ventana de gracia P2P, timestep fijo 60 Hz y menor latencia (2026-12-29)
 
 - **Causas raíz:**

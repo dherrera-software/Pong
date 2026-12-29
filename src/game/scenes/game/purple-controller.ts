@@ -9,6 +9,7 @@ import {
     SUDDEN_DEATH_MAX_SPEED
 } from '../../config/gameplay';
 import { HabuVisuals } from '../../effects/habu-visuals';
+import { BigBangVisuals, type BigBangBurstKind } from '../../effects/big-bang-visuals';
 
 interface Vec2 {
     x: number;
@@ -33,6 +34,8 @@ export interface WhipSegment {
  */
 export class PurpleController {
     private readonly visuals: HabuVisuals;
+    private readonly bigBangVisuals: BigBangVisuals;
+    private bigBangBoosted = false;
     private maxVelocityRaised = false;
     private segments: WhipSegment[] = [];
     private segIndex = 0;
@@ -43,6 +46,19 @@ export class PurpleController {
 
     constructor(private readonly scene: GameScene) {
         this.visuals = new HabuVisuals(scene);
+        this.bigBangVisuals = new BigBangVisuals(scene);
+    }
+
+    public isBigBangBoosted(): boolean {
+        return this.bigBangBoosted && this.scene.purpleAbilities.isBigBangActive();
+    }
+
+    public playBigBangBurst(x: number, y: number, vx: number, vy: number, kind: BigBangBurstKind): void {
+        if (kind === 'launch') this.bigBangBoosted = false;
+        else if (kind === 'wall') this.bigBangBoosted = true;
+        else if (kind === 'impact') this.bigBangBoosted = false;
+        this.bigBangVisuals.playBurst(x, y, vx, vy, kind);
+        this.scene.emitOnlineFx({ type: 'big_bang_burst', x, y, vx, vy, kind });
     }
 
     /**
@@ -51,9 +67,24 @@ export class PurpleController {
     public updateHabu(delta: number): void {
         const s = this.scene;
         if (s.isGameOver || s.isServing || s.isCountdown) {
+            this.bigBangBoosted = false;
+            this.bigBangVisuals.clear();
             this.stopVisual();
             return;
         }
+
+        const bbBody = s.ball.body as Phaser.Physics.Arcade.Body;
+        const bbActive = s.purpleAbilities.isBigBangActive() && s.ball.visible;
+        if (!bbActive) this.bigBangBoosted = false;
+        this.bigBangVisuals.update(
+            delta,
+            bbActive,
+            s.ball.x,
+            s.ball.y,
+            bbBody.velocity.x,
+            bbBody.velocity.y,
+            this.bigBangBoosted
+        );
 
         // Un saque no puede heredar un Habu de un punto anterior.
         if (s.serveInFlight) {
@@ -278,10 +309,14 @@ export class PurpleController {
     }
 
     public clearEffects(): void {
+        this.bigBangBoosted = false;
+        this.bigBangVisuals.clear();
         this.stopVisual();
     }
 
     public destroy(): void {
+        this.bigBangBoosted = false;
+        this.bigBangVisuals.destroy();
         this.stopVisual();
         this.visuals.destroy();
     }

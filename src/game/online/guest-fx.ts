@@ -7,6 +7,7 @@ import { EighthConsciousnessEffect } from '../effects/eighth-consciousness';
 import { EntakuVisuals, type EntakuVisualPhase } from '../effects/entaku-visuals';
 import { FuWindEffect } from '../effects/fu-wind';
 import { HadoukyuAuraEffect } from '../effects/hadoukyu-aura';
+import { BigBangVisuals } from '../effects/big-bang-visuals';
 import { GuestHabuController } from './guest-habu';
 import { KaFireEffect } from '../effects/ka-fire';
 import { MoonVolleyEffect } from '../effects/moon-volley';
@@ -44,6 +45,7 @@ export class GuestFxPlayer
     private tezukaDirty = false;
 
     private readonly guestHabu: GuestHabuController;
+    private readonly bigBang: BigBangVisuals;
     private readonly entaku: EntakuVisuals;
     private entakuPhase: EntakuVisualPhase = 'idle';
     private readonly eighthBurst: EighthConsciousnessBurst;
@@ -77,6 +79,7 @@ export class GuestFxPlayer
         this.raiRenderer = new RaiLightningRenderer();
         this.raiGraphics = scene.add.graphics().setDepth(6.2).setBlendMode(BlendModes.ADD);
         this.guestHabu = new GuestHabuController(scene);
+        this.bigBang = new BigBangVisuals(scene);
         this.entaku = new EntakuVisuals(scene);
         this.eighthBurst = new EighthConsciousnessBurst(scene);
         this.eighthGhosts = new EighthConsciousnessEffect(scene);
@@ -142,6 +145,9 @@ export class GuestFxPlayer
         }
 
         this.guestHabu.update(snap, delta, this.ball);
+        const bbBallVis = snap.ball.visible && !snap.flags.ballHidden && !snap.isServing;
+        if (snap.isServing || snap.countdown.active) this.bigBang.clear();
+        else this.bigBang.update(delta, Boolean(snap.flags.bigBangActive) && bbBallVis, this.ball.x, this.ball.y, snap.ball.vx, snap.ball.vy, Boolean(snap.flags.bigBangBoosted));
 
         const ballVis = snap.ball.visible && !snap.flags.ballHidden && !snap.isServing;
         const isKnuckle = Boolean(snap.flags.knuckleActive);
@@ -284,6 +290,9 @@ export class GuestFxPlayer
                     break;
                 case 'habu_clear':
                     this.guestHabu.clear();
+                    break;
+                case 'big_bang_burst':
+                    this.bigBang.playBurst(ev.x, ev.y, ev.vx, ev.vy, ev.kind);
                     break;
                 case 'entaku_charge':
                     if (this.entakuPhase !== 'charging') {
@@ -462,6 +471,7 @@ export class GuestFxPlayer
         this.fuWind.destroy();
         this.raiGraphics.destroy();
         this.guestHabu.destroy();
+        this.bigBang.destroy();
         this.entaku.destroy();
         this.eighthBurst.destroy();
         this.eighthGhosts.destroy();

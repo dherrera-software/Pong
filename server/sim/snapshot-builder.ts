@@ -124,6 +124,8 @@ export function buildAuthoritativeSnapshot(
             raiActive: s.blackAbilities.isRaiShotActive() || (s.randomWhiteManager?.isRaiShotActive() ?? false),
             ballHidden: !s.ball.visible || s.brown.isHidingBall(),
             ...(knuckleActive ? { knuckleActive: true } : {}),
+            ...(s.purpleAbilities.isBigBangActive() ? { bigBangActive: true } : {}),
+            ...(s.purple.isBigBangBoosted() ? { bigBangBoosted: true } : {}),
         },
     };
     if (tezukaState) snapshot.tezuka = tezukaState;

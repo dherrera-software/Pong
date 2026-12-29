@@ -804,6 +804,9 @@ export class BallPhysics
             // Big Bang: similar al Knuckle Serve, solo en saque.
             if (isServeHit) {
                 s.purpleAbilities.beginBigBang(player);
+                const b = s.ball.body as Phaser.Physics.Arcade.Body;
+                s.purple.playBigBangBurst(s.ball.x, s.ball.y, b.velocity.x, b.velocity.y, 'launch');
+                s.cameras.main.shake(75, 0.0028);
             } else {
                 s.purpleAbilities.endBigBang();
             }
@@ -825,6 +828,8 @@ export class BallPhysics
                     const angle = Math.atan2(body.velocity.y, body.velocity.x);
                     body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
                     s.currentBallSpeed = speed;
+                    s.purple.playBigBangBurst(s.ball.x, s.ball.y, body.velocity.x, body.velocity.y, 'impact');
+                    s.cameras.main.shake(95, 0.0035);
                 }
                 s.purpleAbilities.endBigBang();
             }
@@ -1141,6 +1146,9 @@ export class BallPhysics
         const angle = Math.atan2(body.velocity.y, body.velocity.x);
         body.setVelocity(Math.cos(angle) * boosted, Math.sin(angle) * boosted);
         s.currentBallSpeed = boosted;
+        s.purple.playBigBangBurst(s.ball.x, s.ball.y, body.velocity.x, body.velocity.y, 'wall');
+        s.cameras.main.shake(120, 0.0045);
+        s.cameras.main.flash(90, 168, 85, 247);
     }
 
     /** Hadoukyū: al rebotar en pared reduce velocidad 20% y apaga el efecto visual. */

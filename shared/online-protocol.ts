@@ -206,6 +206,8 @@ export interface GameSnapshotPayload {
         raiActive: boolean;
         ballHidden: boolean;
         knuckleActive?: boolean;
+        bigBangActive?: boolean;
+        bigBangBoosted?: boolean;
     };
 }
 
@@ -227,6 +229,7 @@ export type GameFxEvent =
     | { type: 'eighth_clear' }
     | { type: 'habu_flash'; x: number; y: number; radius: number }
     | { type: 'habu_clear' }
+    | { type: 'big_bang_burst'; x: number; y: number; vx: number; vy: number; kind: 'launch' | 'wall' | 'impact' }
     | { type: 'entaku_charge'; x: number; y: number }
     | { type: 'entaku_launch'; x: number; y: number; dir: 1 | -1; vx?: number; vy?: number }
     | { type: 'entaku_clear' }

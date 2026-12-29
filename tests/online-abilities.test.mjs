@@ -168,6 +168,44 @@ test('Purple (Habu) activates past midfield, emits habu_flash + valid snapshot.h
     }
 });
 
+test('Purple (Big Bang) emits launch, wall detonation, and impact bursts with synced snapshot flags', () => {
+    const h = createSimHarness('purple', 'white');
+    try {
+        h.stepUntilActive();
+        h.sim.serveInFlight = true;
+        h.sim.leftPaddle.setY(300);
+        h.sim.ball.setPosition(h.sim.leftPaddle.x + 14, 300);
+        h.sim.ball.body.setVelocity(-420, -180);
+        h.sim.ballPhysics.handlePaddleHit(h.sim.leftPaddle, 1);
+        h.sim.step(16, 200);
+        const launchSnap = h.lastSnap();
+        assert.equal(launchSnap.flags.bigBangActive, true);
+        assert.equal(Boolean(launchSnap.flags.bigBangBoosted), false);
+        assert.ok(h.findFx('big_bang_burst').some((e) => e.kind === 'launch'));
+        assert.equal(parseClientMessage(JSON.stringify({ type: 'game_snapshot', snapshot: launchSnap })).ok, true);
+
+        // Wall detonation (+30% speed boost)
+        h.sim.ball.setPosition(400, 8);
+        h.sim.ball.body.setVelocity(420, -260);
+        h.sim.step(16, 216);
+        const wallSnap = h.lastSnap();
+        assert.equal(wallSnap.flags.bigBangActive, true);
+        assert.equal(wallSnap.flags.bigBangBoosted, true);
+        assert.ok(h.findFx('big_bang_burst').some((e) => e.kind === 'wall'));
+        assert.equal(parseClientMessage(JSON.stringify({ type: 'game_fx', events: h.findFx('big_bang_burst') })).ok, true);
+
+        // Rival return (-20% slow + impact burst + clean clear)
+        h.forcePaddleHit(2, 300, 500, 0);
+        h.sim.step(16, 232);
+        const afterSnap = h.lastSnap();
+        assert.equal(Boolean(afterSnap.flags.bigBangActive), false);
+        assert.equal(Boolean(afterSnap.flags.bigBangBoosted), false);
+        assert.ok(h.findFx('big_bang_burst').some((e) => e.kind === 'impact'));
+    } finally {
+        h.sim.destroy();
+    }
+});
+
 test('Brown (Disappearing Serve) hides ball safely with ballTrail stub and restores on paddle hit', () => {
     const h = createSimHarness('brown', 'orange');
     try {

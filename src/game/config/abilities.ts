@@ -157,7 +157,12 @@ export const ABILITIES = {
         SHUKUCHIHO_SPEED_BOOST: 0.30,
         BIG_BANG_RETURN_SLOW: 0.20,
         /** Boost de velocidad del Big Bang al rebotar en pared. */
-        BIG_BANG_WALL_SPEED_BOOST: 0.30
+        BIG_BANG_WALL_SPEED_BOOST: 0.30,
+        /** Colores del efecto visual cosmico del Big Bang. */
+        BIG_BANG_COLOR: 0x9333ea,
+        BIG_BANG_GLOW: 0xc084fc,
+        BIG_BANG_ACCENT: 0xf472b6,
+        BIG_BANG_CORE: 0xffffff
     },
     GRAY: {
         /** Boost pasivo de velocidad de la paleta gris (+20%). */

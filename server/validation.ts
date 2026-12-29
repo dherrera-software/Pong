@@ -157,6 +157,8 @@ const snapshotSchema = z.object({
         raiActive: z.boolean(),
         ballHidden: z.boolean(),
         knuckleActive: z.boolean().optional(),
+        bigBangActive: z.boolean().optional(),
+        bigBangBoosted: z.boolean().optional(),
     }),
 });
 
@@ -178,6 +180,7 @@ const fxEventSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('eighth_clear') }),
     z.object({ type: z.literal('habu_flash'), x: boundedCoord, y: boundedCoord, radius: finiteNum.min(1).max(120) }),
     z.object({ type: z.literal('habu_clear') }),
+    z.object({ type: z.literal('big_bang_burst'), x: boundedCoord, y: boundedCoord, vx: boundedVel, vy: boundedVel, kind: z.enum(['launch', 'wall', 'impact']) }),
     z.object({ type: z.literal('entaku_charge'), x: boundedCoord, y: boundedCoord }),
     z.object({ type: z.literal('entaku_launch'), x: boundedCoord, y: boundedCoord, dir: dirSign, vx: boundedVel.optional(), vy: boundedVel.optional() }),
     z.object({ type: z.literal('entaku_clear') }),

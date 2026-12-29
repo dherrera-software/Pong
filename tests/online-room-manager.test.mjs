@@ -127,10 +127,13 @@ test('RoomManager relays rtc_signal, selects P2P when both ready, and restricts 
     rm.relayRtcSignal(guest, { kind: 'answer', sdp: 'v=0 answer' });
     assert.equal(host.last('rtc_signal').signal.kind, 'answer');
 
-    rm.setRtcReady(host, true);
-    rm.setRtcReady(guest, true);
+    // Both click Ready while WebRTC is still negotiating -> RoomManager waits briefly instead of falling back to server
     rm.setPaddleReady(host, true);
     rm.setPaddleReady(guest, true);
+    assert.equal(host.last('match_start'), null);
+    rm.setRtcReady(host, true);
+    assert.equal(host.last('match_start'), null);
+    rm.setRtcReady(guest, true);
     assert.equal(host.last('match_start').settings.transport, 'p2p');
     assert.equal(guest.last('match_start').settings.transport, 'p2p');
 

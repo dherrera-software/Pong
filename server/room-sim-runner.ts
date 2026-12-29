@@ -1,7 +1,8 @@
 import type { GameFxEvent, GameSnapshotPayload, GuestInputPayload, OnlineGameResult } from '../shared/online-protocol';
 import { ServerMatchSim, type ServerMatchConfig } from './sim/server-match-sim';
 
-const TICK_MS = 16;
+const TICK_MS = 8;
+const STEP_MS = 1000 / 60;
 
 export interface ActiveSimEntry {
     sim: ServerMatchSim;
@@ -18,6 +19,7 @@ export class RoomSimRunner {
     private readonly sims = new Map<string, ServerMatchSim>();
     private timer: ReturnType<typeof setInterval> | null = null;
     private lastTickAt = 0;
+    private accumMs = 0;
 
     public startRoom(
         cfg: ServerMatchConfig,
@@ -102,6 +104,7 @@ export class RoomSimRunner {
         if (this.sims.size === 0 && this.timer !== null) {
             clearInterval(this.timer);
             this.timer = null;
+            this.accumMs = 0;
         }
     }
 
@@ -111,18 +114,26 @@ export class RoomSimRunner {
         if (this.timer !== null) {
             clearInterval(this.timer);
             this.timer = null;
+            this.accumMs = 0;
         }
     }
 
     private ensureLoop(): void {
         if (this.timer !== null) return;
         this.lastTickAt = Date.now();
+        this.accumMs = 0;
         this.timer = setInterval(() => {
             const now = Date.now();
-            const rawDelta = Math.min(50, Math.max(1, now - this.lastTickAt));
+            const rawDelta = Math.max(0, Math.min(80, now - this.lastTickAt));
             this.lastTickAt = now;
-            for (const sim of Array.from(this.sims.values())) {
-                sim.step(rawDelta, now);
+            this.accumMs = Math.min(this.accumMs + rawDelta, STEP_MS * 3);
+            let steps = 0;
+            while (this.accumMs >= STEP_MS && steps < 3) {
+                this.accumMs -= STEP_MS;
+                for (const sim of Array.from(this.sims.values())) {
+                    sim.step(STEP_MS, now);
+                }
+                steps++;
             }
         }, TICK_MS);
     }

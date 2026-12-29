@@ -8,6 +8,8 @@ import type {
 } from '../../../shared/online-protocol';
 import { ServerMatchSim } from '../../../server/sim/server-match-sim';
 
+const STEP_MS = 1000 / 60;
+
 export interface P2pHostSimCallbacks {
     onLocalSnapshot(snapshot: GameSnapshotPayload): void;
     onLocalFx(events: GameFxEvent[]): void;
@@ -28,6 +30,7 @@ export class P2pHostSim {
     private worker: Worker | null = null;
     private fallbackTimer: number | null = null;
     private lastTickAt = 0;
+    private accumMs = 0;
     private hostNickname = 'HOST';
     private guestNickname = 'GUEST';
     private paused = false;
@@ -75,6 +78,7 @@ export class P2pHostSim {
         );
 
         this.lastTickAt = performance.now();
+        this.accumMs = 0;
         this.startLoop();
     }
 
@@ -159,21 +163,22 @@ export class P2pHostSim {
         }
         this.paused = false;
         this.pausedBy = '';
+        this.accumMs = 0;
         this.clearPauseVotes();
     }
 
     private tick = (): void => {
         if (!this.sim) return;
         const now = performance.now();
-        const rawDelta = now - this.lastTickAt;
-        if (rawDelta < 12) return;
-        let remaining = Math.min(rawDelta, 100);
+        const rawDelta = Math.max(0, Math.min(80, now - this.lastTickAt));
         this.lastTickAt = now;
+        this.accumMs = Math.min(this.accumMs + rawDelta, STEP_MS * 3);
         const wallNow = Date.now();
-        while (remaining > 0 && this.sim) {
-            const delta = Math.min(50, remaining);
-            remaining -= delta;
-            this.sim.step(delta, wallNow);
+        let steps = 0;
+        while (this.accumMs >= STEP_MS && this.sim && steps < 3) {
+            this.accumMs -= STEP_MS;
+            this.sim.step(STEP_MS, wallNow);
+            steps++;
         }
     };
 
@@ -188,7 +193,7 @@ export class P2pHostSim {
                     worker.terminate();
                     this.worker = null;
                     if (this.sim && this.fallbackTimer === null) {
-                        this.fallbackTimer = window.setInterval(this.tick, 16);
+                        this.fallbackTimer = window.setInterval(this.tick, 8);
                     }
                 };
                 this.worker = worker;
@@ -198,6 +203,6 @@ export class P2pHostSim {
                 this.worker = null;
             }
         }
-        this.fallbackTimer = window.setInterval(this.tick, 16);
+        this.fallbackTimer = window.setInterval(this.tick, 8);
     }
 }

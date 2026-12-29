@@ -62,6 +62,7 @@ export class OnlineClient {
     private hasRttSample = false;
     private activeTransport: OnlineTransport = 'server';
     private p2pSessionKey = '';
+    private p2pRetryTimer: number | null = null;
     private readonly p2p: P2pTransport;
     private readonly p2pSim: P2pHostSim;
     private state: OnlineClientState;
@@ -78,7 +79,14 @@ export class OnlineClient {
             sendSignal: (signal) => { this.send({ type: 'rtc_signal', signal }); },
             onReadyChange: (ready) => { this.send({ type: 'rtc_ready', ready }); },
             onMessage: (msg) => this.handleP2pMessage(msg),
-            onDrop: () => { this.send({ type: 'rtc_ready', ready: false }); },
+            onDrop: () => {
+                this.send({ type: 'rtc_ready', ready: false });
+                const r = this.state.room; const role = this.state.role;
+                if (r && role && (r.phase === 'paddle_select' || r.phase === 'game_over') && this.p2pRetryTimer === null) {
+                    this.p2pSessionKey = '';
+                    this.p2pRetryTimer = window.setTimeout(() => { this.p2pRetryTimer = null; if (this.state.room && this.state.role) this.syncP2pSession(this.state.room, this.state.role); }, 1500);
+                }
+            },
         });
         this.p2pSim = new P2pHostSim({
             onLocalSnapshot: (snapshot) => this.dispatchMessage({ type: 'game_snapshot', snapshot }),
@@ -363,6 +371,7 @@ export class OnlineClient {
     }
 
     private teardownP2p(): void {
+        if (this.p2pRetryTimer !== null) { window.clearTimeout(this.p2pRetryTimer); this.p2pRetryTimer = null; }
         this.p2pSim.stop();
         this.p2p.close(false);
         this.p2pSessionKey = '';

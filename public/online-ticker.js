@@ -10,7 +10,7 @@ self.onmessage = function (e) {
         if (timer !== null) return;
         timer = setInterval(function () {
             self.postMessage('tick');
-        }, 16);
+        }, 8);
     } else if (e.data === 'stop') {
         if (timer !== null) {
             clearInterval(timer);

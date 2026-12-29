@@ -47,7 +47,9 @@ export function buildAuthoritativeSnapshot(
         y: clamp(Math.round(p.y * 10) / 10, -500, 2000),
     });
 
-    return {
+    const tezukaState = s.tezuka?.getActiveZoneState() ?? null;
+    const knuckleActive = s.redAbilities.isKnuckleActive();
+    const snapshot: GameSnapshotPayload = {
         seq,
         ball: {
             x: clamp(Math.round(s.ball.x * 10) / 10, -500, 2000),
@@ -106,33 +108,6 @@ export function buildAuthoritativeSnapshot(
                 y: clamp(Math.round(synchroImg.y * 10) / 10, -500, 2000),
             }
             : null,
-        tezuka: s.tezuka?.getActiveZoneState() ?? null,
-        entaku: entakuState
-            ? {
-                phase: entakuState.phase,
-                originX: clamp(Math.round(entakuState.originX * 10) / 10, -500, 2000),
-                originY: clamp(Math.round(entakuState.originY * 10) / 10, -500, 2000),
-                vx: clamp(Math.round(entakuState.vx), -4000, 4000),
-                vy: clamp(Math.round(entakuState.vy), -4000, 4000),
-                chargeProgress: Math.round(clamp(entakuState.chargeProgress, 0, 1) * 1000) / 1000,
-                flightProgress: Math.round(clamp(entakuState.flightProgress, 0, 1) * 1000) / 1000,
-            }
-            : null,
-        habu: habuState
-            ? {
-                id: Math.max(0, Math.trunc(habuState.id)),
-                segIndex: clamp(Math.trunc(habuState.segIndex), 0, 3),
-                segProgress: Math.round(clamp(habuState.segProgress, 0, 1) * 1000) / 1000,
-                segments: habuState.segments.slice(0, 4).map((seg) => ({
-                    p0: roundPt(seg.p0),
-                    p1: roundPt(seg.p1),
-                    p2: roundPt(seg.p2),
-                    p3: roundPt(seg.p3),
-                    durationMs: clamp(Math.round(seg.durationMs), 1, 5000),
-                    flashAtEnd: Boolean(seg.flashAtEnd),
-                })),
-            }
-            : null,
         flags: {
             audioSuppressed: Boolean(s.isAudioSuppressed || s.blue.isSilenceActive()),
             invertP1: shouldInvertBlue && bluePlayer === 2,
@@ -148,7 +123,35 @@ export function buildAuthoritativeSnapshot(
             tezukaInside: s.suctionInside,
             raiActive: s.blackAbilities.isRaiShotActive() || (s.randomWhiteManager?.isRaiShotActive() ?? false),
             ballHidden: !s.ball.visible || s.brown.isHidingBall(),
-            knuckleActive: s.redAbilities.isKnuckleActive(),
+            ...(knuckleActive ? { knuckleActive: true } : {}),
         },
     };
+    if (tezukaState) snapshot.tezuka = tezukaState;
+    if (entakuState) {
+        snapshot.entaku = {
+            phase: entakuState.phase,
+            originX: clamp(Math.round(entakuState.originX * 10) / 10, -500, 2000),
+            originY: clamp(Math.round(entakuState.originY * 10) / 10, -500, 2000),
+            vx: clamp(Math.round(entakuState.vx), -4000, 4000),
+            vy: clamp(Math.round(entakuState.vy), -4000, 4000),
+            chargeProgress: Math.round(clamp(entakuState.chargeProgress, 0, 1) * 1000) / 1000,
+            flightProgress: Math.round(clamp(entakuState.flightProgress, 0, 1) * 1000) / 1000,
+        };
+    }
+    if (habuState) {
+        snapshot.habu = {
+            id: Math.max(0, Math.trunc(habuState.id)),
+            segIndex: clamp(Math.trunc(habuState.segIndex), 0, 3),
+            segProgress: Math.round(clamp(habuState.segProgress, 0, 1) * 1000) / 1000,
+            segments: habuState.segments.slice(0, 4).map((seg) => ({
+                p0: roundPt(seg.p0),
+                p1: roundPt(seg.p1),
+                p2: roundPt(seg.p2),
+                p3: roundPt(seg.p3),
+                durationMs: clamp(Math.round(seg.durationMs), 1, 5000),
+                flashAtEnd: Boolean(seg.flashAtEnd),
+            })),
+        };
+    }
+    return snapshot;
 }

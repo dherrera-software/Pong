@@ -161,7 +161,7 @@ export class OnlineGuestGame extends Scene
             p2: this.guestNickname,
         });
         this.netBadgeText = this.add.text(GAME_WIDTH - 14, GAME_HEIGHT - 16, '', {
-            fontFamily: RETRO_FONT, fontSize: 8, color: '#64748b',
+            fontFamily: RETRO_FONT, fontSize: 9, color: '#64748b',
         }).setOrigin(1, 0.5).setDepth(20);
         this.refreshNetBadge();
         this.keys = createPlayerControls(this);
@@ -269,7 +269,7 @@ export class OnlineGuestGame extends Scene
         const leadSec = canLeadOpp ? Math.max(0, Math.min(0.035, (performance.now() - this.oppSnapAt) / 1000)) : 0;
         const halfH = PADDLE_HEIGHT / 2;
         const desiredOppY = Math.max(halfH, Math.min(GAME_HEIGHT - halfH, this.oppTargetY + this.oppVy * leadSec));
-        oppPaddle.setY(oppPaddle.y + (desiredOppY - oppPaddle.y) * (1 - Math.exp(-delta / 32)));
+        oppPaddle.setY(oppPaddle.y + (desiredOppY - oppPaddle.y) * (1 - Math.exp(-delta / 16)));
 
         if (snap.p1.tint !== this.lastP1Tint) {
             this.lastP1Tint = snap.p1.tint;
@@ -451,7 +451,7 @@ export class OnlineGuestGame extends Scene
         {
             this.lastNetBadge = label;
             this.netBadgeText.setText(label);
-            this.netBadgeText.setColor(t === 'p2p' ? '#4ade80' : '#94a3b8');
+            this.netBadgeText.setColor(t === 'p2p' ? '#4ade80' : '#fbbf24');
         }
     }
 

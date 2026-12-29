@@ -39,6 +39,9 @@ export class GuestFxPlayer
     private raiBolts: LightningBolt[] = [];
     private raiTrail: RaiTrailPoint[] = [];
     private raiElapsedMs = 0;
+    private raiDirty = false;
+    private synchroDirty = false;
+    private tezukaDirty = false;
 
     private readonly guestHabu: GuestHabuController;
     private readonly entaku: EntakuVisuals;
@@ -129,9 +132,11 @@ export class GuestFxPlayer
             if (this.synchroImg.texture.key !== nextKey) this.synchroImg.setTexture(nextKey);
             this.synchroImg.setPosition(snap.synchro.x, snap.synchro.y).setVisible(true);
             this.synchroAura.update(this.synchroImg as unknown as Phaser.Physics.Arcade.Image, true, false, delta);
+            this.synchroDirty = true;
         }
-        else
+        else if (this.synchroDirty)
         {
+            this.synchroDirty = false;
             this.synchroImg.setVisible(false);
             this.synchroAura.clear();
         }
@@ -162,7 +167,9 @@ export class GuestFxPlayer
         if (snap.tezuka && snap.tezuka.proximity > 0 && !snap.isServing && !snap.countdown.active) {
             const tp = snap.tezuka.player === 1 ? leftPaddle : rightPaddle;
             this.tezukaCyclone.update(tp, this.ball, snap.tezuka.proximity, delta, 200);
-        } else {
+            this.tezukaDirty = true;
+        } else if (this.tezukaDirty) {
+            this.tezukaDirty = false;
             this.tezukaCyclone.clearZone();
         }
         this.tezukaCyclone.updatePhantomBurst(delta);
@@ -328,7 +335,16 @@ export class GuestFxPlayer
             this.raiTrail[i].ageMs += delta;
             if (this.raiTrail[i].ageMs >= this.raiTrail[i].maxAgeMs) this.raiTrail.splice(i, 1);
         }
-        this.raiRenderer.draw(this.raiGraphics, this.raiBolts, this.raiTrail, this.raiElapsedMs);
+        if (this.raiBolts.length > 0 || this.raiTrail.length > 0)
+        {
+            this.raiDirty = true;
+            this.raiRenderer.draw(this.raiGraphics, this.raiBolts, this.raiTrail, this.raiElapsedMs);
+        }
+        else if (this.raiDirty)
+        {
+            this.raiDirty = false;
+            this.raiGraphics.clear();
+        }
     }
 
     private spawnPhantom (x: number, y: number, color: number): void

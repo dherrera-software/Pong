@@ -9,6 +9,7 @@ import type {
 
 const ICE_SERVERS: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun.cloudflare.com:3478' },
 ];
 const MAX_STATE_BUFFER_BYTES = 32_768;
@@ -41,6 +42,7 @@ export class P2pTransport {
     private stateCh: RTCDataChannel | null = null;
     private eventsCh: RTCDataChannel | null = null;
     private readonly pendingIce: RTCIceCandidateInit[] = [];
+    private readonly pendingSignals: RtcSignalPayload[] = [];
     private role: OnlineRole | null = null;
     private ready = false;
     private closed = false;
@@ -127,11 +129,20 @@ export class P2pTransport {
                 else if (ev.channel.label === 'pong-events') this.attachEventsChannel(ev.channel);
             };
         }
+
+        const buffered = this.pendingSignals.splice(0, this.pendingSignals.length);
+        for (const sig of buffered) {
+            void this.handleSignal(sig);
+        }
     }
 
     public async handleSignal(signal: RtcSignalPayload): Promise<void> {
         const pc = this.pc;
-        if (this.closed || !pc) return;
+        if (this.closed) return;
+        if (!pc) {
+            if (this.pendingSignals.length < 64) this.pendingSignals.push(signal);
+            return;
+        }
         try {
             if (signal.kind === 'offer' && this.role === 'guest') {
                 await pc.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
@@ -194,6 +205,7 @@ export class P2pTransport {
         this.role = null;
         this.remoteDescSet = false;
         this.pendingIce.length = 0;
+        this.pendingSignals.length = 0;
         this.stopPing();
 
         if (this.stateCh) {

@@ -162,7 +162,7 @@ test('Purple (Habu) activates past midfield, emits habu_flash + valid snapshot.h
         h.sim.scorePoint(1);
         h.sim.flushSnapshotAndFx();
         assert.equal(h.hasFx('habu_clear'), true);
-        assert.equal(h.lastSnap().habu, null);
+        assert.equal(h.lastSnap().habu ?? null, null);
     } finally {
         h.sim.destroy();
     }
@@ -252,7 +252,7 @@ test('Gold (Entaku Shot) emits entaku_charge, entaku_launch (with vx/vy), entaku
         h.sim.entaku.clearEffects();
         h.sim.flushSnapshotAndFx();
         assert.equal(h.hasFx('entaku_clear'), true);
-        assert.equal(h.lastSnap().entaku, null);
+        assert.equal(h.lastSnap().entaku ?? null, null);
     } finally {
         h.sim.destroy();
     }
@@ -314,7 +314,7 @@ test('Red (Phantom + Bloodshot + Knuckle) emits phantom FX, knuckleActive flag, 
         hRed.sim.ballPhysics.applyRedPhantomBall(hRed.sim.ball.body, 1);
         hRed.sim.flushSnapshotAndFx();
         assert.equal(hRed.hasFx('phantom'), true);
-        assert.equal(hRed.lastSnap().flags.knuckleActive, false);
+        assert.equal(Boolean(hRed.lastSnap().flags.knuckleActive), false);
     } finally {
         hRed.sim.destroy();
     }

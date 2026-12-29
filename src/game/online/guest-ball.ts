@@ -182,7 +182,7 @@ export class GuestBallInterpolator {
         this.vx = moved.vx;
         this.vy = moved.vy;
 
-        const alpha = 1 - Math.exp(-deltaMs / 55);
+        const alpha = 1 - Math.exp(-deltaMs / 35);
         const corrX = this.errX * alpha;
         const corrY = this.errY * alpha;
         this.errX -= corrX;

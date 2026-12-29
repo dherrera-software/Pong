@@ -2,7 +2,7 @@ import { GAME_HEIGHT, PADDLE_HEIGHT, PLAYER_SPEED } from '../config/gameplay';
 import type { GameKeys } from '../ui/player-controls';
 import { onlineClient, type GameSnapshotPayload } from './client';
 
-const SEND_INTERVAL_MS = 28;
+const SEND_INTERVAL_MS = 16;
 const IDLE_SETTLE_MS = 240;
 
 /**

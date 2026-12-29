@@ -1,5 +1,23 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Fix lag mutuo Online: ventana de gracia P2P, timestep fijo 60 Hz y menor latencia (2026-12-29)
+
+- **Causas raíz:**
+  1. **Fallback prematuro a Cloudflare `SRV` (`~220 ms` RTT para ambos):** cuando Host y Guest confirmaban paleta en `< 2 s` mientras WebRTC aún negociaba (`1.1–2.5 s` en Wi-Fi), `RoomManager.setPaddleReady()` arrancaba inmediatamente en `'server'`, dejando toda la partida con `~220 ms` de latencia.
+  2. **Señales WebRTC tempranas descartadas y sin reintento:** `P2pTransport.handleSignal()` ignoraba `offer`/ICE recibidos antes de crear `RTCPeerConnection`, y `OnlineClient` no reintentaba tras un fallo transitorio.
+  3. **Saltos de física en `P2pHostSim`:** `online-ticker.js` disparaba cada `16 ms` y `p2p-host-sim.ts` descartaba ticks con `rawDelta < 12`, provocando frenazos de `28–32 ms` seguidos de pasos dobles.
+  4. **Cuantización de input y trabajo redundante en cliente:** `GuestInputController` limitaba envíos a `28 ms` (`35 Hz`), paleta rival con `tau = 32 ms` y `clear()`/`draw()` cada frame en efectos inactivos de `GuestFxPlayer`.
+- **Correcciones aplicadas:**
+  - `server/room-helpers.ts` (`128` líneas) y `server/room-manager.ts` (`491` líneas): `P2P_READY_GRACE_MS = 2200`, `rtcNegotiating`, `schedulePendingP2pStart()`, `resetRtcState()` y arranque inmediato en `'p2p'` apenas llegan ambos `rtc_ready: true` (mantiene arranque `0 ms` sin WebRTC).
+  - `src/game/online/p2p-transport.ts` (`309` líneas) y `src/game/online/client.ts` (`496` líneas): segundo STUN (`stun1.l.google.com:19302`), cola `pendingSignals` hasta que exista `RTCPeerConnection` y `1` reintento automático tras `1.5 s` si cae WebRTC en lobby/game over.
+  - `public/online-ticker.js` (`8 ms`), `src/game/online/p2p-host-sim.ts` (`208` líneas) y `server/room-sim-runner.ts` (`140` líneas): acumulador de paso fijo `1000 / 60 ms` (máx `3` catch-up steps).
+  - `src/game/online/guest-input.ts` (`SEND_INTERVAL_MS = 16`), `src/game/online/guest-ball.ts` (`deltaMs / 35`), `src/game/scenes/OnlineGuestGame.ts` (`delta / 16` + badge ámbar/verde `SRV`/`P2P` más legible), `src/game/online/guest-fx.ts` (`synchroDirty`, `tezukaDirty`, `raiDirty`) y `server/sim/snapshot-builder.ts` (omite `tezuka`/`entaku`/`habu` nulos y `knuckleActive: false`).
+- **Verificación:**
+  - `tests/online-room-manager.test.mjs` + `tests/online-abilities.test.mjs`: **18/18 PASS** ✅.
+  - `npx tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · los 12 archivos `< 500` líneas ✅.
+  - Worker desplegado en Cloudflare como versión **`7f5be1ac-7c60-4a16-977e-b350c732d463`** (`207.20 KiB` gzip, startup `25 ms`).
+  - Prueba *fast-ready* en vivo contra producción (`wss://pong-online-server.dherrera200106.workers.dev`): ambos confirmaron paleta a los `100 ms` (`35150`/`35192 ms`), WebRTC completó `1.1 s` después (`36245`/`36290 ms`), `match_start` salió con **`transport: 'p2p'`** para ambos (`36522`/`36602 ms`) y **`wsGameplayCount: 0`** ✅.
+
 ## Paridad exacta de `Habu` en Online mediante sincronización de curvas Bézier (`GuestHabuController`) (2026-12-28)
 
 - **Causa raíz:** en online `Habu` muestrea `snap.ball.x/y` dentro de `OnlineGuestGame.update()`, perdiendo puntos entre frames o paquetes UDP, desalineando `ball`/`BallTrail`/`SpinServe` respecto al óvalo dorado y desincronizando los 3 destellos de esquina (`habu_flash` en canal fiable vs `habuActive` en UDP).

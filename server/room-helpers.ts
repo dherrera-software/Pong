@@ -49,7 +49,38 @@ export interface RoomRecord {
     pausedBy: string;
     rtcReadyP1: boolean;
     rtcReadyP2: boolean;
+    rtcNegotiating: boolean;
+    pendingP2pStartTimer: ReturnType<typeof setTimeout> | null;
     transport: OnlineTransport;
+}
+
+export function clearPendingP2pStart(room: RoomRecord): void {
+    if (room.pendingP2pStartTimer !== null) {
+        clearTimeout(room.pendingP2pStartTimer);
+        room.pendingP2pStartTimer = null;
+    }
+}
+
+export function resetRtcState(room: RoomRecord): void {
+    clearPendingP2pStart(room);
+    room.rtcReadyP1 = false;
+    room.rtcReadyP2 = false;
+    room.rtcNegotiating = false;
+    room.transport = 'server';
+}
+
+export function schedulePendingP2pStart(
+    room: RoomRecord,
+    graceMs: number,
+    onStart: (room: RoomRecord) => void
+): void {
+    clearPendingP2pStart(room);
+    room.pendingP2pStartTimer = setTimeout(() => {
+        room.pendingP2pStartTimer = null;
+        if (room.phase === 'paddle_select' && room.p1Ready && room.p2Ready && room.guest) {
+            onStart(room);
+        }
+    }, graceMs);
 }
 
 export function generateUniqueRoomCode(existingCodes: { has(code: string): boolean }): string {

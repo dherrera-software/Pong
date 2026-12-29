@@ -41,6 +41,11 @@ export function buildAuthoritativeSnapshot(
     const synchroOwner = s.yellowAbilities.getYellowPlayer();
     const synchroImg = s.synchroClone.getImage();
     const entakuState = s.entaku.getVisualState();
+    const habuState = s.purple.getVisualState();
+    const roundPt = (p: { x: number; y: number }) => ({
+        x: clamp(Math.round(p.x * 10) / 10, -500, 2000),
+        y: clamp(Math.round(p.y * 10) / 10, -500, 2000),
+    });
 
     return {
         seq,
@@ -111,6 +116,21 @@ export function buildAuthoritativeSnapshot(
                 vy: clamp(Math.round(entakuState.vy), -4000, 4000),
                 chargeProgress: Math.round(clamp(entakuState.chargeProgress, 0, 1) * 1000) / 1000,
                 flightProgress: Math.round(clamp(entakuState.flightProgress, 0, 1) * 1000) / 1000,
+            }
+            : null,
+        habu: habuState
+            ? {
+                id: Math.max(0, Math.trunc(habuState.id)),
+                segIndex: clamp(Math.trunc(habuState.segIndex), 0, 3),
+                segProgress: Math.round(clamp(habuState.segProgress, 0, 1) * 1000) / 1000,
+                segments: habuState.segments.slice(0, 4).map((seg) => ({
+                    p0: roundPt(seg.p0),
+                    p1: roundPt(seg.p1),
+                    p2: roundPt(seg.p2),
+                    p3: roundPt(seg.p3),
+                    durationMs: clamp(Math.round(seg.durationMs), 1, 5000),
+                    flashAtEnd: Boolean(seg.flashAtEnd),
+                })),
             }
             : null,
         flags: {

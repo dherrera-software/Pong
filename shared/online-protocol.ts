@@ -108,6 +108,15 @@ export interface SnapshotClone {
     owner: 1 | 2;
 }
 
+export interface SnapshotHabuSegment {
+    p0: { x: number; y: number };
+    p1: { x: number; y: number };
+    p2: { x: number; y: number };
+    p3: { x: number; y: number };
+    durationMs: number;
+    flashAtEnd: boolean;
+}
+
 export interface GameSnapshotPayload {
     seq: number;
     ball: {
@@ -174,6 +183,12 @@ export interface GameSnapshotPayload {
         vy: number;
         chargeProgress: number;
         flightProgress: number;
+    } | null;
+    habu?: {
+        id: number;
+        segIndex: number;
+        segProgress: number;
+        segments: SnapshotHabuSegment[];
     } | null;
     flags: {
         audioSuppressed: boolean;

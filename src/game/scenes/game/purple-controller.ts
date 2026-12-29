@@ -15,7 +15,7 @@ interface Vec2 {
     y: number;
 }
 
-interface WhipSegment {
+export interface WhipSegment {
     p0: Vec2;
     p1: Vec2;
     p2: Vec2;
@@ -37,6 +37,7 @@ export class PurpleController {
     private segments: WhipSegment[] = [];
     private segIndex = 0;
     private segElapsedMs = 0;
+    private habuId = 0;
     private exitVx = 400;
     private exitVy = 0;
 
@@ -82,6 +83,7 @@ export class PurpleController {
             this.segments = this.buildOhabuPath(s.ball.x, s.ball.y, forwardDir, initialSign, base.speed);
             this.segIndex = 0;
             this.segElapsedMs = 0;
+            this.habuId += 1;
 
             this.visuals.clear();
             this.visuals.pushTrailPoint(s.ball.x, s.ball.y);
@@ -256,6 +258,23 @@ export class PurpleController {
         this.segIndex = 0;
         this.segElapsedMs = 0;
         this.visuals.clear();
+    }
+
+    public getVisualState(): {
+        id: number;
+        segIndex: number;
+        segProgress: number;
+        segments: WhipSegment[];
+    } | null {
+        if (!this.scene.purpleAbilities.isHabuActive() || this.segments.length === 0) return null;
+        const idx = Math.max(0, Math.min(this.segments.length - 1, this.segIndex));
+        const seg = this.segments[idx];
+        return {
+            id: this.habuId,
+            segIndex: idx,
+            segProgress: Math.max(0, Math.min(1, this.segElapsedMs / Math.max(1, seg.durationMs))),
+            segments: this.segments,
+        };
     }
 
     public clearEffects(): void {

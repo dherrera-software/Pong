@@ -6,8 +6,8 @@ import { EighthConsciousnessBurst } from '../effects/eighth-consciousness-burst'
 import { EighthConsciousnessEffect } from '../effects/eighth-consciousness';
 import { EntakuVisuals, type EntakuVisualPhase } from '../effects/entaku-visuals';
 import { FuWindEffect } from '../effects/fu-wind';
-import { HabuVisuals } from '../effects/habu-visuals';
 import { HadoukyuAuraEffect } from '../effects/hadoukyu-aura';
+import { GuestHabuController } from './guest-habu';
 import { KaFireEffect } from '../effects/ka-fire';
 import { MoonVolleyEffect } from '../effects/moon-volley';
 import { PaddleKiAura } from '../effects/paddle-aura';
@@ -40,9 +40,7 @@ export class GuestFxPlayer
     private raiTrail: RaiTrailPoint[] = [];
     private raiElapsedMs = 0;
 
-    private readonly habu: HabuVisuals;
-    private habuActive = false;
-    private lastHabuSnapSeq = -1;
+    private readonly guestHabu: GuestHabuController;
     private readonly entaku: EntakuVisuals;
     private entakuPhase: EntakuVisualPhase = 'idle';
     private readonly eighthBurst: EighthConsciousnessBurst;
@@ -75,7 +73,7 @@ export class GuestFxPlayer
         this.fuWind = new FuWindEffect(scene);
         this.raiRenderer = new RaiLightningRenderer();
         this.raiGraphics = scene.add.graphics().setDepth(6.2).setBlendMode(BlendModes.ADD);
-        this.habu = new HabuVisuals(scene);
+        this.guestHabu = new GuestHabuController(scene);
         this.entaku = new EntakuVisuals(scene);
         this.eighthBurst = new EighthConsciousnessBurst(scene);
         this.eighthGhosts = new EighthConsciousnessEffect(scene);
@@ -138,6 +136,8 @@ export class GuestFxPlayer
             this.synchroAura.clear();
         }
 
+        this.guestHabu.update(snap, delta, this.ball);
+
         const ballVis = snap.ball.visible && !snap.flags.ballHidden && !snap.isServing;
         const isKnuckle = Boolean(snap.flags.knuckleActive);
         if (isKnuckle !== this.spinKnuckle) {
@@ -166,21 +166,6 @@ export class GuestFxPlayer
             this.tezukaCyclone.clearZone();
         }
         this.tezukaCyclone.updatePhantomBurst(delta);
-
-        if (snap.flags.habuActive) {
-            this.habuActive = true;
-            if (snap.seq !== this.lastHabuSnapSeq) {
-                this.lastHabuSnapSeq = snap.seq;
-                this.habu.pushTrailPoint(snap.ball.x, snap.ball.y);
-            }
-            this.habu.update(delta, snap.ball.vx, snap.ball.vy);
-        } else if (this.habuActive || snap.isServing || snap.countdown.active) {
-            this.habuActive = false;
-            this.lastHabuSnapSeq = -1;
-            this.habu.clear();
-        } else {
-            this.habu.update(delta, snap.ball.vx, snap.ball.vy);
-        }
 
         if (snap.entaku?.phase === 'charging') {
             if (this.entakuPhase !== 'charging') {
@@ -288,12 +273,10 @@ export class GuestFxPlayer
                     this.eighthGhosts.clear();
                     break;
                 case 'habu_flash':
-                    this.habu.spawnFlash(ev.x, ev.y, ev.radius);
+                    this.guestHabu.spawnFallbackFlash(ev.x, ev.y, ev.radius);
                     break;
                 case 'habu_clear':
-                    this.habuActive = false;
-                    this.lastHabuSnapSeq = -1;
-                    this.habu.clear();
+                    this.guestHabu.clear();
                     break;
                 case 'entaku_charge':
                     if (this.entakuPhase !== 'charging') {
@@ -462,7 +445,7 @@ export class GuestFxPlayer
         this.kaFire.destroy();
         this.fuWind.destroy();
         this.raiGraphics.destroy();
-        this.habu.destroy();
+        this.guestHabu.destroy();
         this.entaku.destroy();
         this.eighthBurst.destroy();
         this.eighthGhosts.destroy();

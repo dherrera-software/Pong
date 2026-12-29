@@ -128,6 +128,19 @@ const snapshotSchema = z.object({
         chargeProgress: finiteNum.min(0).max(1),
         flightProgress: finiteNum.min(0).max(1),
     }).nullable().optional(),
+    habu: z.object({
+        id: z.number().int().min(0),
+        segIndex: z.number().int().min(0).max(3),
+        segProgress: finiteNum.min(0).max(1),
+        segments: z.array(z.object({
+            p0: z.object({ x: boundedCoord, y: boundedCoord }),
+            p1: z.object({ x: boundedCoord, y: boundedCoord }),
+            p2: z.object({ x: boundedCoord, y: boundedCoord }),
+            p3: z.object({ x: boundedCoord, y: boundedCoord }),
+            durationMs: finiteNum.min(1).max(5000),
+            flashAtEnd: z.boolean(),
+        })).min(1).max(4),
+    }).nullable().optional(),
     flags: z.object({
         audioSuppressed: z.boolean(),
         invertP1: z.boolean(),

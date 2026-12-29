@@ -1,5 +1,18 @@
 > Historial anterior (hasta 2026-11-13): `DEV_LOG_ARCHIVE.md`
 
+## Paridad exacta de `Habu` en Online mediante sincronización de curvas Bézier (`GuestHabuController`) (2026-12-28)
+
+- **Causa raíz:** en online `Habu` muestrea `snap.ball.x/y` dentro de `OnlineGuestGame.update()`, perdiendo puntos entre frames o paquetes UDP, desalineando `ball`/`BallTrail`/`SpinServe` respecto al óvalo dorado y desincronizando los 3 destellos de esquina (`habu_flash` en canal fiable vs `habuActive` en UDP).
+- **Solución:**
+  - `src/game/scenes/game/purple-controller.ts` (`288` líneas): exportado `WhipSegment`, añadido `habuId` incremental y `getVisualState()` (`id`, `segIndex`, `segProgress`, `segments`).
+  - `shared/online-protocol.ts` (`295` líneas), `server/validation.ts` (`267` líneas), `server/sim/snapshot-builder.ts` (`154` líneas): añadido `SnapshotHabuSegment` y campo opcional `habu` en `GameSnapshotPayload` (validación `1..4` segmentos, coords acotadas `-500..2000`, `durationMs` `1..5000`).
+  - `src/game/online/guest-habu.ts` (nuevo, `144` líneas) y `src/game/online/guest-fx.ts` (`466` líneas): reconstruye la curva exacta de 3 tramos Bézier cúbicos con muestreo uniforme (`TRAIL_STEP = 0.028`), dispara los 3 destellos estelares exactamente en `p0` y los cruces de tramo `b = 1, 2`, y bloquea `ball.setPosition(head.x, head.y)` antes de `SpinServe` y `BallTrail`.
+- **Verificación:**
+  - `tests/online-abilities.test.mjs` + `tests/online-room-manager.test.mjs`: **18/18 PASS** ✅.
+  - `npx tsc --noEmit` ✅ · `pnpm run typecheck:server` ✅ · `pnpm run build-nolog` ✅ · todos los archivos `< 500` líneas ✅.
+  - Capturas en vivo 2 navegadores (`verify-habu-visual.mjs`, `habuSnaps: 106`, `habuFlashes: 5`, `habuClears: 9`, `badSnapshots: []`, `errors: []`): bucle amarillo fluido, óvalo dorado alineado con la bola y destellos exactos en los vértices, idénticos en P1 y P2 y limpieza total al finalizar ✅.
+  - Worker desplegado en Cloudflare como versión **`cd13aa2c-e277-40f2-bf8e-30a5dc4633e6`** (`206.69 KiB` gzip).
+
 ## Paridad visual `Hadoukyū`/`Habu`/`Entaku`, controles táctiles por lado y pausa mutua (`CONTINUE` + `REMATCH`) (2026-12-28)
 
 - **Paridad visual Online vs 1P/2P:**

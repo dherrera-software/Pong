@@ -142,7 +142,7 @@ test('Pink abilities initialize properly and run Wonder Castle + wall curve with
     }
 });
 
-test('Purple (Habu) activates past midfield, emits habu_flash, and emits habu_clear on score', () => {
+test('Purple (Habu) activates past midfield, emits habu_flash + valid snapshot.habu curve, and emits habu_clear on score', () => {
     const h = createSimHarness('purple', 'orange');
     try {
         h.stepUntilActive();
@@ -153,10 +153,16 @@ test('Purple (Habu) activates past midfield, emits habu_flash, and emits habu_cl
         h.sim.ball.body.setVelocity(500, 40);
         h.sim.step(16, 300);
         assert.equal(h.hasFx('habu_flash'), true);
-        assert.equal(h.lastSnap().flags.habuActive, true);
+        const snap = h.lastSnap();
+        assert.equal(snap.flags.habuActive, true);
+        assert.ok(snap.habu && snap.habu.id >= 1 && snap.habu.segments.length === 3);
+        assert.ok(snap.habu.segIndex >= 0 && snap.habu.segIndex <= 2);
+        assert.ok(snap.habu.segProgress >= 0 && snap.habu.segProgress <= 1);
+        assert.equal(parseClientMessage(JSON.stringify({ type: 'game_snapshot', snapshot: snap })).ok, true);
         h.sim.scorePoint(1);
         h.sim.flushSnapshotAndFx();
         assert.equal(h.hasFx('habu_clear'), true);
+        assert.equal(h.lastSnap().habu, null);
     } finally {
         h.sim.destroy();
     }
